@@ -1,6 +1,9 @@
 # IDE
 .idea
 
+# Réglages locaux de Claude Code (permissions propres à chaque poste)
+.claude/settings.local.json
+
 # Secrets et environnement local (ne jamais committer)
 .env.local
 .env.local.php

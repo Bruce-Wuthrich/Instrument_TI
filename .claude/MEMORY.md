@@ -4,7 +4,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Point de reprise
 
-- **2026-12-01** — Branche `feature_01` (fork du dépôt de référence, historique repartant de 2 commits). Dépôt toujours en pré-installation : documentation et configuration uniquement (`README.md`, `CLAUDE.md`, `PLAN.md`, `RESUME.md`, `PREREQUIS.md`, cahier des charges, `.gitattributes`, `.gitignore`, `.claude/`, `documentation-dev/`). Étape 0 faite (choix reportés du `README.md` vers « Décisions »). `CLAUDE.md` complété (référence au cahier des charges, exécution via WSL, entités minimales, §4.5 Sécurité). Docker Compose v5.8.1 accessible via `wsl -d Ubuntu-22.04`. Aucun squelette Symfony, aucun `compose.yaml`, aucun test. Prochaine étape : étape 1 (stack Docker, agent `devops`) de `PLAN.md`.
+- **2026-12-01** — Branche `feature_02` (fork du dépôt de référence). `.claude/settings.local.json` désormais ignoré par Git (diagnostic `/doctor`). Dépôt toujours en pré-installation : documentation et configuration uniquement (`README.md`, `CLAUDE.md`, `PLAN.md`, `RESUME.md`, `PREREQUIS.md`, cahier des charges, `.gitattributes`, `.gitignore`, `.claude/`, `documentation-dev/`). Étape 0 faite (choix reportés du `README.md` vers « Décisions »). `CLAUDE.md` complété (référence au cahier des charges, exécution via WSL, entités minimales, §4.5 Sécurité). Docker Compose v5.8.1 accessible via `wsl -d Ubuntu-22.04`. Aucun squelette Symfony, aucun `compose.yaml`, aucun test. Prochaine étape : étape 1 (stack Docker, agent `devops`) de `PLAN.md`.
 
 ## À faire
 
