@@ -21,3 +21,14 @@ branche feature/02
 
 ### actions
 creation du fichier journal.md, qui va lister notre conversation avec claude
+
+claude 
+doctor
+clear
+context
+
+
+## etape 3
+ branche feature _03
+ 
+### actions
