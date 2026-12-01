@@ -1,0 +1,21 @@
+# IDE
+.idea
+
+# Secrets et environnement local (ne jamais committer)
+.env.local
+.env.local.php
+.env.*.local
+
+# Dépendances et fichiers générés par Symfony
+/vendor/
+/var/
+/public/bundles/
+/public/assets/
+
+# Uploads produits (VichUploader) et miniatures (LiipImagine)
+/public/uploads/
+/public/media/
+
+# PHPUnit
+/.phpunit.cache/
+/phpunit.xml
