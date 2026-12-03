@@ -22,7 +22,7 @@ Ces choix bloquent la suite du projet (modèle de données, fixtures, textes) : 
 - [x] Définir le **public cible** : passionnés de musique et collectionneurs d'instruments rares ; vente de matériel pour violon et violoncelle.
 - [x] Lister les **langues étrangères** de la future traduction : anglais, espagnol, néerlandais.
 - [x] Reporter ces décisions dans `.claude/MEMORY.md` (section « Décisions », fait le 2026-12-01).
-- [ ] Décider s'il faut une entité **catégorie / type d'instrument** (ex. violon vs violoncelle, instruments vs accessoires) — à trancher avant l'étape 4.
+- [x] Décider s'il faut une entité **catégorie / type d'instrument** : oui, plusieurs catégories (violon, violoncelle, instruments, accessoires…) — décidé le 2026-12-03, structure à concevoir par `architecte` à l'étape 4.
 - [x] Ajouter un `.gitattributes` (fins de ligne LF).
 - [x] Mettre à jour le « Point de reprise » de `.claude/MEMORY.md` (fait le 2026-12-01, branche `feature_01`).
 

@@ -64,5 +64,13 @@ context
 - ux-twig-component et ux-live-component, avec une simple vérification d'ux-turbo, déjà présent ;
 - workflow ;
 - en dépendances de dev, les fixtures et Foundry.
-
+ rajout des categorie violoncelle etc
+ 
 je commit
+
+## etape 6
+branche feature_06_model_de_donner
+
+### action
+
+claude

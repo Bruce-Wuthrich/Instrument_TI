@@ -4,7 +4,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Point de reprise
 
-- **2026-12-03 10:16** — Branche `feature_04_install_symfony`. Étapes 1 et 2 committées (`1aad10c`). Étape 3 (bundles) faite, `verificateur` OK, **à committer**. Fiche : `documentation-dev/2026-12-03_10-16_Installation-bundles-etape-3.md`. Hook SessionStart (`.claude/hooks/docker-up.sh`, fiche 10:05) également à committer. Aucune entité, aucun test, pas de Dashboard EasyAdmin. Composer : utiliser `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root. Prochaine étape : étape 4 (modèle de données — `architecte`), après décision sur l'entité catégorie.
+- **2026-12-03 10:31** — Branche `feature_05_install_bundle`. Étapes 1 à 3 committées (dernier commit `1c5bdf8`). Décision : entité catégorie retenue (voir « Décisions »). Fiche : `documentation-dev/2026-12-03_10-31_Decision-categories-produits.md`. Aucune entité, aucun test. Composer : `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root. Prochaine étape : étape 4 (modèle de données — `architecte`).
 - **Astuces d'exécution** : depuis Git-Bash, préfixer `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 --cd /home/webdev/instruments_TI bash -c '...'`. Tant que `~/.docker/config.json` contient `"credsStore": "desktop.exe"`, exporter `DOCKER_CONFIG=/tmp/dockercfg` (avec `config.json` = `{}`) avant `docker compose`.
 
 ## À faire
@@ -26,11 +26,11 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - Famille d'instruments : **violons et violoncelles** (source : `README.md`, reporté le 2026-12-01).
 - Public cible : **passionnés de musique et collectionneurs d'instruments rares** ; vente de matériel pour violon et violoncelle (source : `README.md`, reporté le 2026-12-01).
 - Langues de la future traduction : **anglais, espagnol, néerlandais** (source : `README.md`, reporté le 2026-12-01).
+- Catégories de produits : **oui, une entité catégorie** avec plusieurs catégories de vente (violon, violoncelle, instruments, accessoires, etc.). Structure (liste plate, hiérarchie, ou deux axes famille × type de produit) et liste exacte à concevoir par `architecte` à l'étape 4 puis à faire valider par l'utilisateur (2026-12-03).
 - LiipImagine : driver `gd` (Imagick non installé) (2026-12-03).
 - Mise à jour auto : à chaque session, `docker compose up -d --build --pull always` via hook SessionStart ; pas de `composer update` automatique ni de Dependabot (2026-12-03).
 
 ## Points ouverts
 
-- Entité catégorie / type d'instrument (ex. violon vs violoncelle, instruments vs accessoires) : **à décider** avant l'étape 4 — ne pas inventer.
 - `~/.docker/config.json` (WSL) : retirer `credsStore: desktop.exe` durablement ou garder le contournement `DOCKER_CONFIG` — à décider par l'utilisateur.
 - `JOURNAL.MD` et `JOURNAL.md` coexistent à nouveau (l'éditeur de l'utilisateur écrit dans `JOURNAL.MD` ; `README.md` pointe vers `JOURNAL.md`) : l'utilisateur choisit le nom à garder — Claude n'y touche pas.
