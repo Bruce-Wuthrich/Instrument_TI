@@ -86,14 +86,21 @@ branche feature_07_donner_de_demo
 
 ### action
  claude
- start de lancemet de l etape 7
+
+ start de lancement de l etape 7 avec l agent test
  recheck si tout est bien jusqua l etape 7
  je commit
 
 
  ## etape 8 
  branche feature_08_catalogue
-
-
+ 
  ### action
+claude
+je lance l etape 8
+je me suis mis en auto
+ je commit 
+ 
+ ## etape 9
 
+ ###

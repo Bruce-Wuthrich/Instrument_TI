@@ -1,0 +1,54 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ product.name }}{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane">
+        <a href="{{ path('app_home') }}">Accueil</a> /
+        <a href="{{ path('app_catalogue') }}">Catalogue</a> /
+        {% set category = product.category %}
+        {% if category.parent %}<a href="{{ path('app_catalogue_category', {slug: category.parent.slug}) }}">{{ category.parent.name }}</a> /{% endif %}
+        <a href="{{ path('app_catalogue_category', {slug: category.slug}) }}">{{ category.name }}</a>
+    </nav>
+
+    <div class="product">
+        <div class="gallery">
+            {% if product.images|length > 0 %}
+                {% for image in product.images %}
+                    <figure>
+                        {% include '_partials/product_image.html.twig' with {image: image, filter: 'product_large', alt: product.name} only %}
+                    </figure>
+                {% endfor %}
+            {% else %}
+                <figure>{% include '_partials/product_image.html.twig' with {image: null, filter: 'product_large', alt: product.name} only %}</figure>
+            {% endif %}
+        </div>
+
+        <div class="product-info">
+            <h1>{{ product.name }}</h1>
+            {% if product.rare %}<span class="badge badge-static">Pièce rare</span>{% endif %}
+            <p class="price price-large">{{ product.priceInCents|price }}</p>
+            {% if product.stock > 0 %}
+                <p class="stock stock-in">En stock</p>
+            {% else %}
+                <p class="stock stock-out">Épuisé</p>
+            {% endif %}
+
+            {# Emplacement réservé : bouton « Ajouter au panier » (étape 8). #}
+            <div class="slot slot-add-to-cart" data-slot="add-to-cart"></div>
+
+            <p class="description">{{ product.description|nl2br }}</p>
+
+            {% if product.makerName or product.yearMade or product.provenance or product.hasCertificate or product.rare %}
+                <h2>Pièce de collection</h2>
+                <dl class="specs">
+                    {% if product.makerName %}<dt>Luthier</dt><dd>{{ product.makerName }}</dd>{% endif %}
+                    {% if product.yearMade %}<dt>Année</dt><dd>{{ product.yearMade }}</dd>{% endif %}
+                    {% if product.provenance %}<dt>Provenance</dt><dd>{{ product.provenance }}</dd>{% endif %}
+                    {% if product.hasCertificate %}<dt>Certificat</dt><dd>Certificat d'authenticité fourni</dd>{% endif %}
+                    {% if product.rare %}<dt>Rareté</dt><dd>Pièce rare</dd>{% endif %}
+                </dl>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

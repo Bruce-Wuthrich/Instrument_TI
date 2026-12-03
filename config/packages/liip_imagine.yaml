@@ -1,4 +1,30 @@
 liip_imagine:
     # Seul GD est installé dans le conteneur php (pas d'Imagick).
     driver: "gd"
-    # Aucun filtre métier pour l'instant (étape ultérieure).
+
+    # Mode paresseux : supprime les dépréciations de FilterExtension / FilterTrait (« legacy » sera retiré en 3.0).
+    twig:
+        mode: lazy
+
+    # Les chemins passés à `imagine_filter` sont relatifs à public/ (ex. /uploads/products/xxx.jpg).
+    loaders:
+        default:
+            filesystem:
+                data_root: '%kernel.project_dir%/public'
+    resolvers:
+        default:
+            web_path:
+                web_root: '%kernel.project_dir%/public'
+                cache_prefix: media/cache
+
+    filter_sets:
+        # Miniature des listes et cartes (recadrage uniforme 4:3).
+        product_thumb:
+            quality: 80
+            filters:
+                thumbnail: { size: [400, 300], mode: outbound }
+        # Image de la fiche produit (pas d'agrandissement des petites sources).
+        product_large:
+            quality: 85
+            filters:
+                thumbnail: { size: [900, 900], mode: inset }

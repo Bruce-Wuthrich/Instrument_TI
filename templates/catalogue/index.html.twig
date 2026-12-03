@@ -1,0 +1,53 @@
+{% extends 'base.html.twig' %}
+
+{% set routeName = category ? 'app_catalogue_category' : 'app_catalogue' %}
+{% set routeParams = category ? {slug: category.slug} : {} %}
+{% set heading = category ? category.name : 'Catalogue' %}
+
+{% block title %}{{ heading }}{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane">
+        <a href="{{ path('app_home') }}">Accueil</a> /
+        <a href="{{ path('app_catalogue') }}">Catalogue</a>
+        {% if category and category.parent %}/ <a href="{{ path('app_catalogue_category', {slug: category.parent.slug}) }}">{{ category.parent.name }}</a>{% endif %}
+        {% if category %}/ {{ category.name }}{% endif %}
+    </nav>
+
+    <h1>{{ heading }}</h1>
+    {% if category and category.description %}<p class="muted">{{ category.description }}</p>{% endif %}
+
+    <form class="filters" method="get" action="{{ path(routeName, routeParams) }}">
+        <label>Tri
+            <select name="sort">
+                {% for option in enum_cases('App\\Enum\\ProductSort') %}
+                    <option value="{{ option.value }}"{{ option == query.sort ? ' selected' }}>{{ option.label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="checkbox"><input type="checkbox" name="rare" value="1"{{ query.rare ? ' checked' }}> Pièces rares uniquement</label>
+        <button type="submit" class="button">Appliquer</button>
+    </form>
+
+    <p class="muted">{{ result.total }} produit{{ result.total > 1 ? 's' }}</p>
+
+    {% if result.items|length > 0 %}
+        <div class="grid grid-4">
+            {% for product in result.items %}{% include '_partials/product_card.html.twig' %}{% endfor %}
+        </div>
+    {% else %}
+        <p>Aucun produit ne correspond à votre sélection.</p>
+    {% endif %}
+
+    {% if result.pageCount > 1 %}
+        <nav class="pagination" aria-label="Pagination">
+            {% if result.page > 1 %}
+                <a href="{{ path(routeName, routeParams|merge(query.toParams)|merge({page: result.page - 1})) }}" rel="prev">&laquo; Précédent</a>
+            {% endif %}
+            <span>Page {{ result.page }} sur {{ result.pageCount }}</span>
+            {% if result.page < result.pageCount %}
+                <a href="{{ path(routeName, routeParams|merge(query.toParams)|merge({page: result.page + 1})) }}" rel="next">Suivant &raquo;</a>
+            {% endif %}
+        </nav>
+    {% endif %}
+{% endblock %}

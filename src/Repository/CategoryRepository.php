@@ -27,4 +27,21 @@ class CategoryRepository extends ServiceEntityRepository
     {
         return $this->findBy(['parent' => null], ['position' => 'ASC']);
     }
+
+    /**
+     * Racines avec leurs sous-catégories (menu), en une seule requête.
+     *
+     * @return list<Category>
+     */
+    public function findRootsWithChildren(): array
+    {
+        return $this->createQueryBuilder('c')
+            ->addSelect('child')
+            ->leftJoin('c.children', 'child')
+            ->where('c.parent IS NULL')
+            ->orderBy('c.position', 'ASC')
+            ->addOrderBy('child.position', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
 }

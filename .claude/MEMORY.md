@@ -4,7 +4,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Point de reprise
 
-- **2026-12-03 11:29** — Branche `feature_07_donner_de_demo`. Étapes 1 à 4 committées. Étape 5 (données de démo) faite, `verificateur` OK, **à committer**. Fiche : `documentation-dev/2026-12-03_11-29_Donnees-de-demo-etape-5.md`. Base de démo : 16 catégories, 52 produits, 91 images, 7 utilisateurs (`admin@instruments.test` / `client@instruments.test`, mot de passe `password`), 6 paniers ; 31 tests PHPUnit (base `app_test`). Composer : `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root. Prochaine étape : étape 6 (catalogue, front public).
+- **2026-12-03 11:41** — Branche `feature_08_catalogue`. Étapes 1 à 5 committées. Étape 6 (catalogue public : `/`, `/catalogue`, `/catalogue/{slug}`, `/produit/{uuid}`, miniatures Liip `product_thumb` / `product_large`) faite, `verificateur` OK, **à committer**. Fiche : `documentation-dev/2026-12-03_11-41_Catalogue-public-etape-6.md`. 48 tests PHPUnit (base `app_test`). Textes en français en dur dans les templates (pas encore de `|trans`). Composer : `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root. Prochaine étape : étape 7 (authentification), suivie d'un passage `auditeur-securite`.
 - **Astuces d'exécution** : depuis Git-Bash, préfixer `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 --cd /home/webdev/instruments_TI bash -c '...'`. Tant que `~/.docker/config.json` contient `"credsStore": "desktop.exe"`, exporter `DOCKER_CONFIG=/tmp/dockercfg` (avec `config.json` = `{}`) avant `docker compose`.
 
 ## À faire
@@ -19,7 +19,9 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - [x] Vérifier à l'exécution que Vich renseigne `ProductImage.imageFilename` avant l'INSERT — OK aux fixtures (2026-12-03)
 - [ ] Rendre la base de test reproductible : script d'init MariaDB (`CREATE DATABASE app_test` + `GRANT` à `app`), aujourd'hui créée à la main en root — agent `devops`
 - [ ] `compose.yaml` force `APP_ENV=dev` dans le conteneur php : contourné dans `tests/bootstrap.php` (force `APP_ENV=test`) ; à revoir côté Docker — agent `devops`
-- [ ] Dépréciations LiipImagine (FilterExtension/FilterTrait) : passer `liip_imagine.twig.mode: lazy` à l'étape 6
+- [x] Dépréciations LiipImagine : `twig.mode: lazy` (2026-12-03)
+- [ ] Extraire les textes des templates vers des clés de traduction (`|trans`) avant d'ajouter EN / ES / NL
+- [ ] Accessibilité du menu de catégories (sous-menus au survol en CSS seul, sans accès clavier ni tactile)
 - [ ] Rédiger `docs/devops/docker-setup.md` et `docs/architecture/overview.md` — agent `redacteur-docs`
 - [ ] Mettre en place la CI GitHub Actions (préproduction)
 
