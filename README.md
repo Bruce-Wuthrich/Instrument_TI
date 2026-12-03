@@ -22,6 +22,24 @@ docker compose exec php bash          # ouvrir un shell dans le conteneur php
 docker compose build php              # reconstruire l'image php (ou : docker compose up -d --build php)
 ```
 
+#### Données de démo (dev uniquement)
+
+```bash
+docker compose exec php php bin/console doctrine:fixtures:load -n   # (re)charge la base de démo
+docker compose exec php php bin/phpunit                              # lance les tests (base `app_test`)
+```
+
+Le rechargement vide la base et `public/uploads/products/`, puis crée : 16 catégories (3 racines, 13 sous-catégories), 52 produits (1 à 3 images chacun, dont 4 pièces rares avec certificat), 7 utilisateurs et 6 commandes au statut `cart` (le workflow `order_process` n'existe pas encore).
+
+| Compte | Email | Mot de passe | Rôle |
+|--------|-------|--------------|------|
+| Administrateur | `admin@instruments.test` | `password` | `ROLE_ADMIN` |
+| Client | `client@instruments.test` | `password` | `ROLE_USER` |
+
+Ces comptes et ce mot de passe sont **réservés au développement** : ne jamais les charger en préproduction ni en production. Les images de démo sont générées par `fixtures/generate-images.php` (GD, sans téléchargement) et stockées dans `fixtures/images/` ; les fixtures les copient via Vich vers `public/uploads/products/`.
+
+Prérequis des tests (une seule fois) : la base `app_test` doit exister et l'utilisateur `app` doit y avoir tous les droits.
+
 Création d'un site d'e-commerce factice sur les instruments de musique pour les 2 classes de Webdev 2026.
 
 [Aller au journal](JOURNAL.md)

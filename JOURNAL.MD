@@ -74,7 +74,10 @@ branche feature_06_model_de_donner
 ### action
 
 claude
-start du lancement de l etape 5
+start du lancement de l etape 6
+en mode manuel accepter beaucoup de chose
+je check l etape 6 pour voir si tout est bon
+
 
 je commit
 
@@ -82,3 +85,15 @@ je commit
 branche feature_07_donner_de_demo
 
 ### action
+ claude
+ start de lancemet de l etape 7
+ recheck si tout est bien jusqua l etape 7
+ je commit
+
+
+ ## etape 8 
+ branche feature_08_catalogue
+
+
+ ### action
+

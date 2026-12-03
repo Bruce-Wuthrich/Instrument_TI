@@ -4,7 +4,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Point de reprise
 
-- **2026-12-03 10:50** — Branche `feature_06_model_de_donner`. Étape 4 faite (6 entités, enum `OrderStatus`, embeddable `PostalAddress`, validateurs, migration `Version20261203095007` appliquée), `verificateur` OK, **à committer**. Fiche : `documentation-dev/2026-12-03_10-50_Modele-de-donnees-etape-4.md`. Aucune fixture, aucun test. UUID stockés en `BINARY(16)` (standard Symfony). Composer : `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root. Prochaine étape : étape 5 (données de démo — factories Foundry + story des 16 catégories, agent `testeur`).
+- **2026-12-03 11:29** — Branche `feature_07_donner_de_demo`. Étapes 1 à 4 committées. Étape 5 (données de démo) faite, `verificateur` OK, **à committer**. Fiche : `documentation-dev/2026-12-03_11-29_Donnees-de-demo-etape-5.md`. Base de démo : 16 catégories, 52 produits, 91 images, 7 utilisateurs (`admin@instruments.test` / `client@instruments.test`, mot de passe `password`), 6 paniers ; 31 tests PHPUnit (base `app_test`). Composer : `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root. Prochaine étape : étape 6 (catalogue, front public).
 - **Astuces d'exécution** : depuis Git-Bash, préfixer `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 --cd /home/webdev/instruments_TI bash -c '...'`. Tant que `~/.docker/config.json` contient `"credsStore": "desktop.exe"`, exporter `DOCKER_CONFIG=/tmp/dockercfg` (avec `config.json` = `{}`) avant `docker compose`.
 
 ## À faire
@@ -16,7 +16,10 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - [ ] Régénérer `APP_SECRET` dans `.env.local` (l'ancien a fuité dans `.env.dev` du commit `c855a1a`) et committer la suppression de `.env.dev`
 - [x] Installer les bundles de la stack (Vich, Liip, EasyAdmin 5, Symfony UX, fixtures + Foundry) — agent `dev-symfony` (2026-12-03)
 - [ ] Mettre à jour CLAUDE.md §4.1 : `imageFilename` est sur `ProductImage` (ADR 0003), plus sur `Product` — accord de l'utilisateur demandé
-- [ ] Vérifier à l'exécution que Vich renseigne `ProductImage.imageFilename` avant l'INSERT (colonne NOT NULL) — étape 5 (fixtures) ou tests
+- [x] Vérifier à l'exécution que Vich renseigne `ProductImage.imageFilename` avant l'INSERT — OK aux fixtures (2026-12-03)
+- [ ] Rendre la base de test reproductible : script d'init MariaDB (`CREATE DATABASE app_test` + `GRANT` à `app`), aujourd'hui créée à la main en root — agent `devops`
+- [ ] `compose.yaml` force `APP_ENV=dev` dans le conteneur php : contourné dans `tests/bootstrap.php` (force `APP_ENV=test`) ; à revoir côté Docker — agent `devops`
+- [ ] Dépréciations LiipImagine (FilterExtension/FilterTrait) : passer `liip_imagine.twig.mode: lazy` à l'étape 6
 - [ ] Rédiger `docs/devops/docker-setup.md` et `docs/architecture/overview.md` — agent `redacteur-docs`
 - [ ] Mettre en place la CI GitHub Actions (préproduction)
 
@@ -38,6 +41,8 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - Champs collection sur `Product`, tous optionnels : `makerName` (luthier), `yearMade` (smallint), `provenance` (texte), `hasCertificate` et `isRare` (booléens, défaut `false`) (2026-12-03).
 
 ## Points ouverts
+
+- Cohérence en mémoire : `Category::setParent()` n'ajoute pas l'enfant à `parent.children`, et `new Product(...)` s'ajoute à `category.products` avant persist — les validateurs voient des collections incomplètes avant rechargement ; à prendre en compte pour les formulaires / EasyAdmin (étape 11).
 
 - Certificat d'authenticité : simple mention oui/non (retenu) ou document joint consultable en privé ? Pays de livraison acceptés (France, UE, monde ; par défaut tout code ISO) ? — à confirmer par l'utilisateur, non bloquant (`docs/architecture/database-schema.md` §7).
 - `~/.docker/config.json` (WSL) : retirer `credsStore: desktop.exe` durablement ou garder le contournement `DOCKER_CONFIG` — à décider par l'utilisateur.
