@@ -52,5 +52,17 @@ context
  alias ddo='docker compose down'
  alias upgp='docker compose exec php bash'
 
- ## etape 5
+ ## etape 5 
+ branche feature_05 bundle
 
+ ### action
+ claude on lance l etape installer bundle  
+ dev symfony 
+    installe :
+- VichUploader et LiipImagine, configuré pour GD puisqu'Imagick n'est pas installé ;
+- EasyAdmin 5 ;
+- ux-twig-component et ux-live-component, avec une simple vérification d'ux-turbo, déjà présent ;
+- workflow ;
+- en dépendances de dev, les fixtures et Foundry.
+
+je commit

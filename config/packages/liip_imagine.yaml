@@ -1,0 +1,4 @@
+liip_imagine:
+    # Seul GD est installé dans le conteneur php (pas d'Imagick).
+    driver: "gd"
+    # Aucun filtre métier pour l'instant (étape ultérieure).

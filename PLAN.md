@@ -50,12 +50,12 @@ Ces choix bloquent la suite du projet (modèle de données, fixtures, textes) : 
 
 **Agent :** `dev-symfony` (Sonnet)
 
-- [ ] `vich/uploader-bundle`, `liip/imagine-bundle`
-- [ ] `easycorp/easyadmin-bundle` (v5)
-- [ ] `symfony/ux-twig-component`, `symfony/ux-live-component`, `symfony/ux-turbo`
-- [ ] `symfony/workflow`
-- [ ] En `--dev` : `doctrine/doctrine-fixtures-bundle`, `zenstruck/foundry`
-- [ ] Lints : `lint:container`, `lint:twig`, `lint:yaml` (via `verificateur`).
+- [x] `vich/uploader-bundle`, `liip/imagine-bundle`
+- [x] `easycorp/easyadmin-bundle` (v5)
+- [x] `symfony/ux-twig-component`, `symfony/ux-live-component`, `symfony/ux-turbo`
+- [x] `symfony/workflow`
+- [x] En `--dev` : `doctrine/doctrine-fixtures-bundle`, `zenstruck/foundry`
+- [x] Lints : `lint:container`, `lint:twig`, `lint:yaml` (via `verificateur`).
 
 ## Étape 4 — Modèle de données
 
