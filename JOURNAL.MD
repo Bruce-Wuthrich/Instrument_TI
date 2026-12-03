@@ -40,3 +40,17 @@ context
 
  branche feature_04
  ### actions
+
+ claude 
+ on lance l etape 2  installer symfony 
+ je commit
+ demander les commandes et les access
+ on va faire des raccourcis dans wsl
+ nano ~/.bashrc
+ # docker alias
+ alias dup='docker compose up -d --build'
+ alias ddo='docker compose down'
+ alias upgp='docker compose exec php bash'
+
+ ## etape 5
+

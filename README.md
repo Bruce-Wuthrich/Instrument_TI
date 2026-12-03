@@ -1,5 +1,27 @@
 # TP-WEB2026-Symfony-With-Claude
 
+
+### Accès locaux
+
+- Site Symfony (via Nginx) : http://localhost:8000
+- phpMyAdmin : http://localhost:8080
+- Mailpit (e-mails capturés) : http://localhost:8025
+
+### Commandes
+
+Les commandes s'exécutent depuis la racine du dépôt (dans WSL, voir ci-dessous).
+
+#### Docker
+
+```bash
+docker compose up -d --build          # démarrer la stack (construit l'image php si besoin)
+docker compose down                   # arrêter et supprimer les conteneurs
+docker compose ps                     # état des services
+docker compose logs -f php            # suivre les logs d'un service (nginx, php, database, ...)
+docker compose exec php bash          # ouvrir un shell dans le conteneur php
+docker compose build php              # reconstruire l'image php (ou : docker compose up -d --build php)
+```
+
 Création d'un site d'e-commerce factice sur les instruments de musique pour les 2 classes de Webdev 2026.
 
 [Aller au journal](JOURNAL.md)
