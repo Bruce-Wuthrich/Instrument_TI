@@ -4,7 +4,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Point de reprise
 
-- **2026-12-03 10:31** — Branche `feature_05_install_bundle`. Étapes 1 à 3 committées (dernier commit `1c5bdf8`). Décision : entité catégorie retenue (voir « Décisions »). Fiche : `documentation-dev/2026-12-03_10-31_Decision-categories-produits.md`. Aucune entité, aucun test. Composer : `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root. Prochaine étape : étape 4 (modèle de données — `architecte`).
+- **2026-12-03 10:50** — Branche `feature_06_model_de_donner`. Étape 4 faite (6 entités, enum `OrderStatus`, embeddable `PostalAddress`, validateurs, migration `Version20261203095007` appliquée), `verificateur` OK, **à committer**. Fiche : `documentation-dev/2026-12-03_10-50_Modele-de-donnees-etape-4.md`. Aucune fixture, aucun test. UUID stockés en `BINARY(16)` (standard Symfony). Composer : `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root. Prochaine étape : étape 5 (données de démo — factories Foundry + story des 16 catégories, agent `testeur`).
 - **Astuces d'exécution** : depuis Git-Bash, préfixer `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 --cd /home/webdev/instruments_TI bash -c '...'`. Tant que `~/.docker/config.json` contient `"credsStore": "desktop.exe"`, exporter `DOCKER_CONFIG=/tmp/dockercfg` (avec `config.json` = `{}`) avant `docker compose`.
 
 ## À faire
@@ -15,6 +15,8 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - [ ] Rendre le volume `composer_cache` inscriptible par l'utilisateur `app` (actuellement root) — agent `devops`
 - [ ] Régénérer `APP_SECRET` dans `.env.local` (l'ancien a fuité dans `.env.dev` du commit `c855a1a`) et committer la suppression de `.env.dev`
 - [x] Installer les bundles de la stack (Vich, Liip, EasyAdmin 5, Symfony UX, fixtures + Foundry) — agent `dev-symfony` (2026-12-03)
+- [ ] Mettre à jour CLAUDE.md §4.1 : `imageFilename` est sur `ProductImage` (ADR 0003), plus sur `Product` — accord de l'utilisateur demandé
+- [ ] Vérifier à l'exécution que Vich renseigne `ProductImage.imageFilename` avant l'INSERT (colonne NOT NULL) — étape 5 (fixtures) ou tests
 - [ ] Rédiger `docs/devops/docker-setup.md` et `docs/architecture/overview.md` — agent `redacteur-docs`
 - [ ] Mettre en place la CI GitHub Actions (préproduction)
 
@@ -26,11 +28,17 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - Famille d'instruments : **violons et violoncelles** (source : `README.md`, reporté le 2026-12-01).
 - Public cible : **passionnés de musique et collectionneurs d'instruments rares** ; vente de matériel pour violon et violoncelle (source : `README.md`, reporté le 2026-12-01).
 - Langues de la future traduction : **anglais, espagnol, néerlandais** (source : `README.md`, reporté le 2026-12-01).
-- Catégories de produits : **oui, une entité catégorie** avec plusieurs catégories de vente (violon, violoncelle, instruments, accessoires, etc.). Structure (liste plate, hiérarchie, ou deux axes famille × type de produit) et liste exacte à concevoir par `architecte` à l'étape 4 puis à faire valider par l'utilisateur (2026-12-03).
+- Catégories de produits : **arbre à 2 niveaux par instrument** (ADR 0001, option A acceptée) — racines Violon, Violoncelle, Entretien et divers ; 13 sous-catégories (liste dans `docs/architecture/database-schema.md` §3.2) ; produit rattaché à une seule sous-catégorie (2026-12-03).
 - LiipImagine : driver `gd` (Imagick non installé) (2026-12-03).
 - Mise à jour auto : à chaque session, `docker compose up -d --build --pull always` via hook SessionStart ; pas de `composer update` automatique ni de Dependabot (2026-12-03).
+- Conventions du modèle de données (ADR 0002) : UUIDv7 pour toutes les entités (y compris `Category` et `OrderItem`), montants `int` en centimes, `OrderItem` en `readOnly` sans setter, statut via `OrderStatus` sans `setStatus()` public, table `orders`, FK `RESTRICT` par défaut ; détail dans `docs/architecture/database-schema.md` (2026-12-03).
+- Modèle (réponses de l'utilisateur, 2026-12-03) : compte obligatoire pour commander (pas d'invité) ; prix TTC, sans TVA détaillée ni frais de port ; prénom et nom obligatoires ; suppression d'un compte ayant des commandes interdite ; pas de vérification d'email ; pas d'avis clients ni de liste de souhaits.
+- Images : plusieurs images par produit via l'entité `ProductImage` (`imageFilename` VARCHAR(255), `position`, image principale = position la plus basse), plus de colonne image sur `Product` ; `OrderItem.productImage` copie l'image principale (ADR 0003, 2026-12-03).
+- Adresses : livraison et facturation copiées dans `Order` via l'embeddable `PostalAddress` (`shipping_*`, `billing_*`), sans carnet d'adresses (ADR 0004, 2026-12-03).
+- Champs collection sur `Product`, tous optionnels : `makerName` (luthier), `yearMade` (smallint), `provenance` (texte), `hasCertificate` et `isRare` (booléens, défaut `false`) (2026-12-03).
 
 ## Points ouverts
 
+- Certificat d'authenticité : simple mention oui/non (retenu) ou document joint consultable en privé ? Pays de livraison acceptés (France, UE, monde ; par défaut tout code ISO) ? — à confirmer par l'utilisateur, non bloquant (`docs/architecture/database-schema.md` §7).
 - `~/.docker/config.json` (WSL) : retirer `credsStore: desktop.exe` durablement ou garder le contournement `DOCKER_CONFIG` — à décider par l'utilisateur.
 - `JOURNAL.MD` et `JOURNAL.md` coexistent à nouveau (l'éditeur de l'utilisateur écrit dans `JOURNAL.MD` ; `README.md` pointe vers `JOURNAL.md`) : l'utilisateur choisit le nom à garder — Claude n'y touche pas.

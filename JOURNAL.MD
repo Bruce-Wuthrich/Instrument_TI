@@ -65,7 +65,7 @@ context
 - workflow ;
 - en dépendances de dev, les fixtures et Foundry.
  rajout des categorie violoncelle etc
- 
+
 je commit
 
 ## etape 6
@@ -74,3 +74,11 @@ branche feature_06_model_de_donner
 ### action
 
 claude
+start du lancement de l etape 5
+
+je commit
+
+## etape 7
+branche feature_07_donner_de_demo
+
+### action
