@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Inscription{% endblock %}
+
+{% block body %}
+    <section class="auth-card panel">
+        <h1>Inscription</h1>
+
+        {{ form_start(form) }}
+            {{ form_widget(form) }}
+            <button type="submit" class="button">Créer mon compte</button>
+        {{ form_end(form) }}
+
+        <p class="muted">Déjà un compte ? <a href="{{ path('app_login') }}">Connectez-vous</a>.</p>
+    </section>
+{% endblock %}

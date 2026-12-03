@@ -4,7 +4,11 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Point de reprise
 
-- **2026-12-03 11:41** — Branche `feature_08_catalogue`. Étapes 1 à 5 committées. Étape 6 (catalogue public : `/`, `/catalogue`, `/catalogue/{slug}`, `/produit/{uuid}`, miniatures Liip `product_thumb` / `product_large`) faite, `verificateur` OK, **à committer**. Fiche : `documentation-dev/2026-12-03_11-41_Catalogue-public-etape-6.md`. 48 tests PHPUnit (base `app_test`). Textes en français en dur dans les templates (pas encore de `|trans`). Composer : `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root. Prochaine étape : étape 7 (authentification), suivie d'un passage `auditeur-securite`.
+- **2026-12-03 12:08** — Branche `feature_09_inscription`. Étapes 1 à 6 committées (dernier commit `f8f843d`). **Étape 7 terminée mais NON committée** (authentification + correctifs d'audit + en-têtes nginx + ports 127.0.0.1), `auditeur-securite` passé (0 critique/élevé), `verificateur` OK. Commit proposé : `feat: authentification (connexion, inscription, compte) durcie après audit, en-têtes nginx et ports locaux`. Fiche : `documentation-dev/2026-12-03_12-07_Authentification-etape-7.md`.
+  - État : 70 tests PHPUnit verts (base `app_test`, `APP_ENV=test` forcé dans `tests/bootstrap.php`) ; base de dev chargée (16 catégories, 52 produits, 91 images, comptes `admin@instruments.test` / `client@instruments.test`, mot de passe `password`) ; routes `/`, `/catalogue`, `/catalogue/{slug}`, `/produit/{uuid}`, `/connexion`, `/deconnexion` (POST + CSRF), `/inscription`, `/compte`.
+  - **Prochaine étape : étape 8 (panier Symfony UX Live)** — agent `dev-symfony` puis `testeur` : `CartService` (session, `[productUuid => quantity]`), `AddToCartButtonComponent` (emplacement `data-slot` déjà prévu sur la fiche produit) et `CartLiveComponent`, compteur dans l'en-tête (emplacement prévu), vérification stock + produit publié, montants `int`, aucun `fetch()`. **Panier ouvert aux anonymes, connexion exigée seulement pour commander** (décision du 2026-12-03). Pas de passage en commande avant l'étape 9.
+  - Stack : démarrée et images rafraîchies automatiquement par le hook SessionStart (`.claude/hooks/docker-up.sh`). Composer : `docker compose exec -e COMPOSER_CACHE_DIR=/tmp/composer-cache php composer ...` tant que le volume reste à root.
+  - Décisions en attente de l'utilisateur (non bloquantes) : mise à jour de CLAUDE.md §4.1 (`ProductImage`) ; certificat oui/non ou document joint ; pays de livraison acceptés.
 - **Astuces d'exécution** : depuis Git-Bash, préfixer `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 --cd /home/webdev/instruments_TI bash -c '...'`. Tant que `~/.docker/config.json` contient `"credsStore": "desktop.exe"`, exporter `DOCKER_CONFIG=/tmp/dockercfg` (avec `config.json` = `{}`) avant `docker compose`.
 
 ## À faire
@@ -13,7 +17,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - [ ] Épingler les tags d'images non figés (`php-extension-installer:latest`, `composer:2`, `mailpit:latest`, `phpmyadmin:5`) avant la CI
 - [x] Générer le squelette Symfony 7.4 LTS `--webapp` — agent `dev-symfony` (2026-12-01)
 - [ ] Rendre le volume `composer_cache` inscriptible par l'utilisateur `app` (actuellement root) — agent `devops`
-- [ ] Régénérer `APP_SECRET` dans `.env.local` (l'ancien a fuité dans `.env.dev` du commit `c855a1a`) et committer la suppression de `.env.dev`
+- [x] Régénérer `APP_SECRET` dans `.env.local` (ignoré par Git) — fait par l'utilisateur (confirmé le 2026-12-03) ; l'ancien reste lisible dans l'historique (`c855a1a`) : à considérer comme compromis
 - [x] Installer les bundles de la stack (Vich, Liip, EasyAdmin 5, Symfony UX, fixtures + Foundry) — agent `dev-symfony` (2026-12-03)
 - [ ] Mettre à jour CLAUDE.md §4.1 : `imageFilename` est sur `ProductImage` (ADR 0003), plus sur `Product` — accord de l'utilisateur demandé
 - [x] Vérifier à l'exécution que Vich renseigne `ProductImage.imageFilename` avant l'INSERT — OK aux fixtures (2026-12-03)
@@ -22,6 +26,9 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - [x] Dépréciations LiipImagine : `twig.mode: lazy` (2026-12-03)
 - [ ] Extraire les textes des templates vers des clés de traduction (`|trans`) avant d'ajouter EN / ES / NL
 - [ ] Accessibilité du menu de catégories (sous-menus au survol en CSS seul, sans accès clavier ni tactile)
+- [ ] Avant préproduction (audit étape 7) : M2 `trusted_proxies` / `trusted_headers` / `trusted_hosts` + `cookie_secure: true` en `when@prod` ; F2 `APP_ENV=prod`, `APP_DEBUG=0`, `display_errors=Off`, image PHP sans `dev.ini` ; CSP avec nonces (retirer le Report-Only) ; HSTS en HTTPS ; ne pas déployer phpMyAdmin ni Mailpit ; vérifier `composer install --no-dev` + `cache:clear --env=prod` (factories/fixtures dans `src/`) — agent `devops`
+- [ ] Réinitialisation du mot de passe (absente) ; modification du profil ; « Mes commandes » dans `/compte`
+- [ ] `access_control` à étendre aux routes de commande / paiement (étapes 9-10) ; `#[IsGranted('ROLE_ADMIN')]` sur le futur `DashboardController` et test du 403 réel sur `/admin` (étape 11)
 - [ ] Rédiger `docs/devops/docker-setup.md` et `docs/architecture/overview.md` — agent `redacteur-docs`
 - [ ] Mettre en place la CI GitHub Actions (préproduction)
 
@@ -34,6 +41,8 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - Public cible : **passionnés de musique et collectionneurs d'instruments rares** ; vente de matériel pour violon et violoncelle (source : `README.md`, reporté le 2026-12-01).
 - Langues de la future traduction : **anglais, espagnol, néerlandais** (source : `README.md`, reporté le 2026-12-01).
 - Catégories de produits : **arbre à 2 niveaux par instrument** (ADR 0001, option A acceptée) — racines Violon, Violoncelle, Entretien et divers ; 13 sous-catégories (liste dans `docs/architecture/database-schema.md` §3.2) ; produit rattaché à une seule sous-catégorie (2026-12-03).
+- Authentification : pas de remember_me ; login_throttling 5 échecs/min ; inscription limitée à 5/h/IP ; mot de passe ≥ 10 caractères + `PasswordStrength` MEDIUM + `NotCompromisedPassword` (skipOnError) ; message `UniqueEntity` conservé (risque d'énumération accepté, faute de vérification d'email) ; locale par défaut `fr` (2026-12-03).
+- Panier : ouvert à tous (visiteurs anonymes compris, stocké en session) ; connexion exigée seulement au moment de commander (2026-12-03).
 - LiipImagine : driver `gd` (Imagick non installé) (2026-12-03).
 - Mise à jour auto : à chaque session, `docker compose up -d --build --pull always` via hook SessionStart ; pas de `composer update` automatique ni de Dependabot (2026-12-03).
 - Conventions du modèle de données (ADR 0002) : UUIDv7 pour toutes les entités (y compris `Category` et `OrderItem`), montants `int` en centimes, `OrderItem` en `readOnly` sans setter, statut via `OrderStatus` sans `setStatus()` public, table `orders`, FK `RESTRICT` par défaut ; détail dans `docs/architecture/database-schema.md` (2026-12-03).

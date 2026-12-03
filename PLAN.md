@@ -91,8 +91,8 @@ Ces choix bloquent la suite du projet (modèle de données, fixtures, textes) : 
 
 **Agents :** `dev-symfony` → `auditeur-securite` (Opus)
 
-- [ ] Inscription, connexion, déconnexion, rôles `ROLE_USER` / `ROLE_ADMIN`.
-- [ ] Protection CSRF, hachage des mots de passe, contrôle d'accès.
+- [x] Inscription, connexion, déconnexion, rôles `ROLE_USER` / `ROLE_ADMIN`.
+- [x] Protection CSRF, hachage des mots de passe, contrôle d'accès.
 
 ## Étape 8 — Panier (Symfony UX Live)
 

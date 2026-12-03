@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
+use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
+
+final class SecurityController extends AbstractController
+{
+    #[Route('/connexion', name: 'app_login', methods: ['GET', 'POST'])]
+    public function login(AuthenticationUtils $authenticationUtils): Response
+    {
+        if ($this->getUser() !== null) {
+            return $this->redirectToRoute('app_home');
+        }
+
+        $error = $authenticationUtils->getLastAuthenticationError();
+
+        return $this->render('security/login.html.twig', [
+            'last_username' => $authenticationUtils->getLastUsername(),
+            'error' => $error,
+            'too_many_attempts' => $error instanceof TooManyLoginAttemptsAuthenticationException,
+        ]);
+    }
+
+    /** Interceptée par le firewall (logout) : ce corps n'est jamais exécuté. */
+    #[Route('/deconnexion', name: 'app_logout')]
+    public function logout(): never
+    {
+        throw new \LogicException('Cette méthode est interceptée par le pare-feu.');
+    }
+}

@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mon compte{% endblock %}
+
+{% block body %}
+    <h1>Mon compte</h1>
+
+    <section class="panel">
+        <p><strong>{{ app.user.firstName }} {{ app.user.lastName }}</strong></p>
+        <p>{{ app.user.userIdentifier }}</p>
+    </section>
+
+    <h2>Mes commandes</h2>
+    <section class="panel">
+        <p class="muted">Vos commandes apparaîtront ici.</p>
+    </section>
+{% endblock %}

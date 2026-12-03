@@ -100,7 +100,21 @@ claude
 je lance l etape 8
 je me suis mis en auto
  je commit 
- 
- ## etape 9
 
- ###
+ ## etape 9
+branche feature_09_inscription
+ ### action
+  claude
+   lancement de l etape inscription
+   aucun erreur detecter tout est bien crf etc 
+   je donne au devops
+   - M3 : aucun en-tête de sécurité HTTP. Sans lui, un site tiers peut afficher la boutique dans un cadre invisible et faire cliquer l'utilisateur à son insu. À traiter avant le paiement (étape 10).
+    - M4 : les ports de dev sont ouverts à tout le réseau, et phpMyAdmin se connecte sans mot de passe. Les restreindre à 127.0.0.1 est plus sûr. Il faudra vérifier que tu y accèdes toujours depuis Windows.
+   je commit
+   j ecris enrigistre en memoire l etat actuel du projet pour une prochaine session
+## etape 10
+branche feature_10_panier
+
+### action
+claude 
+lancement de l etape panier

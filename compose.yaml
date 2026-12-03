@@ -2,13 +2,16 @@
 # Les valeurs par défaut ci-dessous sont des identifiants de DEV non sensibles ;
 # les surcharger via des variables d'environnement ou un fichier non versionné si besoin.
 
+# Ports publiés sur 127.0.0.1 uniquement (audit M4). phpMyAdmin (connexion automatique
+# PMA_USER/PMA_PASSWORD) et Mailpit sont RÉSERVÉS AU DEV : ne jamais les déployer tels quels en préproduction.
+
 name: instruments_ti
 
 services:
   nginx:
     image: nginx:1.27-alpine
     ports:
-      - "8000:80"
+      - "127.0.0.1:8000:80"
     volumes:
       - .:/var/www/html:ro
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
@@ -60,7 +63,7 @@ services:
       PMA_USER: ${MARIADB_USER:-app}
       PMA_PASSWORD: ${MARIADB_PASSWORD:-app}
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       database:
         condition: service_healthy
@@ -69,8 +72,8 @@ services:
   mailer:
     image: axllent/mailpit:latest
     ports:
-      - "8025:8025" # interface web
-      - "1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # interface web
+      - "127.0.0.1:1025:1025" # SMTP
     restart: unless-stopped
 
 volumes:

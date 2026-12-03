@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use App\Dto\RegistrationData;
+use App\Form\RegistrationFormType;
+use App\Service\EmailAlreadyUsedException;
+use App\Service\UserRegistration;
+use Symfony\Component\Form\FormError;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class RegistrationController extends AbstractController
+{
+    public function __construct(
+        private readonly UserRegistration $registration,
+        private readonly Security $security,
+    ) {
+    }
+
+    #[Route('/inscription', name: 'app_register', methods: ['GET', 'POST'])]
+    public function register(Request $request): Response
+    {
+        if ($this->getUser() !== null) {
+            return $this->redirectToRoute('app_home');
+        }
+
+        $form = $this->createForm(RegistrationFormType::class, new RegistrationData());
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            try {
+                $user = $this->registration->register($form->getData());
+            } catch (EmailAlreadyUsedException $e) {
+                $form->get('email')->addError(new FormError($e->getMessage()));
+
+                return $this->render('security/register.html.twig', ['form' => $form], new Response(status: Response::HTTP_UNPROCESSABLE_ENTITY));
+            }
+            $this->security->login($user, 'security.authenticator.form_login.main', 'main');
+            $this->addFlash('success', sprintf('Bienvenue, %s ! Votre compte a bien été créé.', $user->getFirstName()));
+
+            return $this->redirectToRoute('app_account');
+        }
+
+        return $this->render('security/register.html.twig', [
+            'form' => $form,
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+    }
+}
