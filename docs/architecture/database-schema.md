@@ -1,0 +1,341 @@
+# Schéma de la base de données
+
+> **Statut : conception validée (étape 4 de `PLAN.md`, 2026-12-03) — aucune entité n'est encore implémentée.**
+> Décisions associées : [ADR 0001](decisions/0001-structure-des-categories.md) (catégories), [ADR 0002](decisions/0002-conventions-du-modele-de-donnees.md) (conventions), [ADR 0003](decisions/0003-images-multiples-par-produit.md) (images), [ADR 0004](decisions/0004-adresses-snapshot-dans-la-commande.md) (adresses).
+
+Contexte : boutique factice de **violons et violoncelles** (instruments, dont pièces de collection, archets, cordes, étuis, accessoires) pour passionnés et collectionneurs. Stack : Doctrine ORM 3.8, DBAL 4.6, MariaDB 11.4, Symfony 7.4 LTS, VichUploader 3.0.
+
+## 1. Vue d'ensemble
+
+| Élément | Table | Clé primaire | Rôle |
+|---------|-------|--------------|------|
+| `App\Entity\User` | `` `user` `` (nom protégé, comme le génère `make:user`) | UUIDv7 | Client ou administrateur |
+| `App\Entity\Category` | `category` | UUIDv7 | Arbre de catégories de vente (2 niveaux) |
+| `App\Entity\Product` | `product` | UUIDv7 | Article du catalogue, avec champs « collection » optionnels |
+| `App\Entity\ProductImage` | `product_image` | UUIDv7 | Image d'un produit (plusieurs par produit, ordonnées) |
+| `App\Entity\Order` | `orders` (`order` est un mot réservé SQL) | UUIDv7 | Commande, pilotée par la state machine `order_process` |
+| `App\Entity\OrderItem` | `order_item` | UUIDv7 | Ligne de commande, **snapshot immuable** |
+| `App\Entity\Embeddable\PostalAddress` | — (colonnes préfixées dans `orders`) | — | Adresse copiée dans la commande (livraison et facturation) |
+| `App\Enum\OrderStatus` | — (colonne `orders.status`) | — | `BackedEnum` string des états de la commande |
+
+Le **panier actif n'est pas en base** : il vit en session (`CartService`, paires `[productUuid => quantity]`, CLAUDE.md §4.2). Une `Order` n'est créée qu'au passage en caisse (étape 9). **Compte obligatoire** pour commander (pas de commande invité).
+
+### Diagramme
+
+```mermaid
+erDiagram
+    USER ||--o{ ORDERS : "passe"
+    CATEGORY |o--o{ CATEGORY : "parent de"
+    CATEGORY ||--o{ PRODUCT : "contient"
+    PRODUCT ||--o{ PRODUCT_IMAGE : "illustré par"
+    ORDERS ||--|{ ORDER_ITEM : "contient"
+    PRODUCT |o--o{ ORDER_ITEM : "référencé par (SET NULL)"
+
+    USER {
+        uuid id PK
+        varchar(180) email UK
+        json roles
+        varchar(255) password
+        varchar(100) first_name
+        varchar(100) last_name
+        datetime_immutable created_at
+    }
+    CATEGORY {
+        uuid id PK
+        uuid parent_id FK "nullable"
+        varchar(100) name
+        varchar(120) slug UK
+        text description "nullable"
+        smallint position
+    }
+    PRODUCT {
+        uuid id PK
+        uuid category_id FK
+        varchar(255) name
+        text description
+        int price_in_cents
+        int stock
+        bool is_published
+        varchar(150) maker_name "nullable (luthier)"
+        smallint year_made "nullable"
+        varchar(255) provenance "nullable"
+        bool has_certificate
+        bool is_rare
+        datetime_immutable created_at
+        datetime_immutable updated_at
+    }
+    PRODUCT_IMAGE {
+        uuid id PK
+        uuid product_id FK
+        varchar(255) image_filename
+        varchar(255) alt_text "nullable"
+        smallint position
+        datetime_immutable updated_at
+    }
+    ORDERS {
+        uuid id PK
+        uuid customer_id FK
+        varchar(20) status
+        int total_in_cents
+        char(3) currency
+        varchar(255) payment_reference UK "nullable"
+        varchar shipping_xxx "PostalAddress (9 colonnes)"
+        varchar billing_xxx "PostalAddress (9 colonnes)"
+        datetime_immutable created_at
+        datetime_immutable updated_at
+        datetime_immutable paid_at "nullable"
+    }
+    ORDER_ITEM {
+        uuid id PK
+        uuid order_id FK
+        uuid product_id FK "nullable"
+        varchar(255) product_name
+        varchar(255) product_image "nullable"
+        int unit_price_in_cents
+        int quantity
+    }
+```
+
+## 2. Conventions communes
+
+- **Identifiants** : UUIDv7 pour **toutes** les entités (ADR 0002). Colonne `#[ORM\Column(type: UuidType::NAME, unique: true)]`, propriété typée `Uuid`, valeur affectée dans le constructeur (`new UuidV7()`), donc disponible avant `flush()`. **Stockage réel : `BINARY(16)`** (vérifié sur DBAL 4.6.0, doctrine-bridge 7.4, `serverVersion=11.4.0-MariaDB`) : le type `uuid` de Symfony passe par `getBinaryTypeDeclarationSQL`, et DBAL 4.6 n'a de type natif `UUID` que pour PostgreSQL. Comportement standard de Symfony, conservé ; un type natif MariaDB imposerait un type DBAL personnalisé (non retenu).
+- **Montants** : `int` en centimes, suffixe `InCents`. **Aucun `float`**, ni en base, ni en PHP, ni dans les calculs (seul le formatage d'affichage Twig divise par 100). **Prix TTC**, sans détail de TVA ni frais de port (Q3).
+- **Dates** : `datetime_immutable` / `\DateTimeImmutable`, affectées dans le constructeur (`createdAt`) et mises à jour explicitement (`updatedAt`) ; pas de dépendance Gedmo.
+- **Nommage** : stratégie `underscore` déjà configurée. Contraintes d'unicité et index **nommés explicitement** (`uniq_…`, `idx_…`).
+- **Champs traduisibles plus tard** (anglais, espagnol, néerlandais) : `Category.name`, `Category.slug`, `Category.description`, `Product.name`, `Product.description`, `Product.provenance`, `ProductImage.altText`. Simples colonnes en français pour l'instant, jamais dupliquées ailleurs (sauf le snapshot `OrderItem.productName`, volontairement figé dans la langue d'achat), pour migrer plus tard vers des entités `*Translation`.
+- `__toString()` sur `Category`, `Product`, `User` (libellés EasyAdmin, étape 11).
+
+## 3. Entités
+
+### 3.1 `User` (table `` `user` ``)
+
+| Propriété | Type Doctrine | Null | Contraintes / remarques |
+|-----------|---------------|------|-------------------------|
+| `id` | `uuid` (v7) | non | PK |
+| `email` | `string(180)` | non | **unique** `uniq_user_email` ; `NotBlank`, `Email`, `Length(max: 180)`, `UniqueEntity('email')` ; pas de vérification d'email (Q8) |
+| `roles` | `json` | non | `getRoles()` ajoute toujours `ROLE_USER` ; `ROLE_ADMIN` pour le back-office |
+| `password` | `string(255)` | non | **haché** (hasher `auto`) ; le mot de passe en clair n'est jamais mappé |
+| `firstName` | `string(100)` | non | **obligatoire** (Q4) : `NotBlank`, `Length(max: 100)` |
+| `lastName` | `string(100)` | non | **obligatoire** (Q4) : idem |
+| `createdAt` | `datetime_immutable` | non | constructeur |
+
+Relations : `orders` — `OneToMany(targetEntity: Order, mappedBy: 'customer')`, côté inverse, sans cascade.
+Implémente `UserInterface`, `PasswordAuthenticatedUserInterface` ; `getUserIdentifier()` = email. Repository avec `PasswordUpgraderInterface`.
+Pas de carnet d'adresses : les adresses sont saisies au passage en caisse et copiées dans la commande (ADR 0004).
+**Suppression interdite si l'utilisateur a des commandes** (Q7) : FK `RESTRICT` + vérification préalable dans le back-office (action « supprimer » masquée ou refusée avec message).
+
+### 3.2 `Category` (table `category`) — ADR 0001, option A acceptée
+
+| Propriété | Type Doctrine | Null | Contraintes / remarques |
+|-----------|---------------|------|-------------------------|
+| `id` | `uuid` (v7) | non | PK |
+| `parent` | `ManyToOne(Category, inversedBy: 'children')` | **oui** | `null` = catégorie racine ; `JoinColumn(onDelete: 'RESTRICT')` |
+| `children` | `OneToMany(Category, mappedBy: 'parent')` | — | `OrderBy(['position' => 'ASC'])` |
+| `name` | `string(100)` | non | `NotBlank`, `Length(max: 100)` |
+| `slug` | `string(120)` | non | **unique** `uniq_category_slug` ; `NotBlank`, `Regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')` ; généré via `SluggerInterface` si vide ; URL publique `/categorie/{slug}` |
+| `description` | `text` | oui | — |
+| `position` | `smallint` | non | défaut `0` ; ordre du menu ; `PositiveOrZero` |
+| `products` | `OneToMany(Product, mappedBy: 'category')` | — | côté inverse |
+
+Règles (validateur `App\Validator\CategoryDepth` ou `Callback`) : profondeur ≤ 2 (si `parent` non nul, `parent.parent` doit être nul) ; une catégorie n'est pas son propre parent ; une catégorie qui a des enfants ne reçoit pas de produits ; suppression interdite si enfants ou produits (FK `RESTRICT`).
+
+Liste initiale (fixtures, étape 5) :
+
+| Racine (slug) | Sous-catégories (slug) |
+|---------------|------------------------|
+| Violon (`violon`) | Violons (`violons`) · Archets de violon (`archets-violon`) · Cordes de violon (`cordes-violon`) · Étuis de violon (`etuis-violon`) · Accessoires pour violon (`accessoires-violon`) |
+| Violoncelle (`violoncelle`) | Violoncelles (`violoncelles`) · Archets de violoncelle (`archets-violoncelle`) · Cordes de violoncelle (`cordes-violoncelle`) · Housses et étuis de violoncelle (`etuis-violoncelle`) · Accessoires pour violoncelle (`accessoires-violoncelle`) |
+| Entretien et divers (`entretien-divers`) | Colophanes (`colophanes`) · Entretien et nettoyage (`entretien-nettoyage`) · Accordeurs et métronomes (`accordeurs-metronomes`) |
+
+### 3.3 `Product` (table `product`)
+
+| Propriété | Type Doctrine | Null | Contraintes / remarques |
+|-----------|---------------|------|-------------------------|
+| `id` | `uuid` (v7) | non | PK ; identifiant de l'URL publique `/produit/{id}` |
+| `category` | `ManyToOne(Category, inversedBy: 'products')` | non | `JoinColumn(nullable: false, onDelete: 'RESTRICT')` ; `NotNull` ; **catégorie feuille** obligatoire (validateur) |
+| `name` | `string(255)` | non | `NotBlank`, `Length(max: 255)` |
+| `description` | `text` | non | `NotBlank` |
+| `priceInCents` | `integer` | non | `Positive` ; prix TTC en centimes |
+| `stock` | `integer` | non | défaut `0` ; `PositiveOrZero` ; modifié uniquement par le subscriber `workflow.order_process.completed.pay` (étape 10) et par l'admin |
+| `isPublished` | `boolean` | non | défaut `true` ; retire l'article du catalogue sans le supprimer |
+| `images` | `OneToMany(ProductImage, mappedBy: 'product', cascade: ['persist', 'remove'], orphanRemoval: true)` | — | `OrderBy(['position' => 'ASC'])` ; `Count(max: 10)` ; `Valid` |
+| `makerName` | `string(150)` | oui | **luthier** ou atelier / marque ; `Length(max: 150)` |
+| `yearMade` | `smallint` | oui | **année** de fabrication ; `Range(min: 1500, max: <année courante>)` (contrainte `Callback` ou `LessThanOrEqual` avec expression) |
+| `provenance` | `string(255)` | oui | **provenance** en texte libre (ex. « Crémone, Italie », « collection privée, Paris ») ; `Length(max: 255)` |
+| `hasCertificate` | `boolean` | non | défaut `false` ; **certificat d'authenticité** fourni avec l'article (voir remarque) |
+| `isRare` | `boolean` | non | défaut `false` ; mention « **pièce rare** » (badge, filtre « Collection ») |
+| `createdAt` | `datetime_immutable` | non | constructeur |
+| `updatedAt` | `datetime_immutable` | non | mis à jour à chaque modification |
+
+Index : `idx_product_published` (`is_published`), `idx_product_rare` (`is_rare`) ; index FK `category_id` automatique.
+Méthode `getMainImage(): ?ProductImage` = première image de la collection (position la plus basse), ou `null`.
+Pas de `slug` produit : l'URL publique utilise l'UUID (CLAUDE.md §4.5).
+
+Champs « collection » : tous optionnels au sens métier (les accessoires les laissent vides / à `false`). Les booléens sont non nullables avec défaut `false` : « non renseigné » et « non » sont équivalents pour l'affichage, ce qui évite une logique à trois états.
+
+> **Certificat : booléen, pas fichier.** Publier le scan d'un certificat d'authenticité sur un site public est peu souhaitable (document de valeur, risque de contrefaçon) et ajouterait un mapping d'upload PDF à sécuriser. Si l'utilisateur veut joindre le document (consultable par l'admin seulement, ou par l'acheteur après paiement), il faudra une entité ou un mapping Vich dédié **hors de `public/`** — **choix à confirmer par l'utilisateur** (voir §7).
+
+> Concurrence sur le stock : la décrémentation (étape 10) devra être atomique (`UPDATE product SET stock = stock - :q WHERE id = :id AND stock >= :q`, ou verrou pessimiste dans la transaction). Stratégie arrêtée à l'étape 9/10.
+
+### 3.4 `ProductImage` (table `product_image`) — ADR 0003
+
+| Propriété | Type Doctrine | Null | Contraintes / remarques |
+|-----------|---------------|------|-------------------------|
+| `id` | `uuid` (v7) | non | PK |
+| `product` | `ManyToOne(Product, inversedBy: 'images')` | non | `JoinColumn(nullable: false, onDelete: 'CASCADE')` |
+| `imageFilename` | `string(255)` | non* | **nom de fichier seul** (VARCHAR(255), jamais de BLOB, CLAUDE.md §4.1) ; fichier dans `public/uploads/products/` |
+| `imageFile` | — (non mappé) | — | `#[Vich\UploadableField(mapping: 'product_image', fileNameProperty: 'imageFilename')]` ; `#[Assert\Image(maxSize: '2M', mimeTypes: ['image/jpeg', 'image/png', 'image/webp'])]` ; `NotNull` à la création |
+| `altText` | `string(255)` | oui | texte alternatif (accessibilité), traduisible plus tard |
+| `position` | `smallint` | non | défaut `0` ; ordre d'affichage ; **position la plus basse = image principale** |
+| `updatedAt` | `datetime_immutable` | non | mis à jour dans `setImageFile()` (exigence Vich pour détecter le changement) |
+
+\* En pratique Vich écrit `imageFilename` au `prePersist` ; si le mapping Doctrine refuse `NULL` avant l'upload, déclarer la colonne `nullable: true` en base et garder `NotNull` sur `imageFile` à la création. `dev-symfony` tranche selon le comportement constaté, en le signalant.
+
+Index : `idx_product_image_position` sur (`product_id`, `position`), **non unique** (une contrainte unique gênerait les réordonnancements).
+Entité annotée `#[Vich\Uploadable]` (attributs PHP).
+
+Mapping Vich dans `config/packages/vich_uploader.yaml` :
+`product_image` → `uri_prefix: /uploads/products`, `upload_destination: '%kernel.project_dir%/public/uploads/products'`, `namer: Vich\UploaderBundle\Naming\SmartUniqueNamer` (nom régénéré, CLAUDE.md §4.5), `inject_on_load: false`, `delete_on_update: true`, `delete_on_remove: true`.
+
+### 3.5 `Order` (table `orders`)
+
+| Propriété | Type Doctrine | Null | Contraintes / remarques |
+|-----------|---------------|------|-------------------------|
+| `id` | `uuid` (v7) | non | PK ; utilisé dans les URL (`/commande/{id}`, `/paiement/{id}`) avec contrôle de propriété |
+| `customer` | `ManyToOne(User, inversedBy: 'orders')` | non | `JoinColumn(nullable: false, onDelete: 'RESTRICT')` (Q1 : pas d'invité ; Q7 : suppression interdite) |
+| `status` | `string(20)`, `enumType: OrderStatus::class` | non | `OrderStatus::Cart` au constructeur ; index `idx_orders_status` ; **jamais de `setStatus()` public** (§5) |
+| `items` | `OneToMany(OrderItem, mappedBy: 'order', cascade: ['persist'], orphanRemoval: true)` | — | `Count(min: 1)` |
+| `totalInCents` | `integer` | non | `PositiveOrZero` ; = Σ(`unitPriceInCents` × `quantity`), calculé une fois à la création puis figé (TTC, pas de frais de port) |
+| `currency` | `string(3)` (fixed) | non | défaut `'EUR'` |
+| `shippingAddress` | `Embedded(PostalAddress, columnPrefix: 'shipping_')` | non | **adresse de livraison copiée** au passage en caisse ; `Valid` |
+| `billingAddress` | `Embedded(PostalAddress, columnPrefix: 'billing_')` | non | **adresse de facturation copiée** (identique à la livraison si l'utilisateur coche « même adresse » : la copie est faite quand même) ; `Valid` |
+| `paymentReference` | `string(255)` | oui | identifiant de transaction de `PaymentGatewayInterface` ; **unique** `uniq_orders_payment_reference` |
+| `createdAt` | `datetime_immutable` | non | constructeur |
+| `updatedAt` | `datetime_immutable` | non | mis à jour à chaque transition (listener `workflow.order_process.entered`, étape 9) |
+| `paidAt` | `datetime_immutable` | oui | renseigné par le subscriber de la transition `pay` |
+
+Les deux adresses sont passées au **constructeur** de `Order` et n'ont **pas de setter** : elles font partie du snapshot de la commande.
+Pas de numéro de commande séquentiel public ; une référence lisible peut être dérivée de l'UUID à l'affichage.
+
+### 3.6 `PostalAddress` (embeddable, ADR 0004)
+
+`#[ORM\Embeddable]`, classe `final` à propriétés `readonly`, construite en une fois (objet valeur). Colonnes créées deux fois dans `orders` (`shipping_*`, `billing_*`).
+
+| Propriété | Type Doctrine | Null | Contraintes |
+|-----------|---------------|------|-------------|
+| `firstName` | `string(100)` | non | `NotBlank`, `Length(max: 100)` — prérempli depuis `User` |
+| `lastName` | `string(100)` | non | idem |
+| `company` | `string(150)` | oui | `Length(max: 150)` |
+| `street` | `string(255)` | non | `NotBlank` |
+| `streetComplement` | `string(255)` | oui | — |
+| `postalCode` | `string(20)` | non | `NotBlank`, `Length(max: 20)` (chaîne : codes étrangers alphanumériques) |
+| `city` | `string(100)` | non | `NotBlank` |
+| `countryCode` | `string(2)` (fixed) | non | `NotBlank`, `Country` (ISO 3166-1 alpha-2) ; liste de pays autorisés à décider (§7) |
+| `phone` | `string(30)` | oui | `Length(max: 30)` ; utile pour le transporteur |
+
+Saisie : DTO `readonly class CheckoutAddressData` validé (`#[MapRequestPayload]` ou formulaire), puis conversion en `PostalAddress` par le service de checkout (étape 9).
+
+### 3.7 `OrderItem` (table `order_item`) — snapshot immuable
+
+| Propriété | Type Doctrine | Null | Contraintes / remarques |
+|-----------|---------------|------|-------------------------|
+| `id` | `uuid` (v7) | non | PK |
+| `order` | `ManyToOne(Order, inversedBy: 'items')` | non | `JoinColumn(nullable: false, onDelete: 'CASCADE')` |
+| `product` | `ManyToOne(Product)` | **oui** | `JoinColumn(onDelete: 'SET NULL')` ; sert au stock et à « racheter », pas à l'historique |
+| `productName` | `string(255)` | non | **copie** de `Product.name` au moment de l'achat |
+| `productImage` | `string(255)` | oui | **copie du `imageFilename` de l'image principale** (`Product.getMainImage()`) au moment de l'achat ; `null` si le produit n'a aucune image |
+| `unitPriceInCents` | `integer` | non | **copie** de `Product.priceInCents` ; `Positive` |
+| `quantity` | `integer` | non | `Positive` |
+
+Immuabilité : `#[ORM\Entity(readOnly: true)]` (aucun UPDATE émis), valeurs fixées par le constructeur ou `OrderItem::snapshotOf(Order $order, Product $product, int $quantity)`, propriétés `private readonly`, **aucun setter**, `getLineTotalInCents(): int` calculé.
+
+> `productImage` : Vich supprime le fichier quand l'image est remplacée ou retirée (`delete_on_*`). L'affichage d'une commande doit tolérer une image absente (image de substitution). L'archivage physique des images est écarté pour l'instant (ADR 0003).
+
+## 4. `OrderStatus`
+
+`enum OrderStatus: string` :
+
+| Cas | Valeur (= place du workflow) | Libellé FR |
+|-----|------------------------------|------------|
+| `Cart` | `cart` | Panier |
+| `PendingPayment` | `pending_payment` | En attente de paiement |
+| `Paid` | `paid` | Payée |
+| `Shipped` | `shipped` | Expédiée |
+| `Cancelled` | `cancelled` | Annulée |
+| `Refunded` | `refunded` | Remboursée |
+
+`label(): string` fournit le libellé français (remplacé plus tard par `TranslatableInterface`).
+
+## 5. Workflow `order_process` (ADR 0005)
+
+- `state_machine` `order_process`, `supports: App\Entity\Order`, `places: 'App\Enum\OrderStatus::*'`, `initial_marking: cart` ; `audit_trail` activé ;
+- `marking_store: { service: App\Workflow\OrderStatusMarkingStore }` : le marking store `method` de Symfony 7.4 exige un setter ou une propriété **publics**, donc un marking store dédié écrit la propriété privée `status` par réflexion ; **aucun `setStatus()` public** ;
+- transitions : `checkout` (cart → pending_payment), `pay` (pending_payment → paid), `cancel` (cart, pending_payment → cancelled), `ship` (paid → shipped), `refund` (paid, shipped → refunded) ; pas de `fail` (l'échec de paiement laisse la commande en `pending_payment`) ;
+- la place `cart` est transitoire : la commande est construite en `cart`, passe `checkout` et n'est flushée qu'en `pending_payment` (**aucune ligne `orders` en `cart`**) ;
+- gardes : `checkout` (≥ 1 ligne, total > 0) ; `pay` (produit existant, publié, stock ≥ quantité) ; listener `entered` → `Order::touch()` ;
+- `workflow.order_process.completed.pay` : décrémentation du stock (sous verrou `PESSIMISTIC_WRITE`), `paidAt`, email de confirmation (étape 10) ;
+- aucune réservation de stock au passage en caisse ; aucune migration pour l'étape 9.
+
+## 6. Clés étrangères
+
+| FK | Cible | `ON DELETE` | Justification |
+|----|-------|-------------|---------------|
+| `category.parent_id` | `category.id` | `RESTRICT` | pas de suppression en cascade d'un sous-arbre |
+| `product.category_id` | `category.id` | `RESTRICT` | un produit a toujours une catégorie |
+| `product_image.product_id` | `product.id` | `CASCADE` | une image n'existe pas sans son produit (fichiers supprimés par Vich via l'ORM) |
+| `orders.customer_id` | `user.id` | `RESTRICT` | suppression d'un compte avec commandes interdite (Q7) |
+| `order_item.order_id` | `orders.id` | `CASCADE` | une ligne n'existe pas sans sa commande |
+| `order_item.product_id` | `product.id` | `SET NULL` | le snapshot reste valide si le produit est supprimé |
+
+## 7. Questions tranchées par l'utilisateur (2026-12-03)
+
+| # | Question | Décision |
+|---|----------|----------|
+| — | Structure des catégories | Option A (arbre à 2 niveaux par instrument) et liste initiale acceptées (ADR 0001) |
+| Q1 | Commande sans compte | **Non** : compte obligatoire |
+| Q2 | Adresse de livraison / facturation | **Oui**, copiées dans la commande (embeddable `PostalAddress`, ADR 0004) |
+| Q3 | TVA, frais de port | Prix **TTC**, pas de TVA détaillée, **pas de frais de port** |
+| Q4 | Prénom / nom | **Obligatoires** |
+| Q5 | Champs collection | **Oui**, tous optionnels : luthier, année, provenance, certificat, pièce rare |
+| Q6 | Avis, liste de souhaits, images multiples | **Plusieurs images** par produit (ADR 0003) ; **pas** d'avis ni de liste de souhaits |
+| Q7 | Suppression d'un compte avec commandes | **Interdite** |
+| Q8 | Vérification de l'email | **Non** |
+
+Points restant à confirmer par l'utilisateur (non bloquants pour l'étape 4, hypothèse retenue entre parenthèses) :
+- **Certificat** : simple mention oui/non, ou document joint consultable en privé ? (booléen `hasCertificate`)
+- **Pays de livraison** acceptés : France seule, Union européenne, ou monde ? (tout pays ISO valide ; restriction possible par une liste en configuration)
+
+## 8. Évolutions anticipées (non implémentées)
+
+- Traduction : entités `*Translation` ou bundle dédié, slug de catégorie par langue.
+- Carnet d'adresses lié à `User` (préremplissage du checkout), toujours recopié dans `PostalAddress` (ADR 0004).
+- Second axe « famille d'instrument » sur `Product` si une navigation transversale devient nécessaire (ADR 0001).
+- Document de certificat privé (hors `public/`) si l'utilisateur le demande.
+
+## 9. Plan d'implémentation
+
+**`dev-symfony`** (fichiers écrits directement, `declare(strict_types=1)`, promotion de propriétés, attributs Doctrine / Validator / Vich) :
+1. `src/Enum/OrderStatus.php`.
+2. `src/Entity/Embeddable/PostalAddress.php` (couvert par le mapping Doctrine existant `App\Entity`, aucune configuration supplémentaire).
+3. `src/Entity/User.php` + `src/Repository/UserRepository.php` (`PasswordUpgraderInterface`) ; provider `entity` (propriété `email`) dans `config/packages/security.yaml`.
+4. `src/Entity/Category.php` + `src/Repository/CategoryRepository.php` ; `src/Validator/CategoryDepth.php` + `CategoryDepthValidator.php`.
+5. `src/Entity/Product.php` + `src/Repository/ProductRepository.php` ; `src/Validator/LeafCategory.php` + `LeafCategoryValidator.php`.
+6. `src/Entity/ProductImage.php` (pas de repository dédié nécessaire) ; mapping `product_image` dans `config/packages/vich_uploader.yaml` ; dossier `public/uploads/products/` avec `.gitignore` (ignorer les fichiers téléversés, garder le dossier ; les images de démo de l'étape 5 seront copiées par les fixtures depuis un dossier versionné, ex. `assets/demo/products/` ou `fixtures/images/`, à arrêter par `testeur`).
+7. `src/Entity/Order.php` + `src/Repository/OrderRepository.php`.
+8. `src/Entity/OrderItem.php` (`readOnly: true`, `snapshotOf()`).
+9. Contrôles : `docker compose exec php php bin/console doctrine:mapping:info`, `docker compose exec php php bin/console doctrine:schema:validate --skip-sync`, `docker compose exec php php bin/console lint:container`, `lint:yaml config/`.
+
+**`migrations`** :
+10. `docker compose exec php php bin/console make:migration`.
+11. Relire le SQL : colonnes `UUID` natives ; montants en `INT` ; `year_made` `SMALLINT` ; 2 × 9 colonnes `shipping_*` / `billing_*` ; unicités `uniq_user_email`, `uniq_category_slug`, `uniq_orders_payment_reference` ; index `idx_orders_status`, `idx_product_published`, `idx_product_rare`, `idx_product_image_position` ; FK `RESTRICT` / `CASCADE` (`product_image`, `order_item.order_id`) / `SET NULL` (`order_item.product_id`) conformes au §6.
+12. `docker compose exec php php bin/console doctrine:migrations:migrate -n` puis `docker compose exec php php bin/console doctrine:schema:validate`.
+
+**`verificateur`** : lints + tests.
+
+**`testeur`** (étape 5 et tests du modèle) :
+- `OrderItem` : aucun setter public (réflexion), `snapshotOf()` copie nom, prix et image principale, total de ligne ;
+- `Order` : total = Σ lignes, statut initial `cart`, pas de `setStatus`, adresses non modifiables ;
+- `PostalAddress` : validation (pays ISO, champs obligatoires) ;
+- `Category` : profondeur ≤ 2, pas d'auto-parenté ; `Product` : catégorie feuille, prix > 0, stock ≥ 0, année dans la plage, 10 images au plus ;
+- `Product::getMainImage()` : image de position la plus basse, `null` sans image ;
+- factories Foundry + story de la liste initiale des 16 catégories.

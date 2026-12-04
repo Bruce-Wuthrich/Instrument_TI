@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{% block title %}Maison Lutherie{% endblock %} — Violons et violoncelles</title>
+        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎻</text></svg>">
+        {% block stylesheets %}{% endblock %}
+        {% block javascripts %}
+            {% block importmap %}{{ importmap('app') }}{% endblock %}
+        {% endblock %}
+    </head>
+    <body>
+        <header class="site-header">
+            <div class="container header-top">
+                <a class="brand" href="{{ path('app_home') }}">Maison Lutherie</a>
+                <div class="header-actions">
+                    {# Lien compte et compteur du panier (composant Live). #}
+                    <span class="slot slot-account" data-slot="account">
+                        {% if is_granted('ROLE_USER') %}
+                            <a href="{{ path('app_account') }}">Mon compte</a>
+                            <form method="post" action="{{ path('app_logout') }}" class="inline-form">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                                <button type="submit" class="link-button">Déconnexion</button>
+                            </form>
+                        {% else %}
+                            <a href="{{ path('app_login') }}">Connexion</a>
+                            <a href="{{ path('app_register') }}">Inscription</a>
+                        {% endif %}
+                    </span>
+                    <span class="slot slot-cart" data-slot="cart">{{ component('CartCounterComponent') }}</span>
+                </div>
+            </div>
+            <nav class="container main-nav" aria-label="Catégories">
+                <a href="{{ path('app_catalogue') }}">Tout le catalogue</a>
+                {% for root in nav_categories() %}
+                    <div class="nav-item">
+                        <a href="{{ path('app_catalogue_category', {slug: root.slug}) }}">{{ root.name }}</a>
+                        {% if root.children|length > 0 %}
+                            <ul class="nav-sub">
+                                {% for child in root.children %}
+                                    <li><a href="{{ path('app_catalogue_category', {slug: child.slug}) }}">{{ child.name }}</a></li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </nav>
+        </header>
+
+        <main class="container">
+            {% for type, messages in app.flashes %}
+                {% for message in messages %}
+                    <div class="flash flash-{{ type }}" role="status">{{ message }}</div>
+                {% endfor %}
+            {% endfor %}
+
+            {% block body %}{% endblock %}
+        </main>
+
+        <footer class="site-footer">
+            <div class="container">
+                <p>Maison Lutherie — violons, violoncelles et pièces de collection.</p>
+                <p class="muted">Boutique de démonstration : aucun paiement réel.</p>
+            </div>
+        </footer>
+    </body>
+</html>

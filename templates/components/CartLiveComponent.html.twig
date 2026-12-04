@@ -1,0 +1,59 @@
+<div{{ attributes.defaults({class: 'cart'}) }}>
+    {% for notice in notices %}
+        <div class="flash flash-warning" role="status">{{ notice }}</div>
+    {% endfor %}
+
+    {% if this.lines|length == 0 %}
+        <p>Votre panier est vide.</p>
+        <p><a class="button" href="{{ path('app_catalogue') }}">Parcourir le catalogue</a></p>
+    {% else %}
+        <table class="cart-table">
+            <thead>
+                <tr>
+                    <th scope="col"><span class="visually-hidden">Image</span></th>
+                    <th scope="col">Article</th>
+                    <th scope="col">Prix unitaire</th>
+                    <th scope="col">Quantité</th>
+                    <th scope="col">Sous-total</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in this.lines %}
+                    {% set id = line.product.id.toRfc4122 %}
+                    <tr data-live-id="{{ id }}">
+                        <td class="cart-thumb">
+                            {% include '_partials/product_image.html.twig' with {image: line.product.mainImage, filter: 'product_thumb', alt: line.product.name} only %}
+                        </td>
+                        <td><a href="{{ path('app_product_show', {id: id}) }}">{{ line.product.name }}</a></td>
+                        <td>{{ line.product.priceInCents|price }}</td>
+                        <td class="cart-qty">
+                            <button type="button" class="qty-button" aria-label="Diminuer la quantité"
+                                    data-action="live#action" data-live-action-param="decrement" data-live-id-param="{{ id }}">−</button>
+                            <input type="number" min="1" max="{{ line.product.stock }}" class="qty-input"
+                                   aria-label="Quantité de {{ line.product.name }}"
+                                   value="{{ line.quantity }}" data-model="on(change)|quantities[{{ id }}]">
+                            <button type="button" class="qty-button" aria-label="Augmenter la quantité"
+                                    data-action="live#action" data-live-action-param="increment" data-live-id-param="{{ id }}">+</button>
+                        </td>
+                        <td>{{ line.subtotalInCents|price }}</td>
+                        <td>
+                            <button type="button" class="link-button" data-action="live#action"
+                                    data-live-action-param="remove" data-live-id-param="{{ id }}">Supprimer</button>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <p class="cart-total">Total : <strong>{{ this.totalInCents|price }}</strong></p>
+
+        <div class="cart-actions">
+            <button type="button" class="link-button" data-action="live#action" data-live-action-param="clear">Vider le panier</button>
+            <a class="button" href="{{ path('app_checkout') }}" data-turbo="false">Commander</a>
+        </div>
+        {% if not is_granted('ROLE_USER') %}
+            <p class="muted">Une connexion est demandée pour valider votre commande ; votre panier est conservé.</p>
+        {% endif %}
+    {% endif %}
+</div>

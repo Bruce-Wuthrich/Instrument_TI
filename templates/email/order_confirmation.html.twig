@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<body style="font-family: sans-serif; color: #222;">
+    <h1>Merci pour votre commande, {{ firstName }}</h1>
+    <p>Votre paiement a bien été reçu. Référence de commande : <strong>{{ orderReference }}</strong>{% if paymentReference %} (paiement {{ paymentReference }}){% endif %}.</p>
+    <table style="border-collapse: collapse; width: 100%;">
+        <thead>
+            <tr>
+                <th align="left">Article</th>
+                <th align="right">Prix unitaire</th>
+                <th align="right">Quantité</th>
+                <th align="right">Sous-total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for line in lines %}
+                <tr>
+                    <td>{{ line.name }}</td>
+                    <td align="right">{{ line.unitPrice }}</td>
+                    <td align="right">{{ line.quantity }}</td>
+                    <td align="right">{{ line.lineTotal }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p><strong>Total TTC : {{ total }}</strong></p>
+    <p>Nous préparons l'expédition de votre commande.</p>
+</body>
+</html>

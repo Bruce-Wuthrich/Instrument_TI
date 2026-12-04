@@ -1,0 +1,5 @@
+# Tests : aucun email ne part réellement (ni vers Mailpit) ; les messages restent observables
+# via les assertions de messagerie de Symfony (assertEmailCount, getMailerMessage...).
+framework:
+    mailer:
+        dsn: 'null://null'

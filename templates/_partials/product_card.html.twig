@@ -1,0 +1,12 @@
+<article class="card">
+    <a class="card-image" href="{{ path('app_product_show', {id: product.id}) }}">
+        {% include '_partials/product_image.html.twig' with {image: product.mainImage, filter: 'product_thumb', alt: product.name} only %}
+        {% if product.rare %}<span class="badge">Pièce rare</span>{% endif %}
+    </a>
+    <div class="card-body">
+        <h3><a href="{{ path('app_product_show', {id: product.id}) }}">{{ product.name }}</a></h3>
+        {% if product.makerName %}<p class="muted">{{ product.makerName }}{% if product.yearMade %}, {{ product.yearMade }}{% endif %}</p>{% endif %}
+        <p class="price">{{ product.priceInCents|price }}</p>
+        {% if product.stock <= 0 %}<p class="stock stock-out">Épuisé</p>{% endif %}
+    </div>
+</article>

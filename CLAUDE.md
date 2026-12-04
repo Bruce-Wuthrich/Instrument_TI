@@ -11,6 +11,8 @@ L'objectif est de produire un code de qualité production (architecture propre, 
 
 **Langue** : tout en français — commentaires, messages de validation, commits, documentation, échanges. Des langues étrangères pourront être ajoutées dans un second temps au projet.
 
+**Spécification de référence :** `Cahier des charges — TP-WEB2026 Symfony With Claude.md` (modules attendus, sécurité, critères d'évaluation) ; feuille de route par étapes et agents : `PLAN.md`. Les choix du stagiaire (famille d'instruments, public cible, langues) sont dans `README.md` et doivent être reportés dans `.claude/MEMORY.md`.
+
 **État actuel du dépôt :** voir « Point de reprise » et « À faire » dans `.claude/MEMORY.md`. Les §2.1, §3, §4 et §5 décrivent la stack et l'architecture **cibles** (le squelette Symfony et `compose.yaml` ne sont pas encore créés) : vérifier l'existence d'un fichier avant de s'y fier et créer les éléments manquants conformément à ce document.
 
 ---
@@ -20,6 +22,8 @@ En mode développement, **toutes les briques importantes tournent dans des conte
 
 ### 2.1 Services Docker (`compose.yaml`)
 Cinq services : `nginx`, `php` (8.5-fpm), `database` (MariaDB 11.4), `phpmyadmin`, `mailer` (Mailpit). Détail : `compose.yaml` et `docs/devops/docker-setup.md` (à créer).
+
+**Exécution depuis Windows :** le dépôt vit dans le système de fichiers Linux de WSL (`/home/webdev/instruments_TI`), mais Claude Code peut tourner côté Windows (chemin `\\wsl.localhost\Ubuntu-22.04\...`). Dans ce cas, lancer les commandes Docker / Git via WSL : `wsl -d Ubuntu-22.04 --cd /home/webdev/instruments_TI docker compose ...` (ou `... bash -c '<commande>'`).
 
 ### 2.2 Stack Applicative
 - **Langage :** PHP 8.5+ (`declare(strict_types=1);` obligatoire en haut de chaque fichier PHP).
@@ -52,6 +56,7 @@ Toutes les commandes CLI (Composer, Symfony Console, PHPUnit) doivent être exé
 ## 4. Architecture & Règles Métier Strictes
 
 ### 4.1 Modélisation des Données (Doctrine ORM) & Médias
+- **Entités minimales :** `User`, `Product`, `Order`, `OrderItem`. Une entité catégorie / type d'instrument reste **à décider** par le stagiaire (la faire trancher, ne pas l'inventer).
 - **Identifiants :** Utiliser systématiquement des **UUIDv7** (`Symfony\Component\Uid\UuidV7`) comme clés primaires pour les entités `Product`, `Order` et `User` (tri chronologique natif et sécurité des URLs). Privilégier le type Doctrine `uuid`.
 - **Montants financiers :** **INTERDICTION ABSOLUE d'utiliser le type `float`** pour les prix, taxes ou totaux. Stocker tous les montants en **centimes sous forme d'entiers (`int`)** (ex. : `1999` pour 19,99 €).
 - **Images Produits :** Stocker uniquement le **nom du fichier ou le chemin relatif** en base de données (`imageFilename` en `VARCHAR(255)`), jamais de `BLOB` binaire dans MariaDB. Les fichiers physiques résident dans `public/uploads/products/` et sont servis directement par le conteneur `nginx`.
@@ -73,6 +78,12 @@ Toutes les commandes CLI (Composer, Symfony Console, PHPUnit) doivent être exé
   2. *Simuler Échec / Fonds insuffisants* (retour au checkout avec message Flash).
   3. *Simuler Abandon* (transition vers `cancelled`).
 - **Architecture Extensible :** Isoler la logique derrière une interface `PaymentGatewayInterface` pour permettre de basculer facilement vers Stripe Test Mode (via le composant `Webhook` de Symfony) sans toucher aux contrôleurs.
+
+### 4.5 Sécurité
+- Mots de passe hachés, CSRF sur tous les formulaires, rôles `ROLE_USER` / `ROLE_ADMIN` ; back-office EasyAdmin réservé à `ROLE_ADMIN`.
+- Uploads d'images contrôlés (type MIME, taille, nom de fichier régénéré).
+- UUID (jamais d'identifiant séquentiel) dans les URL publiques ; aucun secret hors de `.env.local`.
+- Passage de `auditeur-securite` après l'authentification (étape 7), le paiement (étape 10) et avant la préproduction.
 
 ---
 

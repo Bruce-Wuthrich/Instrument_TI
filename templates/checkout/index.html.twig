@@ -1,0 +1,59 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Passer la commande{% endblock %}
+
+{% block body %}
+    <h1>Passer la commande</h1>
+
+    {% for notice in notices %}
+        <div class="flash flash-warning" role="status">{{ notice }}</div>
+    {% endfor %}
+
+    <section class="panel">
+        <h2>Récapitulatif</h2>
+        <table class="cart-table">
+            <thead>
+                <tr>
+                    <th scope="col">Article</th>
+                    <th scope="col">Prix unitaire</th>
+                    <th scope="col">Quantité</th>
+                    <th scope="col">Sous-total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in lines %}
+                    <tr>
+                        <td>{{ line.product.name }}</td>
+                        <td>{{ line.product.priceInCents|price }}</td>
+                        <td>{{ line.quantity }}</td>
+                        <td>{{ line.subtotalInCents|price }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="cart-total">Total TTC : <strong>{{ total|price }}</strong></p>
+        <p><a href="{{ path('app_cart') }}">Modifier le panier</a></p>
+    </section>
+
+    {{ form_start(form, {attr: {class: 'checkout-form', 'data-controller': 'billing-toggle'}}) }}
+        {{ form_errors(form) }}
+
+        <section class="panel">
+            <h2>Adresse de livraison</h2>
+            {{ form_widget(form.shipping) }}
+        </section>
+
+        <section class="panel">
+            <h2>Facturation</h2>
+            {{ form_row(form.billingSameAsShipping, {attr: {'data-billing-toggle-target': 'checkbox', 'data-action': 'change->billing-toggle#toggle'}}) }}
+            <div id="billing-address" data-billing-toggle-target="zone" {{ form.billingSameAsShipping.vars.checked ? 'hidden' : '' }}>
+                {{ form_widget(form.billing) }}
+            </div>
+        </section>
+
+        {{ form_widget(form.cartFingerprint) }}
+        {{ form_rest(form) }}
+        <p><button type="submit" class="button">Valider la commande</button></p>
+    {{ form_end(form) }}
+
+{% endblock %}

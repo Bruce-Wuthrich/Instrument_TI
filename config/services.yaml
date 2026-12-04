@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+# This file is the entry point to configure your own services.
+# Files in the packages/ subdirectory configure your dependencies.
+# See also https://symfony.com/doc/current/service_container/import.html
+
+# Put parameters here that don't need to change on each machine where the app is deployed
+# https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
+parameters:
+    # Pays de livraison acceptés : UE (27) + Suisse + Royaume-Uni (codes ISO 3166-1 alpha-2). Facturation : tous pays.
+    app.shipping_countries: [AT, BE, BG, HR, CY, CZ, DK, EE, FI, FR, DE, GR, HU, IE, IT, LV, LT, LU, MT, NL, PL, PT, RO, SK, SI, ES, SE, CH, GB]
+    # Durée de validité d'une commande en attente de paiement (intervalle ISO 8601) ; l'expiration automatique reste à implémenter.
+    # Expéditeur des emails transactionnels.
+    app.mailer_from: 'boutique@instruments.test'
+    app.order_payment_ttl: 'PT24H'
+
+services:
+    # default configuration for services in *this* file
+    _defaults:
+        autowire: true      # Automatically injects dependencies in your services.
+        autoconfigure: true # Automatically registers your services as commands, event subscribers, etc.
+
+    # makes classes in src/ available to be used as services
+    # this creates a service per class whose id is the fully-qualified class name
+    App\:
+        resource: '../src/'
+        # Purger de fixtures : déclaré à part, uniquement en dev / test (voir when@dev / when@test)
+        exclude: '../src/DataFixtures/FkSafePurger*.php'
+
+    # add more service definitions when explicit configuration is needed
+    # please note that last definitions always *replace* previous ones
+
+when@dev: &fixtures_purger
+    services:
+        # Purge de `doctrine:fixtures:load -n` compatible avec la FK auto-référente de category :
+        # décore la factory « default » du bundle (qui n'existe qu'en dev / test).
+        App\DataFixtures\FkSafePurgerFactory:
+            decorates: doctrine.fixtures.purger.orm_purger_factory
+
+when@test: *fixtures_purger

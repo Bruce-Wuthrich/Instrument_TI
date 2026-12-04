@@ -1,6 +1,9 @@
 # IDE
 .idea
 
+# Réglages locaux de Claude Code (permissions propres à chaque poste)
+.claude/settings.local.json
+
 # Secrets et environnement local (ne jamais committer)
 .env.local
 .env.local.php
@@ -19,3 +22,23 @@
 # PHPUnit
 /.phpunit.cache/
 /phpunit.xml
+
+###> symfony/framework-bundle ###
+/.env.local
+/.env.local.php
+/.env.*.local
+/config/secrets/prod/prod.decrypt.private.php
+/public/bundles/
+/var/
+/vendor/
+###< symfony/framework-bundle ###
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###
+
+###> symfony/asset-mapper ###
+/public/assets/
+/assets/vendor/
+###< symfony/asset-mapper ###
