@@ -6,18 +6,26 @@ namespace App\Security\Voter;
 
 use App\Entity\Order;
 use App\Entity\User;
+use App\Enum\OrderStatus;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 
-/** Consultation d'une commande : son propriétaire ou un administrateur. */
+/** Consultation : propriétaire ou administrateur. Paiement : propriétaire uniquement, commande en attente de paiement. */
 final class OrderVoter extends Voter
 {
+    public function __construct(
+        private readonly AccessDecisionManagerInterface $accessDecisionManager,
+    ) {
+    }
+
     public const VIEW = 'ORDER_VIEW';
+    public const PAY = 'ORDER_PAY';
 
     protected function supports(string $attribute, mixed $subject): bool
     {
-        return self::VIEW === $attribute && $subject instanceof Order;
+        return \in_array($attribute, [self::VIEW, self::PAY], true) && $subject instanceof Order;
     }
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
@@ -28,7 +36,13 @@ final class OrderVoter extends Voter
         }
 
         /** @var Order $subject */
-        return $subject->getCustomer()->getId()->equals($user->getId())
-            || \in_array('ROLE_ADMIN', $user->getRoles(), true);
+        $isOwner = $subject->getCustomer()->getId()->equals($user->getId());
+
+        if (self::PAY === $attribute) {
+            return $isOwner && OrderStatus::PendingPayment === $subject->getStatus();
+        }
+
+        return $isOwner
+            || $this->accessDecisionManager->decide($token, ['ROLE_ADMIN']);
     }
 }

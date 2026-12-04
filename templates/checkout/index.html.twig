@@ -35,7 +35,7 @@
         <p><a href="{{ path('app_cart') }}">Modifier le panier</a></p>
     </section>
 
-    {{ form_start(form, {attr: {class: 'checkout-form'}}) }}
+    {{ form_start(form, {attr: {class: 'checkout-form', 'data-controller': 'billing-toggle'}}) }}
         {{ form_errors(form) }}
 
         <section class="panel">
@@ -45,8 +45,8 @@
 
         <section class="panel">
             <h2>Facturation</h2>
-            {{ form_row(form.billingSameAsShipping) }}
-            <div id="billing-address" {{ form.billingSameAsShipping.vars.checked ? 'hidden' : '' }}>
+            {{ form_row(form.billingSameAsShipping, {attr: {'data-billing-toggle-target': 'checkbox', 'data-action': 'change->billing-toggle#toggle'}}) }}
+            <div id="billing-address" data-billing-toggle-target="zone" {{ form.billingSameAsShipping.vars.checked ? 'hidden' : '' }}>
                 {{ form_widget(form.billing) }}
             </div>
         </section>
@@ -56,13 +56,4 @@
         <p><button type="submit" class="button">Valider la commande</button></p>
     {{ form_end(form) }}
 
-    <script>
-        // Affiche ou masque les champs de facturation selon la case à cocher (aucune requête réseau).
-        (function () {
-            var box = document.getElementById('{{ form.billingSameAsShipping.vars.id }}');
-            var zone = document.getElementById('billing-address');
-            if (!box || !zone) { return; }
-            box.addEventListener('change', function () { zone.hidden = box.checked; });
-        })();
-    </script>
 {% endblock %}

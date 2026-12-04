@@ -45,7 +45,19 @@ final class AppStory extends Story
         $clients = [$client, ...$autres];
         $etats = ['pendingPayment', 'pendingPayment', 'paid', 'shipped', 'cancelled', 'pendingPayment'];
         foreach ($etats as $i => $etat) {
-            $produits = ProductStory::getRandomSet('products', random_int(1, 3));
+            // Le passage en `paid` décrémente réellement le stock (subscriber) : la disponibilité est
+            // donc recalculée à chaque commande. Seuls les produits publiés et en stock sont tirés,
+            // sinon la garde `pay` refuserait la transition et `random_int()` recevrait un maximum de 0.
+            $disponibles = array_values(array_filter(
+                ProductStory::getPool('products'),
+                static fn ($p) => $p->isPublished() && $p->getStock() >= 1,
+            ));
+            if ([] === $disponibles) {
+                throw new \LogicException('Aucun produit publié en stock : impossible de générer les commandes de démo.');
+            }
+            shuffle($disponibles);
+            // Produits distincts dans une même commande (tirage sans remise).
+            $produits = \array_slice($disponibles, 0, min(random_int(1, 3), \count($disponibles)));
             OrderFactory::new()->{$etat}()->create([
                 'customer' => $clients[$i % count($clients)],
                 'lines' => array_map(static fn ($p) => [$p, random_int(1, min(2, $p->getStock()))], $produits),

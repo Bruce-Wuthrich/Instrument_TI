@@ -115,10 +115,10 @@ Ces choix bloquent la suite du projet (modèle de données, fixtures, textes) : 
 
 **Agents :** `dev-symfony` → `testeur` → `auditeur-securite`
 
-- [ ] `PaymentGatewayInterface` + implémentation factice.
-- [ ] `FakePaymentController` avec 3 boutons : Succès (`pay`), Échec (flash + retour checkout), Abandon (`cancelled`).
-- [ ] `EventSubscriber` sur `workflow.order_process.completed.pay` : décrémentation du stock + email de confirmation (visible dans Mailpit).
-- [ ] Tests fonctionnels des 3 scénarios.
+- [x] `PaymentGatewayInterface` + implémentation factice.
+- [x] `FakePaymentController` avec 3 boutons : Succès (`pay`), Échec (flash + retour checkout), Abandon (`cancelled`).
+- [x] `EventSubscriber` sur `workflow.order_process.completed.pay` : décrémentation du stock + email de confirmation (visible dans Mailpit).
+- [x] Tests fonctionnels des 3 scénarios.
 
 ## Étape 11 — Back-office EasyAdmin
 

@@ -48,6 +48,24 @@ final class ProductTest extends KernelTestCase
         yield 'négatif' => [-100];
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('prixPlafonnes')]
+    public function testLePrixEstPlafonneACinqMillionsDEuros(int $prix, bool $valide): void
+    {
+        $produit = ProductFactory::new(['priceInCents' => $prix])->withoutPersisting()->create();
+
+        $violations = $this->violationsDe($produit);
+        $valide
+            ? self::assertNotContains('priceInCents', $violations, 'Le plafond exact est accepté.')
+            : self::assertContains('priceInCents', $violations, 'Au-delà de 5 000 000 € le prix est refusé.');
+    }
+
+    /** @return iterable<string, array{int, bool}> */
+    public static function prixPlafonnes(): iterable
+    {
+        yield 'plafond exact' => [\App\Entity\Product::MAX_PRICE_IN_CENTS, true];
+        yield 'plafond + 1 centime' => [\App\Entity\Product::MAX_PRICE_IN_CENTS + 1, false];
+    }
+
     public function testLeStockNePeutPasEtreNegatif(): void
     {
         $produit = ProductFactory::new(['stock' => -1])->withoutPersisting()->create();

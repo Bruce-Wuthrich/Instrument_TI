@@ -170,6 +170,22 @@ final class CheckoutTest extends WebTestCase
         self::assertStringContainsString('La rue est obligatoire.', $this->client->getResponse()->getContent());
     }
 
+    public function testTotalSuperieurA20MillionsAfficheUneErreurPropreEtConserveLePanier(): void
+    {
+        $this->connecte();
+        $this->ajouterAuPanier($this->produit(['priceInCents' => 500_000_000, 'stock' => 10]), 5);
+
+        $this->soumettre();
+
+        self::assertResponseRedirects('/panier', null, 'Pas d\'erreur 500 : retour au panier.');
+        self::assertSame(0, $this->nombreDeCommandes());
+        $crawler = $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('ne peut pas dépasser 20 000 000', $crawler->filter('.flash-error')->text());
+        self::assertSelectorNotExists('.cart-empty', 'Le panier est conservé.');
+        self::assertStringNotContainsString('Votre panier est vide', $crawler->filter('.cart')->text());
+    }
+
     public function testPaysDeLivraisonHorsListeRefuse(): void
     {
         $this->connecte();

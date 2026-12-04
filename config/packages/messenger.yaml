@@ -24,3 +24,21 @@ framework:
 
             # Route your messages to the transports
             # 'App\Message\YourMessage': async
+
+# En dev et en test, les emails partent immédiatement (visibles dans Mailpit sans worker).
+# En production, ils restent asynchrones : lancer `messenger:consume async`.
+when@dev:
+    framework:
+        messenger:
+            transports:
+                sync: 'sync://'
+            routing:
+                Symfony\Component\Mailer\Messenger\SendEmailMessage: sync
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                sync: 'sync://'
+            routing:
+                Symfony\Component\Mailer\Messenger\SendEmailMessage: sync

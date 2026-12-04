@@ -36,6 +36,7 @@ class OrderPlacer
     /**
      * @throws EmptyCartException   panier vide
      * @throws CartChangedException panier modifié ou corrigé depuis l'affichage du récapitulatif
+     * @throws OrderBlockedException garde du workflow `checkout` non satisfaite (ex. total trop élevé) ; panier conservé
      */
     public function place(User $customer, CheckoutData $data): Order
     {
@@ -66,6 +67,10 @@ class OrderPlacer
                 throw new ValidationFailedException($order, $violations);
             }
 
+            if (!$this->orderProcessStateMachine->can($order, 'checkout')) {
+                $blockers = $this->orderProcessStateMachine->buildTransitionBlockerList($order, 'checkout');
+                throw new OrderBlockedException(array_map(static fn ($b): string => $b->getMessage(), iterator_to_array($blockers)));
+            }
             $this->orderProcessStateMachine->apply($order, 'checkout');
             $this->entityManager->persist($order);
 

@@ -16,6 +16,9 @@ use Symfony\Component\Workflow\TransitionBlocker;
  */
 final class OrderGuardSubscriber
 {
+    /** Total maximal d'une commande : 20 000 000 € (colonne INT, l'INSERT échouerait au-delà). */
+    public const MAX_ORDER_TOTAL_IN_CENTS = 2_000_000_000;
+
     /** Passage en caisse : au moins une ligne et un total strictement positif. */
     #[AsEventListener(event: 'workflow.order_process.guard.checkout')]
     public function guardCheckout(GuardEvent $event): void
@@ -30,6 +33,9 @@ final class OrderGuardSubscriber
         }
         if ($order->getTotalInCents() <= 0) {
             $event->addTransitionBlocker(new TransitionBlocker('Le total de la commande doit être strictement positif.', 'order_total_invalid'));
+        }
+        if ($order->getTotalInCents() > self::MAX_ORDER_TOTAL_IN_CENTS) {
+            $event->addTransitionBlocker(new TransitionBlocker('Le total de la commande ne peut pas dépasser 20 000 000 €. Réduisez les quantités ou scindez votre commande.', 'order_total_too_high'));
         }
     }
 

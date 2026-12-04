@@ -22,6 +22,9 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\Index(name: 'idx_product_rare', columns: ['is_rare'])]
 class Product
 {
+    /** Prix unitaire maximal : 5 000 000 € (colonne INT, plafond volontairement bas). */
+    public const MAX_PRICE_IN_CENTS = 500_000_000;
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
     private Uuid $id;
@@ -44,6 +47,7 @@ class Product
     /** Prix TTC en centimes. */
     #[ORM\Column(type: Types::INTEGER)]
     #[Assert\Positive(message: 'Le prix doit être strictement positif.')]
+    #[Assert\LessThanOrEqual(value: self::MAX_PRICE_IN_CENTS, message: 'Le prix ne peut pas dépasser 5 000 000 €.')]
     private int $priceInCents;
 
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
@@ -169,6 +173,17 @@ class Product
     public function getStock(): int
     {
         return $this->stock;
+    }
+
+    /** Décrémente le stock à l'encaissement d'une commande ; refuse de passer sous zéro. */
+    public function decreaseStock(int $quantity): static
+    {
+        if ($quantity < 1 || $quantity > $this->stock) {
+            throw new \DomainException(sprintf('Impossible de retirer %d exemplaire(s) : stock disponible %d.', $quantity, $this->stock));
+        }
+        $this->stock -= $quantity;
+
+        return $this;
     }
 
     public function setStock(int $stock): static

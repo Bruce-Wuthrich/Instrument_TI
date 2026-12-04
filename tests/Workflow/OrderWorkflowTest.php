@@ -108,6 +108,26 @@ final class OrderWorkflowTest extends KernelTestCase
         self::assertContains('order_total_invalid', $codes, 'Un total nul doit être bloqué.');
     }
 
+    public function testGardeCheckoutRefuseUnTotalSuperieurA20MillionsDEuros(): void
+    {
+        $produit = ProductFactory::createOne(['priceInCents' => 500_000_001, 'stock' => 10, 'isPublished' => true]);
+        $order = OrderFactory::new()->inCart()->create(['lines' => [[$produit, 4]]]);
+
+        self::assertGreaterThan(2_000_000_000, $order->getTotalInCents());
+        self::assertFalse($this->workflow->can($order, 'checkout'));
+        $codes = array_map(static fn ($b) => $b->getCode(), iterator_to_array($this->workflow->buildTransitionBlockerList($order, 'checkout')));
+        self::assertContains('order_total_too_high', $codes);
+    }
+
+    public function testGardeCheckoutAccepteExactement20MillionsDEuros(): void
+    {
+        $produit = ProductFactory::createOne(['priceInCents' => 500_000_000, 'stock' => 10, 'isPublished' => true]);
+        $order = OrderFactory::new()->inCart()->create(['lines' => [[$produit, 4]]]);
+
+        self::assertSame(2_000_000_000, $order->getTotalInCents());
+        self::assertTrue($this->workflow->can($order, 'checkout'));
+    }
+
     public function testGardePayRefuseUnStockInsuffisant(): void
     {
         $produit = ProductFactory::createOne(['stock' => 5]);

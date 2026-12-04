@@ -201,6 +201,7 @@ final class OrderPlacerTest extends KernelTestCase
     {
         $this->cart->add($this->produit(), 2);
         $workflowDefaillant = $this->createStub(WorkflowInterface::class);
+        $workflowDefaillant->method('can')->willReturn(true);
         $workflowDefaillant->method('apply')->willThrowException(new \RuntimeException('panne simulée'));
         $placer = new OrderPlacer(
             $this->cart,

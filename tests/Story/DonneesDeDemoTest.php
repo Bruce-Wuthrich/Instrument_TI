@@ -50,6 +50,39 @@ final class DonneesDeDemoTest extends KernelTestCase
         self::assertSame('Housses et étuis de violoncelle', $repo->findOneBy(['slug' => 'etuis-violoncelle'])->getName());
     }
 
+    /** Répété : le tirage des commandes de démo est aléatoire, une seule exécution ne prouve rien. @return iterable<string, array{int}> */
+    public static function tirages(): iterable
+    {
+        for ($i = 1; $i <= 6; ++$i) {
+            yield 'tirage '.$i => [$i];
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('tirages')]
+    public function testLesCommandesDeDemoRespectentStockEtPublication(int $tirage): void
+    {
+        AppStory::load();
+
+        $em = $this->em();
+        $commandes = $em->getRepository(Order::class)->findAll();
+        self::assertCount(6, $commandes, sprintf('Tirage %d : les 6 commandes de démo doivent être créées.', $tirage));
+        $statuts = array_map(static fn (Order $o) => $o->getStatus(), $commandes);
+        self::assertContains(OrderStatus::Paid, $statuts);
+        self::assertContains(OrderStatus::Shipped, $statuts);
+        foreach ($commandes as $commande) {
+            $ids = [];
+            foreach ($commande->getItems() as $ligne) {
+                $id = $ligne->getProduct()?->getId()->toRfc4122();
+                self::assertNotNull($id);
+                self::assertNotContains($id, $ids, 'Un produit ne doit apparaître qu\'une fois par commande.');
+                $ids[] = $id;
+            }
+        }
+        foreach ($em->getRepository(Product::class)->findAll() as $produit) {
+            self::assertGreaterThanOrEqual(0, $produit->getStock(), sprintf('Tirage %d : stock négatif pour « %s ».', $tirage, $produit->getName()));
+        }
+    }
+
     public function testAppStoryChargeUnJeuCoherent(): void
     {
         AppStory::load();

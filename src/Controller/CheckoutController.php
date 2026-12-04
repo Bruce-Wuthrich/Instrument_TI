@@ -13,6 +13,7 @@ use App\Service\CartService;
 use App\Service\Checkout\CartChangedException;
 use App\Service\Checkout\CheckoutSession;
 use App\Service\Checkout\EmptyCartException;
+use App\Service\Checkout\OrderBlockedException;
 use App\Service\Checkout\OrderPlacer;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -62,6 +63,12 @@ final class CheckoutController extends AbstractController
 
                 return $this->redirectToRoute('app_order_show', ['id' => $order->getId()->toRfc4122()]);
             } catch (EmptyCartException) {
+                return $this->redirectToRoute('app_cart');
+            } catch (OrderBlockedException $e) {
+                foreach ($e->messages as $message) {
+                    $this->addFlash('error', $message);
+                }
+
                 return $this->redirectToRoute('app_cart');
             } catch (CartChangedException $e) {
                 foreach ($e->notices as $notice) {
