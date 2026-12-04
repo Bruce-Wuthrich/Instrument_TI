@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use App\Dto\Checkout\CheckoutData;
+use App\Entity\Order;
+use App\Entity\User;
+use App\Form\CheckoutType;
+use App\Security\Voter\OrderVoter;
+use App\Service\CartService;
+use App\Service\Checkout\CartChangedException;
+use App\Service\Checkout\CheckoutSession;
+use App\Service\Checkout\EmptyCartException;
+use App\Service\Checkout\OrderPlacer;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+/** Passage en caisse et consultation d'une commande ; la logique est dans `OrderPlacer`. */
+#[IsGranted('ROLE_USER')]
+final class CheckoutController extends AbstractController
+{
+    public function __construct(
+        private readonly CartService $cart,
+        private readonly CheckoutSession $checkoutSession,
+        private readonly OrderPlacer $orderPlacer,
+    ) {
+    }
+
+    #[Route('/commande', name: 'app_checkout', methods: ['GET', 'POST'])]
+    public function checkout(Request $request, #[CurrentUser] User $user): Response
+    {
+        $data = new CheckoutData();
+        $data->shipping->firstName = $user->getFirstName();
+        $data->shipping->lastName = $user->getLastName();
+        $data->cartFingerprint = $this->cart->fingerprint();
+
+        $form = $this->createForm(CheckoutType::class, $data);
+        $form->handleRequest($request);
+
+        if ([] === $this->cart->getItems()) {
+            // Double soumission : la commande existe déjà, on y renvoie le client.
+            $existing = $form->isSubmitted() ? $this->checkoutSession->findOrderId($data->cartFingerprint) : null;
+            if (null !== $existing) {
+                return $this->redirectToRoute('app_order_show', ['id' => $existing]);
+            }
+            $this->addFlash('warning', 'Votre panier est vide.');
+
+            return $this->redirectToRoute('app_cart');
+        }
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            try {
+                $order = $this->orderPlacer->place($user, $data);
+
+                return $this->redirectToRoute('app_order_show', ['id' => $order->getId()->toRfc4122()]);
+            } catch (EmptyCartException) {
+                return $this->redirectToRoute('app_cart');
+            } catch (CartChangedException $e) {
+                foreach ($e->notices as $notice) {
+                    $this->addFlash('warning', $notice);
+                }
+                $this->addFlash('warning', $e->getMessage());
+
+                return $this->redirectToRoute('app_checkout');
+            }
+        }
+
+        return $this->render('checkout/index.html.twig', [
+            'form' => $form,
+            'lines' => $this->cart->getItems(),
+            'total' => $this->cart->getTotalInCents(),
+            'notices' => $this->cart->consumeNotices(),
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+    }
+
+    #[Route('/commande/{id}', name: 'app_order_show', requirements: ['id' => Requirement::UUID_V7], methods: ['GET'])]
+    #[IsGranted(OrderVoter::VIEW, subject: 'order', statusCode: Response::HTTP_NOT_FOUND)]
+    public function show(#[MapEntity(id: 'id')] Order $order): Response
+    {
+        return $this->render('order/show.html.twig', ['order' => $order]);
+    }
+}

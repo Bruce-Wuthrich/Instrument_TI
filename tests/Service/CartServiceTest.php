@@ -288,4 +288,47 @@ final class CartServiceTest extends KernelTestCase
             );
         }
     }
+
+    public function testEmpreinteDuPanierVideEstVide(): void
+    {
+        self::assertSame('', $this->cart->fingerprint(), 'Un panier vide doit avoir une empreinte vide.');
+    }
+
+    public function testEmpreinteStableQuelQueSoitLOrdreDAjout(): void
+    {
+        $a = $this->produit(1000);
+        $b = $this->produit(2500);
+        $this->cart->add($a, 1);
+        $this->cart->add($b, 2);
+        $ordreAB = $this->cart->fingerprint();
+
+        $this->cart->clear();
+        $this->cart->add($b, 2);
+        $this->cart->add($a, 1);
+
+        self::assertNotSame('', $ordreAB);
+        self::assertSame($ordreAB, $this->cart->fingerprint(), 'L\'empreinte ne doit pas dépendre de l\'ordre des lignes.');
+    }
+
+    public function testEmpreinteChangeSiLaQuantiteChange(): void
+    {
+        $p = $this->produit();
+        $this->cart->add($p, 1);
+        $avant = $this->cart->fingerprint();
+
+        $this->cart->add($p, 1);
+
+        self::assertNotSame($avant, $this->cart->fingerprint(), 'Une quantité différente doit changer l\'empreinte.');
+    }
+
+    public function testEmpreinteChangeSiLePrixChange(): void
+    {
+        $p = $this->produit(1999);
+        $this->cart->add($p, 1);
+        $avant = $this->cart->fingerprint();
+
+        $this->modifier($p, static fn (Product $x) => $x->setPriceInCents(2000));
+
+        self::assertNotSame($avant, $this->cart->fingerprint(), 'Un prix différent (même d\'un centime) doit changer l\'empreinte.');
+    }
 }

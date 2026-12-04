@@ -75,7 +75,7 @@ final class DonneesDeDemoTest extends KernelTestCase
         }
 
         foreach ($em->getRepository(Order::class)->findAll() as $commande) {
-            self::assertSame(OrderStatus::Cart, $commande->getStatus());
+            self::assertNotSame(OrderStatus::Cart, $commande->getStatus(), 'Aucune commande ne doit être en cart (ADR 0005).');
             self::assertGreaterThan(0, $commande->getTotalInCents());
         }
     }

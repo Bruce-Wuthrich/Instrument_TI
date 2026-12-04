@@ -1,0 +1,61 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Commande du {{ order.createdAt|date('d/m/Y') }}{% endblock %}
+
+{% macro address(a) %}
+    <p>
+        {{ a.firstName }} {{ a.lastName }}<br>
+        {% if a.company %}{{ a.company }}<br>{% endif %}
+        {{ a.street }}<br>
+        {% if a.streetComplement %}{{ a.streetComplement }}<br>{% endif %}
+        {{ a.postalCode }} {{ a.city }}<br>
+        {{ a.countryCode|country_label }}
+        {% if a.phone %}<br>{{ a.phone }}{% endif %}
+    </p>
+{% endmacro %}
+
+{% block body %}
+    <h1>Commande du {{ order.createdAt|date('d/m/Y à H:i') }}</h1>
+    <p>Statut : <strong>{{ order.status.label }}</strong></p>
+
+    <section class="panel">
+        <h2>Articles</h2>
+        <table class="cart-table">
+            <thead>
+                <tr>
+                    <th scope="col">Article</th>
+                    <th scope="col">Prix unitaire</th>
+                    <th scope="col">Quantité</th>
+                    <th scope="col">Sous-total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in order.items %}
+                    <tr>
+                        <td>{{ item.productName }}</td>
+                        <td>{{ item.unitPriceInCents|price }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>{{ item.lineTotalInCents|price }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="cart-total">Total TTC : <strong>{{ order.totalInCents|price }}</strong></p>
+    </section>
+
+    <section class="panel">
+        <h2>Livraison</h2>
+        {{ _self.address(order.shippingAddress) }}
+        <h2>Facturation</h2>
+        {{ _self.address(order.billingAddress) }}
+    </section>
+
+    {% if order.status.value == 'pending_payment' %}
+        <p>
+            <button type="button" class="button" disabled aria-describedby="pay-hint">Payer</button>
+        </p>
+        <p id="pay-hint" class="muted">Le paiement sera disponible à l'étape suivante.</p>
+    {% endif %}
+
+    <p><a href="{{ path('app_account') }}">Retour à mon compte</a></p>
+{% endblock %}

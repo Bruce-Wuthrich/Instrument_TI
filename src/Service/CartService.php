@@ -155,6 +155,25 @@ class CartService
         return $lines;
     }
 
+    /**
+     * Empreinte du contenu du panier (produits, quantités et prix en centimes, triés par UUID).
+     * Postée avec le formulaire de commande pour détecter toute modification entre l'affichage
+     * du récapitulatif et la validation (ADR 0005). Panier vide : chaîne vide.
+     */
+    public function fingerprint(): string
+    {
+        $triplets = array_map(
+            static fn (CartLine $l): string => sprintf('%s:%d:%d', $l->product->getId()->toRfc4122(), $l->quantity, $l->product->getPriceInCents()),
+            $this->getItems(),
+        );
+        if ([] === $triplets) {
+            return '';
+        }
+        sort($triplets, SORT_STRING);
+
+        return hash('sha256', implode('|', $triplets));
+    }
+
     public function getTotalInCents(): int
     {
         return array_sum(array_map(static fn (CartLine $l): int => $l->subtotalInCents, $this->getItems()));

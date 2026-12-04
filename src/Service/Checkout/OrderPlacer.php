@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Checkout;
+
+use App\Dto\Checkout\AddressData;
+use App\Dto\Checkout\CheckoutData;
+use App\Entity\Embeddable\PostalAddress;
+use App\Entity\Order;
+use App\Entity\OrderItem;
+use App\Entity\User;
+use App\Service\CartService;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Component\Workflow\WorkflowInterface;
+
+/**
+ * Transforme le panier de session en commande `pending_payment` (ADR 0005).
+ *
+ * Tout se fait dans une transaction : construction, snapshot des lignes, validation, transition
+ * `checkout` du workflow, persistance. Le panier n'est vidé qu'après le commit.
+ */
+class OrderPlacer
+{
+    public function __construct(
+        private readonly CartService $cart,
+        private readonly CheckoutSession $checkoutSession,
+        private readonly EntityManagerInterface $entityManager,
+        private readonly ValidatorInterface $validator,
+        private readonly WorkflowInterface $orderProcessStateMachine,
+    ) {
+    }
+
+    /**
+     * @throws EmptyCartException   panier vide
+     * @throws CartChangedException panier modifié ou corrigé depuis l'affichage du récapitulatif
+     */
+    public function place(User $customer, CheckoutData $data): Order
+    {
+        $lines = $this->cart->getItems();
+        $notices = $this->cart->consumeNotices();
+
+        if ([] === $lines) {
+            throw new EmptyCartException();
+        }
+
+        $fingerprint = $this->cart->fingerprint();
+        if ([] !== $notices || !hash_equals($fingerprint, $data->cartFingerprint)) {
+            throw new CartChangedException($notices);
+        }
+
+        $order = $this->entityManager->wrapInTransaction(function () use ($customer, $data, $lines): Order {
+            $order = new Order(
+                $customer,
+                $this->toPostalAddress($data->shipping),
+                $this->toPostalAddress($data->effectiveBilling()),
+            );
+            foreach ($lines as $line) {
+                OrderItem::snapshotOf($order, $line->product, $line->quantity);
+            }
+
+            $violations = $this->validator->validate($order);
+            if (\count($violations) > 0) {
+                throw new ValidationFailedException($order, $violations);
+            }
+
+            $this->orderProcessStateMachine->apply($order, 'checkout');
+            $this->entityManager->persist($order);
+
+            return $order;
+        });
+
+        // Après le commit seulement : un échec de transaction laisse le panier intact.
+        $this->cart->clear();
+        $this->checkoutSession->remember($fingerprint, $order->getId()->toRfc4122());
+
+        return $order;
+    }
+
+    private function toPostalAddress(AddressData $a): PostalAddress
+    {
+        return new PostalAddress(
+            firstName: trim($a->firstName),
+            lastName: trim($a->lastName),
+            street: trim($a->street),
+            postalCode: trim($a->postalCode),
+            city: trim($a->city),
+            countryCode: strtoupper((string) $a->countryCode),
+            company: $this->nullIfBlank($a->company),
+            streetComplement: $this->nullIfBlank($a->streetComplement),
+            phone: $this->nullIfBlank($a->phone),
+        );
+    }
+
+    private function nullIfBlank(?string $value): ?string
+    {
+        $value = null === $value ? '' : trim($value);
+
+        return '' === $value ? null : $value;
+    }
+}

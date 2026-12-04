@@ -6,14 +6,15 @@ namespace App\Tests\Controller;
 
 use App\Entity\Product;
 use App\Factory\ProductFactory;
+use App\Tests\Support\ActionLiveTrait;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\DomCrawler\Crawler;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
 final class CartTest extends WebTestCase
 {
+    use ActionLiveTrait;
     use Factories;
     use ResetDatabase;
 
@@ -27,29 +28,6 @@ final class CartTest extends WebTestCase
     private function produit(array $extra = []): Product
     {
         return ProductFactory::createOne($extra + ['priceInCents' => 1999, 'stock' => 5]);
-    }
-
-    /**
-     * Appelle une action Live comme le ferait le JavaScript : props extraites du HTML du composant.
-     *
-     * @param array<string, mixed> $args
-     * @param array<string, mixed> $updated
-     */
-    private function actionLive(string $pageUrl, string $composant, string $action, array $args = [], array $updated = [], ?array $enTetes = null, ?array $props = null): Crawler
-    {
-        $crawler = $this->client->request('GET', $pageUrl);
-        $noeud = $crawler->filter(sprintf('[data-controller~="live"][data-live-name-value="%s"]', $composant))->first();
-        self::assertCount(1, $noeud, sprintf('Composant %s introuvable sur %s.', $composant, $pageUrl));
-
-        $propsHtml = json_decode($noeud->attr('data-live-props-value'), true, flags: JSON_THROW_ON_ERROR);
-        $url = '/_components/'.$composant.($action ? '/'.$action : '');
-        $enTetes ??= [
-            'HTTP_X-Requested-With' => 'XMLHttpRequest',
-            'HTTP_ACCEPT' => 'application/vnd.live-component+html',
-        ];
-
-        $body = ['props' => $props ?? $propsHtml, 'updated' => $updated, 'args' => $args];
-        return $this->client->request('POST', $url, ['data' => json_encode($body, JSON_THROW_ON_ERROR)], [], $enTetes);
     }
 
     public function testPanierVideAccessibleEnAnonyme(): void

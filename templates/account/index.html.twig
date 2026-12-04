@@ -12,6 +12,29 @@
 
     <h2>Mes commandes</h2>
     <section class="panel">
-        <p class="muted">Vos commandes apparaîtront ici.</p>
+        {% if orders is empty %}
+            <p class="muted">Vous n'avez pas encore passé de commande.</p>
+        {% else %}
+            <table class="cart-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Statut</th>
+                        <th scope="col">Total</th>
+                        <th scope="col"><span class="visually-hidden">Détail</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                        <tr>
+                            <td>{{ order.createdAt|date('d/m/Y H:i') }}</td>
+                            <td>{{ order.status.label }}</td>
+                            <td>{{ order.totalInCents|price }}</td>
+                            <td><a href="{{ path('app_order_show', {id: order.id.toRfc4122}) }}">Voir</a></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
     </section>
 {% endblock %}

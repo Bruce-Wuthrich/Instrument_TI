@@ -1,2 +1,35 @@
 framework:
-    workflows: null
+    workflows:
+        # Cycle de vie d'une commande (ADR 0005). Le statut n'est modifié que par ce workflow ;
+        # le marking store dédié écrit la propriété privée `Order::$status` (aucun setStatus() public).
+        order_process:
+            type: state_machine
+            audit_trail:
+                enabled: true
+            marking_store:
+                service: App\Workflow\OrderStatusMarkingStore
+            supports:
+                - App\Entity\Order
+            initial_marking: !php/enum App\Enum\OrderStatus::Cart
+            # Places issues de l'enum : source unique des noms d'états.
+            places: 'App\Enum\OrderStatus::*'
+            transitions:
+                checkout:
+                    from: !php/enum App\Enum\OrderStatus::Cart
+                    to: !php/enum App\Enum\OrderStatus::PendingPayment
+                pay:
+                    from: !php/enum App\Enum\OrderStatus::PendingPayment
+                    to: !php/enum App\Enum\OrderStatus::Paid
+                cancel:
+                    from:
+                        - !php/enum App\Enum\OrderStatus::Cart
+                        - !php/enum App\Enum\OrderStatus::PendingPayment
+                    to: !php/enum App\Enum\OrderStatus::Cancelled
+                ship:
+                    from: !php/enum App\Enum\OrderStatus::Paid
+                    to: !php/enum App\Enum\OrderStatus::Shipped
+                refund:
+                    from:
+                        - !php/enum App\Enum\OrderStatus::Paid
+                        - !php/enum App\Enum\OrderStatus::Shipped
+                    to: !php/enum App\Enum\OrderStatus::Refunded

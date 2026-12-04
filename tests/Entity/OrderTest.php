@@ -17,11 +17,16 @@ final class OrderTest extends KernelTestCase
     use Factories;
     use ResetDatabase;
 
-    public function testLeStatutInitialEstCart(): void
+    public function testUneCommandeEstConstruiteAuStatutInitialCart(): void
     {
-        $order = OrderFactory::createOne();
+        $order = OrderFactory::createOne(['status' => OrderStatus::Cart]);
 
         self::assertSame(OrderStatus::Cart, $order->getStatus());
+    }
+
+    public function testLaFabriquePersisteParDefautEnAttenteDePaiement(): void
+    {
+        self::assertSame(OrderStatus::PendingPayment, OrderFactory::createOne()->getStatus(), 'Aucune commande de démo ne doit rester en cart (ADR 0005).');
     }
 
     public function testAucunSetStatusPublic(): void
@@ -44,7 +49,7 @@ final class OrderTest extends KernelTestCase
 
     public function testUneCommandeSansLigneAUnTotalNul(): void
     {
-        self::assertSame(0, OrderFactory::createOne()->getTotalInCents());
+        self::assertSame(0, OrderFactory::new()->inCart()->create(['lines' => []])->getTotalInCents());
     }
 
     public function testLesAdressesSontFigeesSansSetter(): void

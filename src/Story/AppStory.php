@@ -16,8 +16,8 @@ use Zenstruck\Foundry\Story;
  * - admin@instruments.test (ROLE_ADMIN) ;
  * - client@instruments.test (ROLE_USER).
  *
- * Les commandes restent au statut initial `cart` : le workflow `order_process` arrive à l'étape 9
- * et aucun statut n'est forcé.
+ * Les commandes de démo sont en `pending_payment` (jamais en `cart`, ADR 0005) ou dans un état
+ * obtenu par les transitions du workflow `order_process` (payée, expédiée, annulée).
  */
 #[AsFixture(name: 'main')]
 final class AppStory extends Story
@@ -40,13 +40,15 @@ final class AppStory extends Story
         ]);
         $autres = UserFactory::createMany(5);
 
-        // Quelques commandes au statut initial `cart`, avec des lignes figées (snapshot).
+        // Commandes à lignes figées (snapshot) dans différents états, via le workflow. Les états
+        // `paid` et suivants exigent des produits en stock (garde `pay`) : on les tire parmi ceux-ci.
         $clients = [$client, ...$autres];
-        for ($i = 0; $i < 6; ++$i) {
+        $etats = ['pendingPayment', 'pendingPayment', 'paid', 'shipped', 'cancelled', 'pendingPayment'];
+        foreach ($etats as $i => $etat) {
             $produits = ProductStory::getRandomSet('products', random_int(1, 3));
-            OrderFactory::createOne([
+            OrderFactory::new()->{$etat}()->create([
                 'customer' => $clients[$i % count($clients)],
-                'lines' => array_map(static fn ($p) => [$p, random_int(1, 2)], $produits),
+                'lines' => array_map(static fn ($p) => [$p, random_int(1, min(2, $p->getStock()))], $produits),
             ]);
         }
     }

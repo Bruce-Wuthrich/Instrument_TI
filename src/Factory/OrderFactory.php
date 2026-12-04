@@ -7,19 +7,44 @@ namespace App\Factory;
 use App\Entity\Order;
 use App\Entity\OrderItem;
 use App\Entity\Product;
+use App\Enum\OrderStatus;
+use Symfony\Component\Workflow\WorkflowInterface;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 use function Zenstruck\Foundry\lazy;
 
 /**
- * Fabrique de commandes. Le statut reste `cart` (initial) : aucune transition n'est forcée,
- * le workflow `order_process` n'existant pas encore. Les lignes sont de vrais snapshots
- * (`OrderItem::snapshotOf`) ; `lines` est une liste de paires [Product, quantité].
+ * Fabrique de commandes. Invariant de l'ADR 0005 : aucune ligne `orders` n'est persistée au statut
+ * `cart`. Par défaut, la commande est donc `pending_payment` ; les états nommés (`paid()`,
+ * `shipped()`, `cancelled()`, `refunded()`) sont obtenus en appliquant les transitions du workflow
+ * `order_process` (gardes comprises), jamais en forçant le statut.
+ *
+ * Les lignes sont de vrais snapshots (`OrderItem::snapshotOf`) ; `lines` est une liste de paires
+ * [Product, quantité]. Sans `lines`, une ligne par défaut est créée (produit publié, stock 10).
+ * Pour `paid()` et au-delà, les produits fournis doivent être publiés et avoir un stock suffisant
+ * (garde `pay`) ; la décrémentation du stock relève du subscriber de l'étape 10 et n'est pas simulée.
+ *
+ * `inCart()` (réservé aux tests du workflow) laisse la commande au statut initial `cart`.
  *
  * @extends PersistentObjectFactory<Order>
  */
 final class OrderFactory extends PersistentObjectFactory
 {
+    /** Transitions à appliquer, dans l'ordre, pour atteindre chaque statut depuis `cart`. */
+    private const PATHS = [
+        'cart' => [],
+        'pending_payment' => ['checkout'],
+        'paid' => ['checkout', 'pay'],
+        'shipped' => ['checkout', 'pay', 'ship'],
+        'cancelled' => ['checkout', 'cancel'],
+        'refunded' => ['checkout', 'pay', 'refund'],
+    ];
+
+    public function __construct(private readonly WorkflowInterface $orderProcessStateMachine)
+    {
+        parent::__construct();
+    }
+
     public static function class(): string
     {
         return Order::class;
@@ -33,13 +58,45 @@ final class OrderFactory extends PersistentObjectFactory
         return $this->with(['lines' => $lines]);
     }
 
+    /** Statut `cart` : uniquement pour tester le workflow, jamais pour les fixtures de démo. */
+    public function inCart(): static
+    {
+        return $this->with(['status' => OrderStatus::Cart]);
+    }
+
+    public function pendingPayment(): static
+    {
+        return $this->with(['status' => OrderStatus::PendingPayment]);
+    }
+
+    public function paid(): static
+    {
+        return $this->with(['status' => OrderStatus::Paid]);
+    }
+
+    public function shipped(): static
+    {
+        return $this->with(['status' => OrderStatus::Shipped]);
+    }
+
+    public function cancelled(): static
+    {
+        return $this->with(['status' => OrderStatus::Cancelled]);
+    }
+
+    public function refunded(): static
+    {
+        return $this->with(['status' => OrderStatus::Refunded]);
+    }
+
     protected function defaults(): array|callable
     {
         return [
             'customer' => lazy(static fn () => UserFactory::new()),
             'shippingAddress' => PostalAddressFactory::new(),
             'billingAddress' => null,
-            'lines' => [],
+            'lines' => lazy(static fn () => [[ProductFactory::createOne(['stock' => 10, 'isPublished' => true]), 1]]),
+            'status' => OrderStatus::PendingPayment,
         ];
     }
 
@@ -50,6 +107,15 @@ final class OrderFactory extends PersistentObjectFactory
             $order = new Order($a['customer'], $a['shippingAddress'], $a['billingAddress'] ?? $a['shippingAddress']);
             foreach ($a['lines'] as [$product, $quantity]) {
                 OrderItem::snapshotOf($order, $product, $quantity);
+            }
+
+            /** @var OrderStatus $status */
+            $status = $a['status'];
+            foreach (self::PATHS[$status->value] as $transition) {
+                $this->orderProcessStateMachine->apply($order, $transition);
+            }
+            if (\in_array($status, [OrderStatus::Paid, OrderStatus::Shipped, OrderStatus::Refunded], true)) {
+                $order->markPaidAt(new \DateTimeImmutable());
             }
 
             return $order;

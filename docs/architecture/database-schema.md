@@ -266,14 +266,15 @@ Immuabilité : `#[ORM\Entity(readOnly: true)]` (aucun UPDATE émis), valeurs fix
 
 `label(): string` fournit le libellé français (remplacé plus tard par `TranslatableInterface`).
 
-## 5. Workflow `order_process` (contraintes pour l'étape 9)
+## 5. Workflow `order_process` (ADR 0005)
 
-Le workflow n'est **pas** configuré à l'étape 4 (`framework.workflows` reste `null`).
-- `state_machine` `order_process`, `supports: App\Entity\Order`, `initial_marking: cart`, places = valeurs de l'enum ;
-- `marking_store: { type: method, property: status }` ;
-- **pas de `setStatus()` public**. Selon le comportement réel de `MethodMarkingStore` en 7.4 : soit aucun setter public (BackedEnum / propriété privée acceptés), soit `getMarking(): string` / `setMarking(string): void` annotés `@internal` avec `property: marking` ;
-- transitions indicatives : `checkout` (cart → pending_payment), `pay` (pending_payment → paid), `ship` (paid → shipped), `cancel` (cart, pending_payment → cancelled), `refund` (paid, shipped → refunded) ;
-- `workflow.order_process.completed.pay` : décrémentation du stock, `paidAt`, email de confirmation (étape 10).
+- `state_machine` `order_process`, `supports: App\Entity\Order`, `places: 'App\Enum\OrderStatus::*'`, `initial_marking: cart` ; `audit_trail` activé ;
+- `marking_store: { service: App\Workflow\OrderStatusMarkingStore }` : le marking store `method` de Symfony 7.4 exige un setter ou une propriété **publics**, donc un marking store dédié écrit la propriété privée `status` par réflexion ; **aucun `setStatus()` public** ;
+- transitions : `checkout` (cart → pending_payment), `pay` (pending_payment → paid), `cancel` (cart, pending_payment → cancelled), `ship` (paid → shipped), `refund` (paid, shipped → refunded) ; pas de `fail` (l'échec de paiement laisse la commande en `pending_payment`) ;
+- la place `cart` est transitoire : la commande est construite en `cart`, passe `checkout` et n'est flushée qu'en `pending_payment` (**aucune ligne `orders` en `cart`**) ;
+- gardes : `checkout` (≥ 1 ligne, total > 0) ; `pay` (produit existant, publié, stock ≥ quantité) ; listener `entered` → `Order::touch()` ;
+- `workflow.order_process.completed.pay` : décrémentation du stock (sous verrou `PESSIMISTIC_WRITE`), `paidAt`, email de confirmation (étape 10) ;
+- aucune réservation de stock au passage en caisse ; aucune migration pour l'étape 9.
 
 ## 6. Clés étrangères
 

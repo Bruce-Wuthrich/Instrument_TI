@@ -50,8 +50,10 @@
 
         <div class="cart-actions">
             <button type="button" class="link-button" data-action="live#action" data-live-action-param="clear">Vider le panier</button>
-            <button type="button" class="button" disabled aria-describedby="cart-order-hint">Commander</button>
+            <a class="button" href="{{ path('app_checkout') }}" data-turbo="false">Commander</a>
         </div>
-        <p id="cart-order-hint" class="muted">La commande sera disponible à l'étape suivante.</p>
+        {% if not is_granted('ROLE_USER') %}
+            <p class="muted">Une connexion est demandée pour valider votre commande ; votre panier est conservé.</p>
+        {% endif %}
     {% endif %}
 </div>
