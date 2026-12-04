@@ -9,6 +9,7 @@ use App\Dto\ProductPage;
 use App\Entity\Category;
 use App\Entity\Product;
 use App\Enum\ProductSort;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
@@ -39,6 +40,40 @@ class ProductRepository extends ServiceEntityRepository
             ->setParameter('id', Uuid::fromString($id), 'uuid')
             ->getQuery()
             ->getOneOrNullResult();
+    }
+
+    /**
+     * Produits publiés correspondant aux UUID donnés (une seule requête, images incluses).
+     *
+     * @param list<string> $ids UUID au format RFC 4122
+     *
+     * @return array<string, Product> indexés par UUID RFC 4122 ; les produits absents ou non publiés manquent
+     */
+    public function findPublishedByIds(array $ids): array
+    {
+        $uuids = [];
+        foreach ($ids as $id) {
+            if (Uuid::isValid($id)) {
+                $uuids[] = Uuid::fromString($id)->toBinary(); // colonne BINARY(16)
+            }
+        }
+        if ([] === $uuids) {
+            return [];
+        }
+
+        /** @var list<Product> $products */
+        $products = $this->publishedQuery()
+            ->andWhere('p.id IN (:ids)')
+            ->setParameter('ids', $uuids, ArrayParameterType::BINARY)
+            ->getQuery()
+            ->getResult();
+
+        $indexed = [];
+        foreach ($products as $product) {
+            $indexed[$product->getId()->toRfc4122()] = $product;
+        }
+
+        return $indexed;
     }
 
     /**

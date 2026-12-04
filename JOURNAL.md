@@ -30,5 +30,99 @@ context
 
 ## etape 3
  branche feature _03
- 
+
 ### actions
+ claude
+ on  lance l etape 1 devops 
+ je commit
+
+ ## etape 4
+
+ branche feature_04
+ ### actions
+
+ claude 
+ on lance l etape 2  installer symfony 
+ je commit
+ demander les commandes et les access
+ on va faire des raccourcis dans wsl
+ nano ~/.bashrc
+ # docker alias
+ alias dup='docker compose up -d --build'
+ alias ddo='docker compose down'
+ alias upgp='docker compose exec php bash'
+
+ ## etape 5 
+ branche feature_05 bundle
+
+ ### action
+ claude on lance l etape installer bundle  
+ dev symfony 
+    installe :
+- VichUploader et LiipImagine, configuré pour GD puisqu'Imagick n'est pas installé ;
+- EasyAdmin 5 ;
+- ux-twig-component et ux-live-component, avec une simple vérification d'ux-turbo, déjà présent ;
+- workflow ;
+- en dépendances de dev, les fixtures et Foundry.
+ rajout des categorie violoncelle etc
+
+je commit
+
+## etape 6
+branche feature_06_model_de_donner
+
+### action
+
+claude
+start du lancement de l etape 6
+en mode manuel accepter beaucoup de chose
+je check l etape 6 pour voir si tout est bon
+
+
+je commit
+
+## etape 7
+branche feature_07_donner_de_demo
+
+### action
+ claude
+
+ start de lancement de l etape 7 avec l agent test
+ recheck si tout est bien jusqua l etape 7
+ je commit
+
+
+ ## etape 8 
+ branche feature_08_catalogue
+ 
+ ### action
+claude
+je lance l etape 8
+je me suis mis en auto
+ je commit 
+
+ ## etape 9
+branche feature_09_inscription
+ ### action
+  claude
+   lancement de l etape inscription
+   aucun erreur detecter tout est bien crf etc 
+   je donne au devops
+   - M3 : aucun en-tête de sécurité HTTP. Sans lui, un site tiers peut afficher la boutique dans un cadre invisible et faire cliquer l'utilisateur à son insu. À traiter avant le paiement (étape 10).
+    - M4 : les ports de dev sont ouverts à tout le réseau, et phpMyAdmin se connecte sans mot de passe. Les restreindre à 127.0.0.1 est plus sûr. Il faudra vérifier que tu y accèdes toujours depuis Windows.
+   je commit
+   j ecris enrigistre en memoire l etat actuel du projet pour une prochaine session
+## etape 10
+branche feature_10_panier
+
+### action
+claude 
+avant de lancer j ai importer le projet via git 
+j ai demander a claude de check si tout est bien 
+il a repondu manque le clé dans le env.local il recrée un 
+installe composer et lance le verificateur
+je check si tout est bien  connecter admin avec le psw 
+reussi a se connecter je passe a l etape suivant
+lancement de l etape panier
+le dev-symfony  code le cartservice
+et apres le testeur check

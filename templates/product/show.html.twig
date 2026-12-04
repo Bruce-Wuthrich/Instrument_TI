@@ -34,8 +34,9 @@
                 <p class="stock stock-out">Épuisé</p>
             {% endif %}
 
-            {# Emplacement réservé : bouton « Ajouter au panier » (étape 8). #}
-            <div class="slot slot-add-to-cart" data-slot="add-to-cart"></div>
+            <div class="slot slot-add-to-cart" data-slot="add-to-cart">
+                {{ component('AddToCartButtonComponent', {productId: product.id.toRfc4122}) }}
+            </div>
 
             <p class="description">{{ product.description|nl2br }}</p>
 

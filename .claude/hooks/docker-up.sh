@@ -3,11 +3,14 @@
 # (pull des images + rebuild de l'image php), dans les versions fixées par compose.yaml.
 # Journal complet : /tmp/instruments_ti-docker-up.log (côté WSL).
 
-PROJET=/home/webdev/instruments_TI
+# Racine du dépôt déduite de l'emplacement du script (fonctionne quel que soit le PC).
+PROJET="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# Lancé côté Windows (Git-Bash) : on relance ce script dans WSL.
-if ! command -v docker >/dev/null 2>&1 || [ ! -d "$PROJET" ]; then
-  MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 --cd "$PROJET" bash .claude/hooks/docker-up.sh 2>&1 | tr -d '\0'
+# Lancé côté Windows (Git-Bash, pas de docker) : on relance ce script dans WSL.
+# Chemin WSL du dépôt : variable INSTRUMENTS_TI_WSL_PATH, par défaut celui du PC de l'école.
+if ! command -v docker >/dev/null 2>&1; then
+  PROJET_WSL="${INSTRUMENTS_TI_WSL_PATH:-/home/webdev/instruments_TI}"
+  MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 --cd "$PROJET_WSL" bash .claude/hooks/docker-up.sh 2>&1 | tr -d '\0'
   exit 0
 fi
 
