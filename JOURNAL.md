@@ -183,3 +183,7 @@ lancement de l etape 12
  VPS:          Pas encore : préparer seulement (Recommandé)
   Déploiement:  Docker Compose de prod (Recommandé)
   Emails:       Mailpit privé (Recommandé)
+  commit
+  demande de test 
+  regarde si le ci est vert 
+    il y a une erreur

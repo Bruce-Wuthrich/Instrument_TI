@@ -58,7 +58,9 @@ jobs:
           extensions: ctype, iconv, intl, pdo_mysql, gd, zip, opcache, mbstring, xml
           tools: composer:v2
           coverage: none
-          ini-values: memory_limit=-1
+          # Limites d'upload alignées sur docker/php/prod.ini : avec le défaut de PHP (2M), PHP refuse
+          # lui-même une image de plus de 2 Mo et le message du validateur ProductImage n'est jamais atteint.
+          ini-values: memory_limit=-1, upload_max_filesize=4M, post_max_size=24M
 
       - name: Cache Composer
         id: composer-cache
