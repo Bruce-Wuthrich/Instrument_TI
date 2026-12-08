@@ -187,3 +187,7 @@ lancement de l etape 12
   demande de test 
   regarde si le ci est vert 
     il y a une erreur
+     je refais un commit 
+      je regarde si le ci est vert
+      je commit
+et je pull request 
