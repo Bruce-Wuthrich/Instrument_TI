@@ -38,6 +38,12 @@ final class CategoryDepthValidator extends ConstraintValidator
                     ->addViolation();
             }
 
+            if (!$value->getChildren()->isEmpty()) {
+                $this->context->buildViolation($constraint->hasChildrenMessage)
+                    ->atPath('parent')
+                    ->addViolation();
+            }
+
             if (!$parent->getProducts()->isEmpty()) {
                 $this->context->buildViolation($constraint->parentHasProductsMessage)
                     ->atPath('parent')

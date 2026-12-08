@@ -1,0 +1,24 @@
+{# Lignes de commande : copie (snapshot) du nom, de l'image et du prix au moment de l'achat. #}
+<table class="table table-sm align-middle">
+    <thead>
+        <tr><th></th><th>Article</th><th class="text-end">Prix unitaire</th><th class="text-end">Quantité</th><th class="text-end">Sous-total</th></tr>
+    </thead>
+    <tbody>
+        {% for item in field.value %}
+            <tr>
+                <td style="width:70px">
+                    {% if item.productImage %}
+                        <img src="{{ ('/uploads/products/' ~ item.productImage)|imagine_filter('product_thumb') }}" alt="" style="max-height:48px">
+                    {% endif %}
+                </td>
+                <td>{{ item.productName }}</td>
+                <td class="text-end">{{ item.unitPriceInCents|price }}</td>
+                <td class="text-end">{{ item.quantity }}</td>
+                <td class="text-end">{{ item.lineTotalInCents|price }}</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+    <tfoot>
+        <tr><th colspan="4" class="text-end">Total TTC</th><th class="text-end">{{ entity.instance.totalInCents|price }}</th></tr>
+    </tfoot>
+</table>

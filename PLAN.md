@@ -124,8 +124,8 @@ Ces choix bloquent la suite du projet (modèle de données, fixtures, textes) : 
 
 **Agent :** `admin-crud` (Haiku), `dev-symfony` si logique métier
 
-- [ ] Dashboard + CRUD `Product` (upload d'image via Vich), `User`, `Order` (lecture seule + transitions de workflow).
-- [ ] Accès réservé à `ROLE_ADMIN`.
+- [x] Dashboard + CRUD `Product` (upload d'image via Vich), `User`, `Order` (lecture seule + transitions de workflow).
+- [x] Accès réservé à `ROLE_ADMIN`.
 
 ## Étape 12 — Qualité, sécurité et documentation
 

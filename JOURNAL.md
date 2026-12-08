@@ -149,3 +149,21 @@ claude
   j ai mis un plafond
   
  je commit
+  ## etape 13
+  branche feature_12_back_office
+  
+  ## action
+  supression d un doublon de journal
+  claude
+  lance une verification pour voir si tout est bien 
+  tout est bon 
+  je lance l etape 11
+j ai choisi
+  Commandes:     Expédier + rembourser + annuler (Recommandé)
+  Stock (M4):    Verrou optimiste (Recommandé)
+  Utilisateurs:  Voir + modifier nom et rôles (Recommandé)
+  Catégories:    Oui (Recommandé)
+  je commit
+  
+
+

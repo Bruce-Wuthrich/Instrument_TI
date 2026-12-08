@@ -85,10 +85,18 @@ class Product
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
+    /**
+     * Verrou optimiste (audit étape 10, M4) : incrémenté par Doctrine à chaque UPDATE du produit
+     * (stock décrémenté par un paiement, modification dans le back-office).
+     */
+    #[ORM\Version]
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $updatedAt;
 
-    public function __construct(string $name, string $description, int $priceInCents, Category $category, int $stock = 0)
+    public function __construct(string $name, string $description, int $priceInCents, ?Category $category, int $stock = 0)
     {
         $this->id = new UuidV7();
         $this->name = $name;
@@ -99,6 +107,15 @@ class Product
         $this->images = new ArrayCollection();
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
+    }
+
+    /**
+     * Produit vierge pour le formulaire de création du back-office : la catégorie (obligatoire,
+     * validée par `NotNull`) est choisie dans le formulaire.
+     */
+    public static function blank(): self
+    {
+        return new self('', '', 0, null);
     }
 
     #[Assert\Callback]
@@ -307,6 +324,11 @@ class Product
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function getVersion(): int
+    {
+        return $this->version;
     }
 
     public function getUpdatedAt(): \DateTimeImmutable

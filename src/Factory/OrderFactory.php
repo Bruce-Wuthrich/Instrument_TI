@@ -22,7 +22,7 @@ use function Zenstruck\Foundry\lazy;
  * Les lignes sont de vrais snapshots (`OrderItem::snapshotOf`) ; `lines` est une liste de paires
  * [Product, quantité]. Sans `lines`, une ligne par défaut est créée (produit publié, stock 10).
  * Pour `paid()` et au-delà, les produits fournis doivent être publiés et avoir un stock suffisant
- * (garde `pay`) ; la décrémentation du stock relève du subscriber de l'étape 10 et n'est pas simulée.
+ * (garde `pay`) ; `paid()` et `shipped()` déclenchent la transition `pay` : le subscriber `completed.pay` décrémente alors le stock des produits.
  *
  * `inCart()` (réservé aux tests du workflow) laisse la commande au statut initial `cart`.
  *

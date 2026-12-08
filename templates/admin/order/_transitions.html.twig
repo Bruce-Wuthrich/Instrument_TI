@@ -1,0 +1,15 @@
+{# Boutons de transition : chacun est un formulaire POST avec jeton CSRF ; affichés si le workflow l'autorise. #}
+{% set order = entity.instance %}
+{% set labels = {ship: 'Expédier', refund: 'Rembourser (sans remise en stock)', cancel: 'Annuler'} %}
+{% set styles = {ship: 'btn-primary', refund: 'btn-warning', cancel: 'btn-danger'} %}
+{% set available = labels|keys|filter(t => workflow_can(order, t, 'order_process')) %}
+<div class="d-flex flex-wrap gap-2">
+    {% for transition in available %}
+        <form method="post" action="{{ path('app_admin_order_transition', {id: order.id.toRfc4122, transition: transition}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('admin_order_' ~ order.id.toRfc4122 ~ '_' ~ transition) }}">
+            <button type="submit" class="btn {{ styles[transition] }}">{{ labels[transition] }}</button>
+        </form>
+    {% else %}
+        <span class="text-muted">Aucune action disponible pour ce statut.</span>
+    {% endfor %}
+</div>
