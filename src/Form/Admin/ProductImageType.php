@@ -21,6 +21,7 @@ use Vich\UploaderBundle\Form\Type\VichImageType;
  * (entrée -> collection -> formulaire du produit). Type MIME, taille et nom régénéré (SmartUniqueNamer) :
  * contraintes de l'entité et configuration de `vich_uploader`.
  */
+/** @extends AbstractType<ProductImage> */
 final class ProductImageType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void

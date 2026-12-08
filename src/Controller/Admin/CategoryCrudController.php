@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\Category;
+use App\Service\Admin\AdminAuditLogger;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -29,6 +30,10 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_ADMIN')]
 class CategoryCrudController extends AbstractCrudController
 {
+    public function __construct(private readonly AdminAuditLogger $auditLogger)
+    {
+    }
+
     public static function getEntityFqcn(): string
     {
         return Category::class;
@@ -88,17 +93,19 @@ class CategoryCrudController extends AbstractCrudController
         }
 
         if (!$entityInstance->getProducts()->isEmpty()) {
-            $this->addFlash('danger', sprintf('Suppression refusée : la catégorie « %s » contient des produits.', $entityInstance->getName()));
+            $this->addFlash('danger', 'Suppression refusée : la catégorie contient des produits.');
 
             return;
         }
         if (!$entityInstance->getChildren()->isEmpty()) {
-            $this->addFlash('danger', sprintf('Suppression refusée : la catégorie « %s » contient des sous-catégories.', $entityInstance->getName()));
+            $this->addFlash('danger', 'Suppression refusée : la catégorie contient des sous-catégories.');
 
             return;
         }
 
+        $id = $entityInstance->getId()->toRfc4122();
         parent::deleteEntity($entityManager, $entityInstance);
+        $this->auditLogger->log('category.deleted', 'Category', $id);
         $this->addFlash('success', 'Catégorie supprimée.');
     }
 

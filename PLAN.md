@@ -131,10 +131,10 @@ Ces choix bloquent la suite du projet (modèle de données, fixtures, textes) : 
 
 **Agents :** `testeur`, `auditeur-securite`, `redacteur-docs`
 
-- [ ] Couverture de tests sur les parties critiques (panier, commande, paiement, stock).
-- [ ] Audit de sécurité complet (uploads, CSRF, contrôle d'accès, secrets).
-- [ ] Rédiger `docs/architecture/overview.md`, `docs/devops/docker-setup.md`, ADR dans `docs/architecture/decisions/`.
-- [ ] Optionnel : ajouter PHPStan et PHP-CS-Fixer (à décider et noter dans `MEMORY.md`).
+- [x] Couverture de tests sur les parties critiques (panier, commande, paiement, stock).
+- [x] Audit de sécurité complet (uploads, CSRF, contrôle d'accès, secrets).
+- [x] Rédiger `docs/architecture/overview.md`, `docs/devops/docker-setup.md`, ADR dans `docs/architecture/decisions/` (0001 à 0005 ; ADR de la copie des images de commande encore à rédiger).
+- [x] Optionnel : ajouter PHPStan et PHP-CS-Fixer (à décider et noter dans `MEMORY.md`).
 
 ## Étape 13 — CI et préproduction
 

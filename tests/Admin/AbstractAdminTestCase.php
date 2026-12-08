@@ -71,10 +71,10 @@ abstract class AbstractAdminTestCase extends WebTestCase
     /**
      * Soumet le formulaire EasyAdmin d'une page (champs actuels + surcharges + fichiers).
      *
-     * @param array<string, mixed>                                       $valeurs   tableau imbriqué fusionné sur les valeurs du formulaire (ex. ['name' => 'X'])
-     * @param array<string, mixed>                                       $fichiers  tableau imbriqué de fichiers (ex. ['images' => [0 => ['imageFile' => ['file' => $f]]]])
-     * @param list<string>                                               $retirer   champs de premier niveau à retirer (ex. ['expectedVersion'])
-     * @param list<string>                                               $remplacer champs de premier niveau dont la valeur (tableau) remplace entièrement l'existante (ex. ['roles'])
+     * @param array<string, mixed> $valeurs   tableau imbriqué fusionné sur les valeurs du formulaire (ex. ['name' => 'X'])
+     * @param array<string, mixed> $fichiers  tableau imbriqué de fichiers (ex. ['images' => [0 => ['imageFile' => ['file' => $f]]]])
+     * @param list<string>         $retirer   champs de premier niveau à retirer (ex. ['expectedVersion'])
+     * @param list<string>         $remplacer champs de premier niveau dont la valeur (tableau) remplace entièrement l'existante (ex. ['roles'])
      */
     protected function soumettre(Crawler $page, string $nomFormulaire, array $valeurs = [], array $fichiers = [], array $retirer = [], array $remplacer = []): Crawler
     {

@@ -7,10 +7,11 @@ namespace App\Repository;
 use App\Dto\CatalogueQuery;
 use App\Dto\ProductPage;
 use App\Entity\Category;
+use App\Entity\OrderItem;
 use App\Entity\Product;
 use App\Enum\ProductSort;
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
@@ -26,6 +27,14 @@ class ProductRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Product::class);
+    }
+
+    /** Vrai si au moins une ligne de commande référence ce produit (il ne doit alors plus être supprimé). */
+    public function isSold(Product $product): bool
+    {
+        return (int) $this->getEntityManager()->createQuery(
+            'SELECT COUNT(i.id) FROM '.OrderItem::class.' i WHERE i.product = :product',
+        )->setParameter('product', $product->getId(), 'uuid')->getSingleScalarResult() > 0;
     }
 
     /** Produit publié (ou null) : utilisé par `#[MapEntity(expr: ...)]` pour renvoyer un 404. */

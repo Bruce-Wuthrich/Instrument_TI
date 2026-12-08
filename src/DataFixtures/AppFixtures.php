@@ -8,8 +8,8 @@ use App\Story\AppStory;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Finder\Finder;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Finder\Finder;
 
 /**
  * Point d'entrée de `doctrine:fixtures:load` : délègue à la story Foundry.
@@ -17,8 +17,10 @@ use Symfony\Component\Filesystem\Filesystem;
 class AppFixtures extends Fixture
 {
     public function __construct(
-        #[Autowire('%kernel.project_dir%/public/uploads/products')]
+        #[Autowire('%app.product_uploads_dir%')]
         private readonly string $uploadDir,
+        #[Autowire('%app.order_uploads_dir%')]
+        private readonly string $orderUploadDir,
     ) {
     }
 
@@ -29,14 +31,16 @@ class AppFixtures extends Fixture
         AppStory::load();
     }
 
-    /** Vide les images d'un chargement précédent (la base est purgée, pas le disque). */
+    /** Vide les images d'un chargement précédent (la base est purgée, pas le disque) : catalogue et copies des commandes. */
     private function purgeUploadedImages(): void
     {
-        if (!is_dir($this->uploadDir)) {
-            return;
-        }
+        foreach ([$this->uploadDir, $this->orderUploadDir] as $dir) {
+            if (!is_dir($dir)) {
+                continue;
+            }
 
-        $files = new Finder()->files()->in($this->uploadDir)->depth(0)->notName('.gitignore');
-        new Filesystem()->remove($files);
+            $files = new Finder()->files()->in($dir)->depth(0)->notName('.gitignore');
+            new Filesystem()->remove($files);
+        }
     }
 }

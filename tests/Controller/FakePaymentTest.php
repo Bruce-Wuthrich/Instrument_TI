@@ -93,7 +93,7 @@ final class FakePaymentTest extends WebTestCase
         $crawler = $this->client->followRedirect();
         self::assertSelectorTextContains('.flash-success', 'Paiement accepté');
         self::assertStringContainsString('Payée', $crawler->filter('body')->text(), 'Le statut payé doit être affiché.');
-        $em = self::getContainer()->get('doctrine')->getManager();
+        $em = self::getContainer()->get(\Doctrine\ORM\EntityManagerInterface::class);
         $order = $em->getRepository(Order::class)->findOneBy([]);
         self::assertSame(OrderStatus::Paid, $order->getStatus());
         self::assertNotNull($order->getPaidAt());

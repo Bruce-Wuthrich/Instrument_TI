@@ -8,11 +8,15 @@ use App\Entity\Category;
 use App\Entity\Product;
 use App\Validator\CategoryDepth;
 use App\Validator\CategoryDepthValidator;
-use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
 
-/** Test unitaire de `CategoryDepthValidator` (objets en mémoire, sans base). */
+/**
+ * Test unitaire de `CategoryDepthValidator` (objets en mémoire, sans base).
+ *
+ * @extends ConstraintValidatorTestCase<CategoryDepthValidator>
+ */
 final class CategoryDepthValidatorTest extends ConstraintValidatorTestCase
 {
     protected function createValidator(): CategoryDepthValidator

@@ -29,7 +29,7 @@ docker compose exec php php bin/console doctrine:fixtures:load -n   # (re)charge
 docker compose exec php php bin/phpunit                              # lance les tests (base `app_test`)
 ```
 
-Le rechargement vide la base et `public/uploads/products/`, puis crée : 16 catégories (3 racines, 13 sous-catégories), 52 produits (1 à 3 images chacun, dont 4 pièces rares avec certificat), 7 utilisateurs et 6 commandes au statut `cart` (le workflow `order_process` n'existe pas encore).
+Le rechargement vide la base et `public/uploads/products/`, puis crée : 16 catégories (3 racines, 13 sous-catégories), 52 produits (1 à 3 images chacun, dont 4 pièces rares avec certificat), 7 utilisateurs et 6 commandes (3 en attente de paiement, 1 payée, 1 expédiée, 1 annulée).
 
 | Compte | Email | Mot de passe | Rôle |
 |--------|-------|--------------|------|
@@ -43,6 +43,11 @@ Prérequis des tests (une seule fois) : la base `app_test` doit exister et l'uti
 Création d'un site d'e-commerce factice sur les instruments de musique pour les 2 classes de Webdev 2026.
 
 [Aller au journal](JOURNAL.md)
+
+Documentation de référence :
+- [Vue d'ensemble de l'architecture](docs/architecture/overview.md)
+- [Schéma de la base de données](docs/architecture/database-schema.md)
+- [Stack Docker de développement](docs/devops/docker-setup.md)
 
 
 ## Projet instruments de musique

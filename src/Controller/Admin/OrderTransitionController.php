@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\Order;
-use App\Service\Admin\OrderTransitionHandler;
 use App\Service\Admin\OrderTransitionException;
+use App\Service\Admin\OrderTransitionHandler;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpKernel\Attribute\MapEntity;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
@@ -31,7 +32,7 @@ final class OrderTransitionController extends AbstractController
     #[Route(
         '/admin/commandes/{id}/transition/{transition}',
         name: 'app_admin_order_transition',
-        requirements: ['transition' => 'ship|refund|cancel'],
+        requirements: ['id' => Requirement::UUID_V7, 'transition' => 'ship|refund|cancel'],
         methods: ['POST'],
     )]
     public function __invoke(#[MapEntity(id: 'id')] Order $order, string $transition, Request $request): RedirectResponse

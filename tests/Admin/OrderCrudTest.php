@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Admin;
 
-use App\Entity\Order;
 use App\Enum\OrderStatus;
 use App\Factory\OrderFactory;
 use App\Factory\PostalAddressFactory;
@@ -188,7 +187,8 @@ final class OrderCrudTest extends AbstractAdminTestCase
             $jetons = (new \Symfony\Component\DomCrawler\Crawler($form))->filter('input[name="_token"]');
             self::assertCount(1, $jetons);
             self::assertNotSame('', $jetons->attr('value'));
-            self::assertSame('post', strtolower((string) $form->getAttribute('method')));
+            self::assertInstanceOf(\DOMElement::class, $form);
+            self::assertSame('post', strtolower($form->getAttribute('method')));
         }
     }
 

@@ -58,7 +58,9 @@ final class OrderItemTest extends KernelTestCase
         self::assertSame('Violon d\'étude', $item->getProductName(), 'Le nom doit rester celui de l\'achat.');
         self::assertSame(32000, $item->getUnitPriceInCents(), 'Le prix unitaire doit rester celui de l\'achat.');
         self::assertNotNull($imageAvant);
-        self::assertSame($imageAvant, $item->getProductImage(), 'L\'image doit être celle de l\'image principale à l\'achat.');
+        $copie = $item->getProductImage();
+        self::assertNotNull($copie, 'L\'image principale doit être archivée à l\'achat.');
+        self::assertNotSame($imageAvant, $copie, 'La ligne pointe vers la copie archivée, pas vers le fichier du catalogue.');
         self::assertSame(64000, $order->getTotalInCents());
     }
 }

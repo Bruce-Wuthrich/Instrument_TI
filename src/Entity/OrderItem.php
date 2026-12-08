@@ -64,15 +64,18 @@ class OrderItem
     }
 
     /**
-     * Crée la ligne en copiant nom, image principale et prix du produit, puis l'ajoute à la commande.
+     * Crée la ligne en copiant nom et prix du produit, puis l'ajoute à la commande.
+     *
+     * `$productImage` est le nom de la copie archivée de l'image principale (dossier des commandes,
+     * voir `OrderImageArchiver`), null si le produit n'a pas d'image : jamais le fichier du catalogue.
      */
-    public static function snapshotOf(Order $order, Product $product, int $quantity): self
+    public static function snapshotOf(Order $order, Product $product, int $quantity, ?string $productImage): self
     {
         $item = new self(
             $order,
             $product,
             $product->getName(),
-            $product->getMainImage()?->getImageFilename(),
+            $productImage,
             $product->getPriceInCents(),
             $quantity,
         );

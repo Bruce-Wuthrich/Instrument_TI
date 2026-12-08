@@ -8,6 +8,8 @@ use App\Entity\Order;
 use App\Entity\OrderItem;
 use App\Entity\Product;
 use App\Enum\OrderStatus;
+use App\Service\Checkout\OrderImageArchiver;
+use App\Service\Payment\OrderConfirmationMailer;
 use Symfony\Component\Workflow\WorkflowInterface;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
@@ -40,8 +42,11 @@ final class OrderFactory extends PersistentObjectFactory
         'refunded' => ['checkout', 'pay', 'refund'],
     ];
 
-    public function __construct(private readonly WorkflowInterface $orderProcessStateMachine)
-    {
+    public function __construct(
+        private readonly WorkflowInterface $orderProcessStateMachine,
+        private readonly OrderImageArchiver $imageArchiver,
+        private readonly OrderConfirmationMailer $confirmationMailer,
+    ) {
         parent::__construct();
     }
 
@@ -106,7 +111,7 @@ final class OrderFactory extends PersistentObjectFactory
             // Adresse de facturation = copie de la livraison si non précisée (ADR 0004).
             $order = new Order($a['customer'], $a['shippingAddress'], $a['billingAddress'] ?? $a['shippingAddress']);
             foreach ($a['lines'] as [$product, $quantity]) {
-                OrderItem::snapshotOf($order, $product, $quantity);
+                OrderItem::snapshotOf($order, $product, $quantity, $this->imageArchiver->archiveMainImage($product));
             }
 
             /** @var OrderStatus $status */
@@ -116,6 +121,9 @@ final class OrderFactory extends PersistentObjectFactory
             }
             if (\in_array($status, [OrderStatus::Paid, OrderStatus::Shipped, OrderStatus::Refunded], true)) {
                 $order->markPaidAt(new \DateTimeImmutable());
+                // `pay` appliqué hors PaymentProcessor : le subscriber a mémorisé un email que personne
+                // n'enverra ; on le retire pour qu'il ne parte pas lors d'un paiement ultérieur du test.
+                $this->confirmationMailer->reset();
             }
 
             return $order;

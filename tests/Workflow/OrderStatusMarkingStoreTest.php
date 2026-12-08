@@ -75,7 +75,7 @@ final class OrderStatusMarkingStoreTest extends TestCase
         $methodes = (new \ReflectionClass(Order::class))->getMethods(\ReflectionMethod::IS_PUBLIC);
         foreach ($methodes as $methode) {
             // Un setter de statut accepterait un OrderStatus ou une chaîne nommée « status ».
-            self::assertDoesNotMatchRegularExpression('/status/i', $methode->getName() === 'getStatus' ? '' : $methode->getName(), sprintf('La méthode publique « %s » ne doit pas toucher au statut.', $methode->getName()));
+            self::assertDoesNotMatchRegularExpression('/status/i', 'getStatus' === $methode->getName() ? '' : $methode->getName(), sprintf('La méthode publique « %s » ne doit pas toucher au statut.', $methode->getName()));
             foreach ($methode->getParameters() as $parametre) {
                 $type = (string) $parametre->getType();
                 self::assertStringNotContainsString('OrderStatus', $type, sprintf('« %s » ne doit pas accepter un OrderStatus.', $methode->getName()));

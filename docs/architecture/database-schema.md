@@ -1,6 +1,6 @@
 # Schéma de la base de données
 
-> **Statut : conception validée (étape 4 de `PLAN.md`, 2026-12-03) — aucune entité n'est encore implémentée.**
+> **Statut : conception validée (étape 4 de `PLAN.md`, 2026-12-03) et implémentée.** Migrations : `Version20261203095007` (schéma initial) et `Version20261208104722` (colonne `product.version`, verrou optimiste). Le schéma effectivement créé suit ce document ; en cas d'écart, la migration fait foi.
 > Décisions associées : [ADR 0001](decisions/0001-structure-des-categories.md) (catégories), [ADR 0002](decisions/0002-conventions-du-modele-de-donnees.md) (conventions), [ADR 0003](decisions/0003-images-multiples-par-produit.md) (images), [ADR 0004](decisions/0004-adresses-snapshot-dans-la-commande.md) (adresses).
 
 Contexte : boutique factice de **violons et violoncelles** (instruments, dont pièces de collection, archets, cordes, étuis, accessoires) pour passionnés et collectionneurs. Stack : Doctrine ORM 3.8, DBAL 4.6, MariaDB 11.4, Symfony 7.4 LTS, VichUploader 3.0.
@@ -61,6 +61,7 @@ erDiagram
         varchar(255) provenance "nullable"
         bool has_certificate
         bool is_rare
+        int version "verrou optimiste, défaut 1"
         datetime_immutable created_at
         datetime_immutable updated_at
     }
@@ -132,7 +133,7 @@ Pas de carnet d'adresses : les adresses sont saisies au passage en caisse et cop
 | `parent` | `ManyToOne(Category, inversedBy: 'children')` | **oui** | `null` = catégorie racine ; `JoinColumn(onDelete: 'RESTRICT')` |
 | `children` | `OneToMany(Category, mappedBy: 'parent')` | — | `OrderBy(['position' => 'ASC'])` |
 | `name` | `string(100)` | non | `NotBlank`, `Length(max: 100)` |
-| `slug` | `string(120)` | non | **unique** `uniq_category_slug` ; `NotBlank`, `Regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')` ; généré via `SluggerInterface` si vide ; URL publique `/categorie/{slug}` |
+| `slug` | `string(120)` | non | **unique** `uniq_category_slug` ; `NotBlank`, `Regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')` ; généré via `SluggerInterface` si vide ; URL publique `/catalogue/{slug}` (route `app_catalogue_category`) |
 | `description` | `text` | oui | — |
 | `position` | `smallint` | non | défaut `0` ; ordre du menu ; `PositiveOrZero` |
 | `products` | `OneToMany(Product, mappedBy: 'category')` | — | côté inverse |
@@ -164,10 +165,13 @@ Liste initiale (fixtures, étape 5) :
 | `provenance` | `string(255)` | oui | **provenance** en texte libre (ex. « Crémone, Italie », « collection privée, Paris ») ; `Length(max: 255)` |
 | `hasCertificate` | `boolean` | non | défaut `false` ; **certificat d'authenticité** fourni avec l'article (voir remarque) |
 | `isRare` | `boolean` | non | défaut `false` ; mention « **pièce rare** » (badge, filtre « Collection ») |
+| `version` | `integer` | non | défaut `1` ; **verrou optimiste** `#[ORM\Version]` (audit étape 10, M4) : Doctrine l'incrémente à chaque UPDATE du produit ; colonne `version INT DEFAULT 1 NOT NULL` ajoutée par la migration `Version20261208104722` (les lignes existantes prennent `1`) |
 | `createdAt` | `datetime_immutable` | non | constructeur |
 | `updatedAt` | `datetime_immutable` | non | mis à jour à chaque modification |
 
 Index : `idx_product_published` (`is_published`), `idx_product_rare` (`is_rare`) ; index FK `category_id` automatique.
+
+Verrou optimiste (`version`) : le formulaire d'édition EasyAdmin transmet la version lue dans un champ caché non mappé ; une soumission avec une version différente est refusée (rien n'est enregistré). Le paiement, lui, verrouille la ligne produit en `PESSIMISTIC_WRITE` (ADR 0005, `PaymentProcessor`).
 Méthode `getMainImage(): ?ProductImage` = première image de la collection (position la plus basse), ou `null`.
 Pas de `slug` produit : l'URL publique utilise l'UUID (CLAUDE.md §4.5).
 

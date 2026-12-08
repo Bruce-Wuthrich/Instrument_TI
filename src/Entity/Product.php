@@ -52,6 +52,7 @@ class Product
 
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
     #[Assert\PositiveOrZero(message: 'Le stock ne peut pas être négatif.')]
+    #[Assert\LessThanOrEqual(value: 1_000_000, message: 'Le stock ne peut pas dépasser {{ compared_value }}.')]
     private int $stock = 0;
 
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]

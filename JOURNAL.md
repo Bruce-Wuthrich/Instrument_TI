@@ -164,6 +164,20 @@ j ai choisi
   Utilisateurs:  Voir + modifier nom et rôles (Recommandé)
   Catégories:    Oui (Recommandé)
   je commit
-  
 
+## etape 14
+branche feature_13_test
+
+## action 
+claude
+lancement de l etape 12
+
+  APP_SECRET:   Claude le régénère (Recommandé)
+  Images (A2):  Copie dans la commande (Recommandé)
+  je commit
+  ## etape 15
+  branche feature_14_ci_github
+  ## action
+  claude 
+  lancement de l etape
 

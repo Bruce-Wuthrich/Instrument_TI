@@ -9,10 +9,14 @@ use App\Entity\User;
 use App\Enum\OrderStatus;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
-use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
+use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
-/** Consultation : propriétaire ou administrateur. Paiement : propriétaire uniquement, commande en attente de paiement. */
+/**
+ * Consultation : propriétaire ou administrateur. Paiement : propriétaire uniquement, commande en attente de paiement.
+ *
+ * @extends Voter<string, Order>
+ */
 final class OrderVoter extends Voter
 {
     public function __construct(

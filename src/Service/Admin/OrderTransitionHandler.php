@@ -27,6 +27,7 @@ class OrderTransitionHandler
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly WorkflowInterface $orderProcessStateMachine,
+        private readonly AdminAuditLogger $auditLogger,
     ) {
     }
 
@@ -42,7 +43,8 @@ class OrderTransitionHandler
         }
 
         // Pas d'exception dans la transaction (elle fermerait l'EntityManager) : l'échec est renvoyé.
-        $error = $this->entityManager->wrapInTransaction(function () use ($order, $transition): ?string {
+        $from = null;
+        $error = $this->entityManager->wrapInTransaction(function () use ($order, $transition, &$from): ?string {
             // Verrou et relecture : le statut réel peut avoir changé (paiement concurrent).
             $this->entityManager->refresh($order, LockMode::PESSIMISTIC_WRITE);
 
@@ -50,6 +52,7 @@ class OrderTransitionHandler
                 return sprintf('Transition impossible : la commande est actuellement « %s ».', $order->getStatus()->label());
             }
 
+            $from = $order->getStatus();
             $this->orderProcessStateMachine->apply($order, $transition);
 
             return null;
@@ -58,6 +61,12 @@ class OrderTransitionHandler
         if (null !== $error) {
             throw new OrderTransitionException($error);
         }
+
+        $this->auditLogger->log('order.transition', 'Order', $order->getId()->toRfc4122(), [
+            'transition' => $transition,
+            'from' => $from?->value,
+            'to' => $order->getStatus()->value,
+        ]);
 
         return self::TRANSITIONS[$transition];
     }

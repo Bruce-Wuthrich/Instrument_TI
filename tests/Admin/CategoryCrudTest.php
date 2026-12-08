@@ -178,7 +178,7 @@ final class CategoryCrudTest extends AbstractAdminTestCase
 
         self::assertResponseRedirects();
         $this->client->followRedirect();
-        self::assertSelectorTextContains('body', 'Suppression refusée : la catégorie « Cordes » contient des produits.');
+        self::assertSelectorTextContains('body', 'Suppression refusée : la catégorie contient des produits.');
         self::assertTrue($this->existe($feuille), 'La catégorie ne doit pas être supprimée.');
         self::assertSame(1, (int) $this->sql('SELECT COUNT(*) FROM product'), 'Le produit doit rester.');
         self::assertTrue($this->existe($vide));
@@ -194,7 +194,7 @@ final class CategoryCrudTest extends AbstractAdminTestCase
 
         self::assertResponseRedirects();
         $this->client->followRedirect();
-        self::assertSelectorTextContains('body', 'Suppression refusée : la catégorie « Violon » contient des sous-catégories.');
+        self::assertSelectorTextContains('body', 'Suppression refusée : la catégorie contient des sous-catégories.');
         self::assertTrue($this->existe($racine));
         self::assertTrue($this->existe($enfant));
     }

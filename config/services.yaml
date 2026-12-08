@@ -13,6 +13,9 @@ parameters:
     # Expéditeur des emails transactionnels.
     app.mailer_from: 'boutique@instruments.test'
     app.order_payment_ttl: 'PT24H'
+    # Dossiers d'images : catalogue (Vich) et copies archivées par commande (audit A2). Surchargés en test.
+    app.product_uploads_dir: '%kernel.project_dir%/public/uploads/products'
+    app.order_uploads_dir: '%kernel.project_dir%/public/uploads/orders'
 
 services:
     # default configuration for services in *this* file

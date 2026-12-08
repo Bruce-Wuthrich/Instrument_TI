@@ -7,15 +7,20 @@ namespace App\Controller\Admin;
 use App\Entity\Category;
 use App\Entity\Product;
 use App\Form\Admin\ProductImageType;
+use App\Repository\ProductRepository;
+use App\Service\Admin\AdminAuditLogger;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
+use EasyCorp\Bundle\EasyAdminBundle\Event\AfterCrudActionEvent;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
@@ -25,14 +30,13 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\MoneyField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
-use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\BooleanFilter;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
-use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
@@ -52,6 +56,12 @@ class ProductCrudController extends AbstractCrudController
 
     private const CONFLICT_MESSAGE = 'Ce produit a été modifié entre-temps (par exemple par un paiement), rechargez la page.';
 
+    public function __construct(
+        private readonly ProductRepository $products,
+        private readonly AdminAuditLogger $auditLogger,
+    ) {
+    }
+
     public static function getEntityFqcn(): string
     {
         return Product::class;
@@ -69,7 +79,14 @@ class ProductCrudController extends AbstractCrudController
 
     public function configureActions(Actions $actions): Actions
     {
-        return $actions->add(Crud::PAGE_INDEX, Action::DETAIL);
+        // Un produit déjà vendu ne se supprime pas (il reste référencé par des commandes) : on le dépublie.
+        // La garde de `deleteEntity()` couvre aussi la suppression groupée, qui ne peut pas être masquée ligne à ligne.
+        $notSold = fn (Product $product): bool => !$this->products->isSold($product);
+
+        return $actions
+            ->add(Crud::PAGE_INDEX, Action::DETAIL)
+            ->update(Crud::PAGE_INDEX, Action::DELETE, static fn (Action $a): Action => $a->displayIf($notSold))
+            ->update(Crud::PAGE_DETAIL, Action::DELETE, static fn (Action $a): Action => $a->displayIf($notSold));
     }
 
     public function configureFilters(Filters $filters): Filters
@@ -124,6 +141,8 @@ class ProductCrudController extends AbstractCrudController
 
     /**
      * Ajoute au formulaire d'édition la version lue (champ caché non mappé) et la vérifie à la soumission.
+     *
+     * @return FormBuilderInterface<mixed>
      */
     public function createEditFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
     {
@@ -164,9 +183,44 @@ class ProductCrudController extends AbstractCrudController
         try {
             $entityManager->persist($entityInstance);
             $entityManager->flush();
-        } catch (OptimisticLockException) {
+        } catch (OptimisticLockException $e) {
+            // Interrupteur « Publié » (PATCH AJAX) : l'erreur remonte à `ajaxEdit()`, qui répond 409.
+            if ($this->getContext()?->getRequest()->isXmlHttpRequest()) {
+                throw $e;
+            }
+
             // Modification concurrente entre la vérification du formulaire et le flush.
             $this->addFlash('danger', self::CONFLICT_MESSAGE);
         }
+    }
+
+    /** Un conflit de version ne doit jamais se faire passer pour un succès : réponse 409 (l'interrupteur reste inchangé). */
+    protected function ajaxEdit(EntityDto $entityDto, ?string $propertyName, bool $newValue): AfterCrudActionEvent
+    {
+        try {
+            return parent::ajaxEdit($entityDto, $propertyName, $newValue);
+        } catch (OptimisticLockException) {
+            $event = new AfterCrudActionEvent($this->getContext(), KeyValueStore::new(['action' => Action::EDIT, 'entity' => $entityDto]));
+            $event->setResponse(new Response(self::CONFLICT_MESSAGE, Response::HTTP_CONFLICT));
+
+            return $event;
+        }
+    }
+
+    public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+    {
+        if (!$entityInstance instanceof Product) {
+            return;
+        }
+
+        if ($this->products->isSold($entityInstance)) {
+            $this->addFlash('danger', 'Produit déjà vendu : dépubliez-le plutôt.');
+
+            return;
+        }
+
+        $id = $entityInstance->getId()->toRfc4122();
+        parent::deleteEntity($entityManager, $entityInstance);
+        $this->auditLogger->log('product.deleted', 'Product', $id);
     }
 }

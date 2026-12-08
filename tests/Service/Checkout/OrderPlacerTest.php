@@ -133,7 +133,10 @@ final class OrderPlacerTest extends KernelTestCase
         $item = $this->em->find(Order::class, $id)->getItems()->first();
         self::assertSame('Violon d\'étude', $item->getProductName(), 'Le nom doit rester celui de l\'achat.');
         self::assertSame(32_000, $item->getUnitPriceInCents(), 'Le prix doit rester celui de l\'achat.');
-        self::assertSame($image, $item->getProductImage());
+        self::assertNotNull($image);
+        self::assertNotNull($item->getProductImage());
+        self::assertNotSame($image, $item->getProductImage(), 'La ligne pointe vers une copie archivée, pas vers le fichier du catalogue.');
+        self::assertSame(pathinfo($image, \PATHINFO_EXTENSION), pathinfo($item->getProductImage(), \PATHINFO_EXTENSION));
         self::assertSame(64_000, $this->em->find(Order::class, $id)->getTotalInCents());
     }
 
@@ -206,6 +209,7 @@ final class OrderPlacerTest extends KernelTestCase
         $placer = new OrderPlacer(
             $this->cart,
             self::getContainer()->get(CheckoutSession::class),
+            self::getContainer()->get(\App\Service\Checkout\OrderImageArchiver::class),
             $this->em,
             self::getContainer()->get(ValidatorInterface::class),
             $workflowDefaillant,

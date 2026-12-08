@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Factory;
 
 use App\Entity\OrderItem;
+use App\Service\Checkout\OrderImageArchiver;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 use function Zenstruck\Foundry\lazy;
 
 /**
- * Fabrique de lignes de commande : passe par `OrderItem::snapshotOf()` (copie nom, image
- * principale et prix du produit), sans contourner l'immuabilité de l'entité.
+ * Fabrique de lignes de commande : passe par `OrderItem::snapshotOf()` (copie nom, prix et image principale archivée), sans contourner l'immuabilité de l'entité.
  *
  * @extends PersistentObjectFactory<OrderItem>
  */
@@ -20,6 +20,11 @@ final class OrderItemFactory extends PersistentObjectFactory
     public static function class(): string
     {
         return OrderItem::class;
+    }
+
+    public function __construct(private readonly OrderImageArchiver $imageArchiver)
+    {
+        parent::__construct();
     }
 
     protected function defaults(): array|callable
@@ -34,7 +39,7 @@ final class OrderItemFactory extends PersistentObjectFactory
     protected function initialize(): static
     {
         return $this->instantiateWith(
-            static fn (array $a): OrderItem => OrderItem::snapshotOf($a['order'], $a['product'], $a['quantity']),
+            fn (array $a): OrderItem => OrderItem::snapshotOf($a['order'], $a['product'], $a['quantity'], $this->imageArchiver->archiveMainImage($a['product'])),
         );
     }
 }

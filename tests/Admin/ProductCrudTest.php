@@ -215,10 +215,11 @@ final class ProductCrudTest extends AbstractAdminTestCase
         self::assertSame(1, (int) $this->sql('SELECT COUNT(*) FROM product'), 'Un jeton CSRF invalide ne doit rien supprimer.');
     }
 
-    public function testSuppressionDUnProduitConserveLeSnapshotDesCommandes(): void
+    public function testSuppressionDUnProduitVenduEstRefuseeEtLeSnapshotResteIntact(): void
     {
-        $produit = ProductFactory::createOne(['name' => 'Violon vendu', 'priceInCents' => 99_900]);
+        $produit = ProductFactory::createOne(['name' => 'Violon vendu', 'priceInCents' => 99_900, 'stock' => 3, 'isPublished' => true]);
         $order = \App\Factory\OrderFactory::createOne(['lines' => [[$produit, 1]]]);
+        ProductFactory::createOne(); // fournit le jeton CSRF de la page d'index (le produit vendu n'a plus de bouton)
 
         $this->supprimer('/admin/product', '/admin/product/'.$this->uuid($produit).'/delete');
 
@@ -226,7 +227,8 @@ final class ProductCrudTest extends AbstractAdminTestCase
         $ligne = $this->em()->getConnection()->fetchAssociative('SELECT product_name, unit_price_in_cents, product_id FROM order_item WHERE order_id = ?', [$order->getId()->toBinary()]);
         self::assertSame('Violon vendu', $ligne['product_name'], 'Le snapshot du nom doit survivre à la suppression du produit.');
         self::assertSame(99_900, (int) $ligne['unit_price_in_cents']);
-        self::assertNull($ligne['product_id'], 'La référence au produit doit passer à NULL.');
+        self::assertNotNull($ligne['product_id'], 'Un produit déjà vendu n\'est plus supprimable : la référence reste.');
+        self::assertSame(1, (int) $this->sql('SELECT COUNT(*) FROM product WHERE id = ?', [$produit->getId()->toBinary()]));
     }
 
     public function testDetailProduitAfficheLesImages(): void

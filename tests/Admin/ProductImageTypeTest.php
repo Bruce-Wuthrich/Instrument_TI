@@ -16,6 +16,7 @@ use Symfony\Component\Form\FormFactoryInterface;
 /** `ProductImageType` : entrée de la collection d'images du formulaire produit. */
 final class ProductImageTypeTest extends KernelTestCase
 {
+    /** @return \Symfony\Component\Form\FormInterface<Product> */
     private function formulaireProduit(Product $produit): \Symfony\Component\Form\FormInterface
     {
         return self::getContainer()->get(FormFactoryInterface::class)

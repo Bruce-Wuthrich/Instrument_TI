@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\User;
+use App\Repository\UserRepository;
+use App\Service\Admin\AdminAuditLogger;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -31,6 +33,12 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 class UserCrudController extends AbstractCrudController
 {
     private const ROLE_ADMIN = 'ROLE_ADMIN';
+
+    public function __construct(
+        private readonly UserRepository $users,
+        private readonly AdminAuditLogger $auditLogger,
+    ) {
+    }
 
     public static function getEntityFqcn(): string
     {
@@ -86,14 +94,61 @@ class UserCrudController extends AbstractCrudController
 
     public function updateEntity(EntityManagerInterface $entityManager, object $entityInstance): void
     {
+        if (!$entityInstance instanceof User) {
+            parent::updateEntity($entityManager, $entityInstance);
+
+            return;
+        }
+
         // Seconde barrière, au cas où la contrainte du formulaire serait contournée.
-        if ($entityInstance instanceof User && $this->isCurrentUser($entityInstance) && !\in_array(self::ROLE_ADMIN, $entityInstance->getRoles(), true)) {
+        if ($this->isCurrentUser($entityInstance) && !\in_array(self::ROLE_ADMIN, $entityInstance->getRoles(), true)) {
             $this->addFlash('danger', 'Vous ne pouvez pas retirer votre propre rôle administrateur : modification refusée.');
 
             return;
         }
 
-        parent::updateEntity($entityManager, $entityInstance);
+        // Rôles enregistrés avant la modification (l'état d'origine suivi par l'unité de travail).
+        /** @var list<string> $storedRoles */
+        $storedRoles = $entityManager->getUnitOfWork()->getOriginalEntityData($entityInstance)['roles'] ?? [];
+        $before = self::normalizeRoles($storedRoles);
+        $after = self::normalizeRoles($entityInstance->getRoles());
+        $demotesAdmin = \in_array(self::ROLE_ADMIN, $before, true) && !\in_array(self::ROLE_ADMIN, $after, true);
+
+        if ($demotesAdmin) {
+            // Garde en transaction avec verrou : la plateforme ne doit jamais se retrouver sans administrateur.
+            // Transaction explicite (et non `wrapInTransaction()`, qui flusherait même en cas de refus).
+            $connection = $entityManager->getConnection();
+            $connection->beginTransaction();
+            try {
+                $saved = 0 !== $this->users->countOtherAdminsLocked($entityInstance);
+                if ($saved) {
+                    parent::updateEntity($entityManager, $entityInstance);
+                    $connection->commit();
+                } else {
+                    $connection->rollBack();
+                    // Abandonne les rôles modifiés en mémoire : rien ne doit être enregistré plus tard.
+                    $entityManager->refresh($entityInstance);
+                }
+            } catch (\Throwable $e) {
+                if ($connection->isTransactionActive()) {
+                    $connection->rollBack();
+                }
+
+                throw $e;
+            }
+
+            if (!$saved) {
+                $this->addFlash('danger', 'Modification refusée : la plateforme doit conserver au moins un administrateur.');
+
+                return;
+            }
+        } else {
+            parent::updateEntity($entityManager, $entityInstance);
+        }
+
+        if ($before !== $after) {
+            $this->auditLogger->log('user.roles_changed', 'User', $entityInstance->getId()->toRfc4122(), ['before' => $before, 'after' => $after]);
+        }
     }
 
     public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void
@@ -113,8 +168,24 @@ class UserCrudController extends AbstractCrudController
             return;
         }
 
+        $id = $entityInstance->getId()->toRfc4122();
         parent::deleteEntity($entityManager, $entityInstance);
+        $this->auditLogger->log('user.deleted', 'User', $id);
         $this->addFlash('success', 'Utilisateur supprimé.');
+    }
+
+    /**
+     * @param list<string> $roles
+     *
+     * @return list<string>
+     */
+    private static function normalizeRoles(array $roles): array
+    {
+        $roles[] = 'ROLE_USER';
+        $roles = array_values(array_unique($roles));
+        sort($roles);
+
+        return $roles;
     }
 
     private function isCurrentUser(User $user): bool
