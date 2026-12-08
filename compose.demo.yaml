@@ -1,0 +1,31 @@
+# Fixtures de DÉMO pour la préproduction : fichier SÉPARÉ, à combiner avec compose.prod.yaml, uniquement pour un « run --rm ».
+#   dcp-demo : docker compose -f compose.prod.yaml -f compose.demo.yaml --env-file .env.prod.local
+#   dcp-demo run --rm demo php bin/console doctrine:fixtures:load -n
+# ATTENTION : cette commande VIDE la base. Voir docs/devops/vps-preprod.md §9.
+# Fichier séparé (et non un profil de compose.prod.yaml) : Compose interpole les variables de TOUS les services, même
+# ceux d'un profil inactif ; DEMO_PASSWORD, obligatoire ici, bloquerait sinon toutes les commandes de la stack normale.
+# Le service ne doit JAMAIS rester lancé : sa commande par défaut échoue exprès ; n'utiliser que « run --rm ».
+
+services:
+  demo:
+    extends:
+      file: compose.prod.yaml
+      service: php
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.prod
+      target: demo
+    image: instruments_ti_preprod-demo
+    restart: "no"
+    healthcheck:
+      disable: true
+    command: ["php", "-r", "fwrite(STDERR, \"Le service demo se lance uniquement avec : run --rm demo php bin/console doctrine:fixtures:load -n\\n\"); exit(1);"]
+    environment:
+      APP_ENV: dev
+      # Mot de passe des comptes de démo : obligatoire, 12 caractères minimum, jamais « password »
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?définir DEMO_PASSWORD dans .env.prod.local (12 caractères minimum, jamais « password »)}
+      # Obligatoire : le service tourne en APP_ENV=dev ; sans DEMO_STRICT=1 le garde-fou des fixtures accepterait « password »
+      DEMO_STRICT: "1"
+    depends_on:
+      database:
+        condition: service_healthy

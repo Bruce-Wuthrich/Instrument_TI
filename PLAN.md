@@ -124,24 +124,24 @@ Ces choix bloquent la suite du projet (modèle de données, fixtures, textes) : 
 
 **Agent :** `admin-crud` (Haiku), `dev-symfony` si logique métier
 
-- [ ] Dashboard + CRUD `Product` (upload d'image via Vich), `User`, `Order` (lecture seule + transitions de workflow).
-- [ ] Accès réservé à `ROLE_ADMIN`.
+- [x] Dashboard + CRUD `Product` (upload d'image via Vich), `User`, `Order` (lecture seule + transitions de workflow).
+- [x] Accès réservé à `ROLE_ADMIN`.
 
 ## Étape 12 — Qualité, sécurité et documentation
 
 **Agents :** `testeur`, `auditeur-securite`, `redacteur-docs`
 
-- [ ] Couverture de tests sur les parties critiques (panier, commande, paiement, stock).
-- [ ] Audit de sécurité complet (uploads, CSRF, contrôle d'accès, secrets).
-- [ ] Rédiger `docs/architecture/overview.md`, `docs/devops/docker-setup.md`, ADR dans `docs/architecture/decisions/`.
-- [ ] Optionnel : ajouter PHPStan et PHP-CS-Fixer (à décider et noter dans `MEMORY.md`).
+- [x] Couverture de tests sur les parties critiques (panier, commande, paiement, stock).
+- [x] Audit de sécurité complet (uploads, CSRF, contrôle d'accès, secrets).
+- [x] Rédiger `docs/architecture/overview.md`, `docs/devops/docker-setup.md`, ADR dans `docs/architecture/decisions/` (0001 à 0005 ; ADR de la copie des images de commande encore à rédiger).
+- [x] Optionnel : ajouter PHPStan et PHP-CS-Fixer (à décider et noter dans `MEMORY.md`).
 
 ## Étape 13 — CI et préproduction
 
 **Agents :** `auditeur-securite` → `devops` → `verificateur`
 
-- [ ] GitHub Actions : installation, lints, migrations sur une base de test, PHPUnit à chaque push / pull request.
-- [ ] Déploiement sur VPS de préproduction (`docs/devops/vps-preprod.md`).
+- [x] GitHub Actions : installation, lints, migrations sur une base de test, PHPUnit à chaque push / pull request (fichier prêt ; première exécution au push).
+- [ ] Déploiement sur VPS de préproduction (`docs/devops/vps-preprod.md`) — configuration et doc prêtes (2026-12-08), déploiement en attente d'un VPS.
 
 ## Plus tard
 

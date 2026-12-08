@@ -1,0 +1,10 @@
+{% set a = field.value %}
+<address class="mb-0">
+    {{ a.firstName }} {{ a.lastName }}<br>
+    {% if a.company %}{{ a.company }}<br>{% endif %}
+    {{ a.street }}<br>
+    {% if a.streetComplement %}{{ a.streetComplement }}<br>{% endif %}
+    {{ a.postalCode }} {{ a.city }}<br>
+    {{ a.countryCode|country_label }}
+    {% if a.phone %}<br>{{ a.phone }}{% endif %}
+</address>

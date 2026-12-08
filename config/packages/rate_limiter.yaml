@@ -5,3 +5,13 @@ framework:
             policy: sliding_window
             limit: 5
             interval: '1 hour'
+        # Soumission du formulaire de commande (POST /commande) : 10 par minute et par utilisateur (IP en repli).
+        checkout_order:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+        # Issues du paiement factice (POST /paiement/{id}/{issue}) : 10 par minute et par utilisateur (IP en repli).
+        fake_payment:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'

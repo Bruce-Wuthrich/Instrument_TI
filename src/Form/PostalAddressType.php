@@ -14,7 +14,11 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Intl\Countries;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-/** Sous-formulaire d'adresse postale ; `allowed_countries` restreint le choix du pays (refus côté serveur). */
+/**
+ * Sous-formulaire d'adresse postale ; `allowed_countries` restreint le choix du pays (refus côté serveur).
+ *
+ * @extends AbstractType<AddressData>
+ */
 final class PostalAddressType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void

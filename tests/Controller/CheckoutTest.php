@@ -38,7 +38,7 @@ final class CheckoutTest extends WebTestCase
 
     private function nombreDeCommandes(): int
     {
-        $em = self::getContainer()->get('doctrine')->getManager();
+        $em = self::getContainer()->get(\Doctrine\ORM\EntityManagerInterface::class);
 
         return (int) $em->createQuery('SELECT COUNT(o) FROM '.Order::class.' o')->getSingleScalarResult();
     }

@@ -36,8 +36,14 @@ class ProductImage
     #[Assert\Image(
         maxSize: '2M',
         mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        maxWidth: 6000,
+        maxHeight: 6000,
+        detectCorrupted: true,
         maxSizeMessage: 'L\'image est trop volumineuse ({{ size }} {{ suffix }}). Maximum : {{ limit }} {{ suffix }}.',
         mimeTypesMessage: 'Format d\'image non autorisé : JPEG, PNG ou WebP uniquement.',
+        maxWidthMessage: 'L\'image est trop large ({{ width }} px). Maximum : {{ max_width }} px.',
+        maxHeightMessage: 'L\'image est trop haute ({{ height }} px). Maximum : {{ max_height }} px.',
+        corruptedMessage: 'Le fichier image est corrompu ou illisible.',
     )]
     private ?File $imageFile = null;
 
@@ -47,6 +53,7 @@ class ProductImage
 
     #[ORM\Column(type: Types::SMALLINT, options: ['default' => 0])]
     #[Assert\PositiveOrZero(message: 'La position doit être positive ou nulle.')]
+    #[Assert\LessThanOrEqual(value: 32767, message: 'La position ne peut pas dépasser {{ compared_value }}.')]
     private int $position = 0;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]

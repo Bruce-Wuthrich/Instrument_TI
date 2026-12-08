@@ -1,0 +1,13 @@
+{# Détail d'un produit : miniatures des images (field.value = collection de ProductImage). #}
+{% if field.value is empty %}
+    <span class="text-muted">Aucune image</span>
+{% else %}
+    <div class="d-flex flex-wrap gap-2">
+        {% for image in field.value %}
+            <figure class="m-0 text-center">
+                <img src="{{ ('/uploads/products/' ~ image.imageFilename)|imagine_filter('product_thumb') }}" alt="{{ image.altText }}" style="max-height:80px">
+                <figcaption class="small text-muted">position {{ image.position }}</figcaption>
+            </figure>
+        {% endfor %}
+    </div>
+{% endif %}

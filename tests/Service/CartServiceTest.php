@@ -282,8 +282,10 @@ final class CartServiceTest extends KernelTestCase
         self::getContainer()->get('doctrine')->getManager()->clear();
 
         foreach ($this->cart->getItems() as $ligne) {
+            $images = $ligne->product->getImages();
+            self::assertInstanceOf(\Doctrine\ORM\PersistentCollection::class, $images);
             self::assertTrue(
-                $ligne->product->getImages()->isInitialized(),
+                $images->isInitialized(),
                 'Les images doivent être chargées par la requête groupée (pas de chargement paresseux par ligne).',
             );
         }

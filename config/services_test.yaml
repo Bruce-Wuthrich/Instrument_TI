@@ -1,0 +1,4 @@
+# Les tests n'écrivent pas dans public/uploads/ : images du catalogue (Vich) et copies des commandes.
+parameters:
+    app.product_uploads_dir: '%kernel.project_dir%/var/test-uploads/products'
+    app.order_uploads_dir: '%kernel.project_dir%/var/test-uploads/orders'

@@ -14,7 +14,7 @@ use Symfony\Component\Routing\Requirement\Requirement;
 final class ProductController extends AbstractController
 {
     /** 404 si le produit est absent ou non publié (la requête ne renvoie que les publiés). */
-    #[Route('/produit/{id}', name: 'app_product_show', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/produit/{id}', name: 'app_product_show', methods: ['GET'], requirements: ['id' => Requirement::UUID_V7])]
     public function show(
         #[MapEntity(expr: 'repository.findOnePublished(id)')] Product $product,
     ): Response {

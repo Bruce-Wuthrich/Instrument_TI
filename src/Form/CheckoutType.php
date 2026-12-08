@@ -13,6 +13,7 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /** Formulaire de passage en caisse (CSRF actif par défaut). */
+/** @extends AbstractType<CheckoutData> */
 final class CheckoutType extends AbstractType
 {
     /** @param list<string> $shippingCountries */

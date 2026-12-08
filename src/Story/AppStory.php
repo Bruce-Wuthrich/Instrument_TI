@@ -12,7 +12,7 @@ use Zenstruck\Foundry\Story;
 /**
  * Jeu de données de démo complet (DEV UNIQUEMENT) : catégories, comptes, catalogue, commandes.
  *
- * Comptes connus (mot de passe « password » pour les deux) :
+ * Comptes connus (mot de passe `DEMO_PASSWORD`, « password » par défaut en dev / test) :
  * - admin@instruments.test (ROLE_ADMIN) ;
  * - client@instruments.test (ROLE_USER).
  *

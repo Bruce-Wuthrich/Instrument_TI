@@ -33,7 +33,7 @@ class Category
 
     /** @var Collection<int, Category> */
     #[ORM\OneToMany(targetEntity: self::class, mappedBy: 'parent')]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $children;
 
     #[ORM\Column(type: Types::STRING, length: 100)]
@@ -52,6 +52,7 @@ class Category
 
     #[ORM\Column(type: Types::SMALLINT, options: ['default' => 0])]
     #[Assert\PositiveOrZero(message: 'La position doit être positive ou nulle.')]
+    #[Assert\LessThanOrEqual(value: 32767, message: 'La position ne peut pas dépasser {{ compared_value }}.')]
     private int $position = 0;
 
     /** @var Collection<int, Product> */

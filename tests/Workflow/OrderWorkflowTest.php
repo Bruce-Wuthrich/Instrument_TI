@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Workflow;
 
 use App\Entity\Order;
-use App\Entity\Product;
 use App\Enum\OrderStatus;
 use App\Factory\OrderFactory;
 use App\Factory\ProductFactory;

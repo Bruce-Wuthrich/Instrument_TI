@@ -1,0 +1,28 @@
+# Analyse statique (niveau 6). Lancer : docker compose exec php vendor/bin/phpstan analyse --memory-limit=1G
+parameters:
+    level: 6
+    # Les tests vérifient volontairement des types garantis par PHPDoc (ex. assertIsInt sur un montant).
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - src
+        - tests
+    # Conteneur Symfony (le cache dev doit exister : `php bin/console cache:warmup`).
+    symfony:
+        containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+    doctrine:
+        objectManagerLoader: tests/object-manager.php
+    ignoreErrors:
+        # Faux positifs justifiés (propriétés nullables avant hydratation, colonnes NOT NULL en base) :
+        # - Product::$category est null tant que le formulaire EasyAdmin n'a pas choisi la sous-catégorie (Product::blank()),
+        #   la contrainte NotNull et la colonne NOT NULL protègent l'enregistrement ;
+        # - ProductImage::$imageFilename est null avant le téléversement : Vich le renseigne avant l'INSERT.
+        -
+            message: '#Product::\$category type mapping mismatch#'
+            path: src/Entity/Product.php
+        -
+            identifier: doctrine.columnType
+            path: src/Entity/ProductImage.php
+        # Tests : les helpers de données (tableaux de surcharge Foundry, lignes SQL) n'ont pas besoin de types de valeurs détaillés.
+        -
+            identifier: missingType.iterableValue
+            path: tests

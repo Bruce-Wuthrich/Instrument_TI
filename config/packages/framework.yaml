@@ -13,3 +13,21 @@ when@test:
         test: true
         session:
             storage_factory_id: session.storage.factory.mock_file
+
+when@prod:
+    # Variables d'environnement par défaut (surchargées par compose.prod.yaml) : Caddy (réseau Docker privé) est le seul proxy de confiance.
+    parameters:
+        env(TRUSTED_PROXIES): 'private_ranges'
+
+    framework:
+        # Derrière Caddy (TLS) : l'IP, l'hôte et le schéma réels viennent des en-têtes X-Forwarded-* de ce seul proxy.
+        trusted_proxies: '%env(TRUSTED_PROXIES)%'
+        trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto']
+        # Noms d'hôte acceptés (expression régulière, ex. ^preprod\.exemple\.fr$) : variable obligatoire, sans valeur par défaut.
+        trusted_hosts:
+            - '%env(TRUSTED_HOSTS)%'
+        session:
+            # Cookie de session émis uniquement en HTTPS, jamais lisible par JavaScript
+            cookie_secure: true
+            cookie_httponly: true
+            cookie_samesite: lax

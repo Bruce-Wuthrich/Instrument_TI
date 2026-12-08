@@ -182,7 +182,7 @@ final class CartTest extends WebTestCase
         $p = $this->produit();
         $this->remplirPanier($p, 1);
         $this->client->disableReboot();
-        $em = self::getContainer()->get('doctrine')->getManager();
+        $em = self::getContainer()->get(\Doctrine\ORM\EntityManagerInterface::class);
         $em->createQuery('UPDATE '.Product::class.' p SET p.isPublished = false')->execute();
 
         $this->client->request('GET', '/panier');
