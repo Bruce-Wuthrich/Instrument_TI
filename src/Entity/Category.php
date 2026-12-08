@@ -33,7 +33,7 @@ class Category
 
     /** @var Collection<int, Category> */
     #[ORM\OneToMany(targetEntity: self::class, mappedBy: 'parent')]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $children;
 
     #[ORM\Column(type: Types::STRING, length: 100)]

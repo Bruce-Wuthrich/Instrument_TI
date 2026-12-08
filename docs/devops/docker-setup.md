@@ -11,8 +11,8 @@ En développement, toutes les briques tournent dans des conteneurs. Les commande
 | `nginx` | `nginx:1.27-alpine` | Serveur HTTP, sert `public/`, relaie les `.php` à `php:9000` | `127.0.0.1:8000:80` | `.` → `/var/www/html` (lecture seule) ; `docker/nginx/default.conf` |
 | `php` | build `docker/php` (`php:8.5-fpm`) | PHP-FPM, Composer, console Symfony | aucun (`9000` interne seulement) | `.` → `/var/www/html` ; volume `composer_cache` |
 | `database` | `mariadb:11.4` | Base de données | aucun | volume `database_data` ; healthcheck `healthcheck.sh --connect --innodb_initialized` |
-| `phpmyadmin` | `phpmyadmin:5` | Interface d'administration SQL (dev) | `127.0.0.1:8080:80` | aucun |
-| `mailer` | `axllent/mailpit:latest` | Capture des e-mails (SMTP et interface web) | `127.0.0.1:8025:8025` (web), `127.0.0.1:1025:1025` (SMTP) | aucun |
+| `phpmyadmin` | `phpmyadmin:5.2.3` | Interface d'administration SQL (dev) | `127.0.0.1:8080:80` | aucun |
+| `mailer` | `axllent/mailpit:v1.34.1` | Capture des e-mails (SMTP et interface web) | `127.0.0.1:8025:8025` (web), `127.0.0.1:1025:1025` (SMTP) | aucun |
 
 Points communs :
 - Tous les ports publiés sont liés à `127.0.0.1` : rien n'est exposé sur le réseau local.
@@ -25,7 +25,7 @@ Points communs :
 
 | Variable | Valeur (défaut) | Remarque |
 |----------|-----------------|----------|
-| `APP_ENV` | `dev` (`${APP_ENV:-dev}`) | Voir section 6 (contournement dans les tests) |
+| `APP_ENV` | **non défini** | Symfony lit `APP_ENV=dev` dans `.env` ; un `-e APP_ENV=...` explicite est pris en compte (voir section 7) |
 | `DATABASE_URL` | `mysql://app:app@database:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4` | Surchargeable par `MARIADB_USER`, `MARIADB_PASSWORD`, `MARIADB_DATABASE` |
 | `MAILER_DSN` | `smtp://mailer:1025` | Mailpit |
 
@@ -33,13 +33,15 @@ Points communs :
 
 `phpmyadmin` se connecte automatiquement à `database` avec `PMA_USER` / `PMA_PASSWORD` (mêmes valeurs que l'application). phpMyAdmin et Mailpit sont **réservés au dev** : ne pas les déployer en préproduction.
 
+Remarque : `docker compose` lit aussi le fichier `.env` de Symfony pour l'interpolation (`${VAR}`) ; il ne contient aucune variable utilisée par `compose.yaml` en dehors des défauts.
+
 Les fichiers `.env` committés contiennent les mêmes valeurs de dev (`DATABASE_URL`, `MAILER_DSN`). `APP_SECRET` est dans `.env.local`, non versionné.
 
 ## 2. Dossier `docker/`
 
 ### 2.1 `docker/php/` — image PHP
 
-- `Dockerfile` : `FROM php:8.5-fpm`, paquets système `git` et `unzip`, `install-php-extensions intl pdo_mysql gd zip opcache`, Composer copié depuis `composer:2`.
+- `Dockerfile` : `FROM php:8.5-fpm`, paquets système `git` et `unzip`, `install-php-extensions intl pdo_mysql gd zip opcache`, Composer copié depuis `composer:2.11.3` ; `install-php-extensions` depuis `ghcr.io/mlocati/php-extension-installer:2.13.4` (versions épinglées : les changer volontairement) ; `/home/app/.composer` appartient à `app` (un volume `composer_cache` neuf en hérite).
 - Pas de Node.js : les assets passent par AssetMapper.
 - Utilisateur `app` créé avec les UID/GID passés en `build args` (défaut `1000`, compose les lit depuis `UID` et `GID`), pour que les fichiers créés dans le dépôt appartiennent à l'utilisateur WSL. PHP-FPM tourne sous `app` (`USER app`).
 - `dev.ini` est copié dans `conf.d/zz-dev.ini` : `memory_limit = 512M`, `display_errors = On`, `error_reporting = E_ALL`, `date.timezone = Europe/Paris`, `upload_max_filesize = 8M`, `post_max_size = 10M`, OPcache avec `validate_timestamps = 1`.
@@ -133,19 +135,13 @@ Le fichier `bin/phpunit` n'est pas exécutable : il faut passer par `php bin/php
 ## 6. Base de test `app_test`
 
 - Les tests utilisent la base `app_test` : `doctrine.yaml` ajoute le suffixe `_test` à `DATABASE_URL` dans l'environnement `test`.
-- La base **n'est pas créée par Docker** : `docker-entrypoint` de MariaDB ne crée que `app`. Elle a été créée à la main avec `root`. Vérification (lecture seule) :
+- La base est créée par `docker/mariadb/init/01-base-de-test.sql` (`CREATE DATABASE app_test` + `GRANT` à `app`), monté dans `/docker-entrypoint-initdb.d`. **MariaDB n'exécute ces scripts qu'à la première initialisation du volume `database_data`.** Sur un volume existant, l'appliquer à la main (non destructif) :
 
 ```bash
-docker compose exec database mariadb -uapp -papp -e "SHOW DATABASES; SHOW GRANTS;"
+docker compose exec -T database mariadb -uroot -proot < docker/mariadb/init/01-base-de-test.sql
 ```
 
-Création manuelle (une fois, si `app_test` manque) :
-
-```bash
-docker compose exec database mariadb -uroot -proot -e "CREATE DATABASE IF NOT EXISTS app_test; GRANT ALL PRIVILEGES ON app_test.* TO 'app'@'%'; FLUSH PRIVILEGES;"
-```
-
-Le script d'initialisation reproductible reste à écrire (point ouvert de `.claude/MEMORY.md`).
+- Vérification : `docker compose exec database mariadb -uapp -papp -e "SHOW DATABASES; SHOW GRANTS;"`.
 
 Le schéma de test se crée avec les migrations, par exemple : `docker compose exec -e APP_ENV=test php php bin/console doctrine:migrations:migrate -n`.
 
@@ -153,11 +149,21 @@ Le schéma de test se crée avec les migrations, par exemple : `docker compose e
 
 | Sujet | Problème | Contournement actuel | Correction prévue |
 |-------|----------|----------------------|-------------------|
-| `APP_ENV` | `compose.yaml` force `APP_ENV=dev` dans le conteneur `php` | `tests/bootstrap.php` force `APP_ENV=test` avant le démarrage du kernel (sans cela, Foundry réinitialiserait la base de dev) | Revoir `compose.yaml` (point ouvert) |
-| `composer_cache` | Le volume est créé en root (`/home/app/.composer/cache` appartient à `root`), donc `composer` ne peut pas y écrire en tant que `app` | `-e COMPOSER_CACHE_DIR=/tmp/composer-cache` | Rendre le volume inscriptible (point ouvert) |
+| `APP_ENV` | `compose.yaml` forçait `APP_ENV=dev` (corrigé : variable retirée) | `tests/bootstrap.php` force toujours `APP_ENV=test` avant le kernel (Foundry viderait sinon la base de dev) : à conserver | — |
+| `composer_cache` | Un volume créé avant le correctif du Dockerfile appartient à root | Une fois : `docker compose run --rm --user root php chown -R app:app /home/app/.composer` (non destructif) ; ou `docker compose down` puis `docker volume rm instruments_ti_composer_cache` (supprime seulement le cache) | Volume neuf : propriétaire `app` d'office |
 | Docker Desktop (Windows) | `~/.docker/config.json` contient `"credsStore": "desktop.exe"`, inutilisable depuis WSL sans Docker Desktop | `export DOCKER_CONFIG=/tmp/dockercfg` (`config.json` = `{}`) ; le hook le fait automatiquement | Retirer `credsStore` ou garder le contournement (choix de l'utilisateur) |
 | Git-Bash | Le chemin Linux est transformé par MSYS | `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 --cd /home/webdev/instruments_TI bash -c '...'` | — |
-| Images non épinglées | `ghcr.io/mlocati/php-extension-installer:latest`, `composer:2`, `axllent/mailpit:latest`, `phpmyadmin:5` ne sont pas figés | Aucun | Épingler avant la CI (point ouvert) |
+| Images de base | `php:8.5-fpm`, `mariadb:11.4`, `nginx:1.27-alpine` restent sur un tag de branche (correctifs de sécurité par `--pull always`) ; `composer`, `php-extension-installer`, `mailpit` et `phpmyadmin` sont épinglés | Mise à jour volontaire des versions | — |
+
+### 7.1 Remettre en `app` un volume `composer_cache` existant (commande non destructive)
+
+Symptôme : `composer` échoue avec une erreur de permission sur `/home/app/.composer` (volume créé avant le correctif du Dockerfile, donc propriétaire `root`). Sur un poste qui a déjà ce volume (cas du second poste de l'utilisateur), sans rien supprimer :
+
+```bash
+docker compose run --rm --user root php chown -R app:app /home/app/.composer
+```
+
+Cette commande ne change que le propriétaire des fichiers du cache : le contenu du volume, la base et les uploads ne sont pas touchés (pas de `down -v`). Vérification : `docker compose exec php sh -c 'ls -ld /home/app/.composer && composer --version'` (propriétaire `app`), puis `docker compose exec php composer install` sans option `COMPOSER_CACHE_DIR`. Un volume créé après le correctif est déjà au nom de `app` : rien à faire.
 
 ## 8. Dépannage
 
@@ -182,8 +188,8 @@ Chargés par `doctrine:fixtures:load -n`, mot de passe `password` :
 | Administrateur | `admin@instruments.test` | `ROLE_ADMIN` |
 | Client | `client@instruments.test` | `ROLE_USER` |
 
-Ces comptes sont réservés au développement : ne jamais les charger en préproduction ni en production.
+Ces comptes sont réservés au développement : en préproduction, ils ne se chargent qu'avec un mot de passe choisi (`DEMO_PASSWORD`, voir [`vps-preprod.md`](vps-preprod.md) §9), jamais `password`.
 
 ## 10. Préproduction
 
-Le présent fichier ne décrit que la stack de développement. Les écarts à corriger avant un déploiement (`APP_ENV=prod`, `APP_DEBUG=0`, retrait de phpMyAdmin et Mailpit, image PHP sans `dev.ini`, HSTS, `trusted_proxies`) sont listés dans `.claude/MEMORY.md` et seront traités dans [`vps-preprod.md`](vps-preprod.md).
+Ce fichier ne décrit que la stack de développement. La préproduction a sa propre stack (`compose.prod.yaml`, `compose.demo.yaml` pour les fixtures de démo, `docker/Dockerfile.prod`, Caddy, nginx de prod, worker, Mailpit privé, sans phpMyAdmin) : voir [`vps-preprod.md`](vps-preprod.md). La CI est décrite dans [`github-actions.md`](github-actions.md).

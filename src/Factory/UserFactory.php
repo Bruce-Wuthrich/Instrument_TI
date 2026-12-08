@@ -5,21 +5,25 @@ declare(strict_types=1);
 namespace App\Factory;
 
 use App\Entity\User;
+use App\Service\DemoPasswordGuard;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * Fabrique d'utilisateurs. Le mot de passe en clair (`plainPassword`, « password » par défaut,
+ * Fabrique d'utilisateurs. Le mot de passe en clair (`plainPassword`, issu de `DEMO_PASSWORD`, « password » par défaut en dev / test,
  * DEV UNIQUEMENT) est haché avec le hasher de Symfony : seul le hash est persisté.
  *
  * @extends PersistentObjectFactory<User>
  */
 final class UserFactory extends PersistentObjectFactory
 {
+    /** Valeur par défaut de `DEMO_PASSWORD` en dev / test (utilisée par les tests de connexion). */
     public const DEMO_PASSWORD = 'password';
 
-    public function __construct(private readonly UserPasswordHasherInterface $passwordHasher)
-    {
+    public function __construct(
+        private readonly UserPasswordHasherInterface $passwordHasher,
+        private readonly DemoPasswordGuard $demoPasswordGuard,
+    ) {
         parent::__construct();
     }
 
@@ -39,7 +43,7 @@ final class UserFactory extends PersistentObjectFactory
             'email' => self::faker()->unique()->safeEmail(),
             'firstName' => self::faker()->firstName(),
             'lastName' => self::faker()->lastName(),
-            'plainPassword' => self::DEMO_PASSWORD,
+            'plainPassword' => $this->demoPasswordGuard->password(),
             'roles' => [],
         ];
     }

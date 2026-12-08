@@ -31,7 +31,8 @@ services:
       - .:/var/www/html
       - composer_cache:/home/app/.composer/cache
     environment:
-      APP_ENV: ${APP_ENV:-dev}
+      # APP_ENV n'est volontairement PAS défini ici : un APP_ENV réel écraserait .env.test et les
+      # `-e APP_ENV=...` explicites. Sans lui, Symfony lit APP_ENV=dev dans .env.
       DATABASE_URL: "mysql://${MARIADB_USER:-app}:${MARIADB_PASSWORD:-app}@database:3306/${MARIADB_DATABASE:-app}?serverVersion=11.4.0-MariaDB&charset=utf8mb4"
       MAILER_DSN: "smtp://mailer:1025"
     depends_on:
@@ -48,6 +49,8 @@ services:
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-root}
     volumes:
       - database_data:/var/lib/mysql
+      # Scripts exécutés à la PREMIÈRE initialisation du volume seulement (création de app_test)
+      - ./docker/mariadb/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
@@ -57,7 +60,7 @@ services:
     restart: unless-stopped
 
   phpmyadmin:
-    image: phpmyadmin:5
+    image: phpmyadmin:5.2.3
     environment:
       PMA_HOST: database
       PMA_USER: ${MARIADB_USER:-app}
@@ -70,7 +73,7 @@ services:
     restart: unless-stopped
 
   mailer:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.34.1
     ports:
       - "127.0.0.1:8025:8025" # interface web
       - "127.0.0.1:1025:1025" # SMTP

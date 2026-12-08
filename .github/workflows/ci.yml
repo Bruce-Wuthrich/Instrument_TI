@@ -1,0 +1,177 @@
+# Intégration continue = environnement de préproduction : installation, lints, migrations sur base éphémère,
+# analyse statique, style, tests, puis construction des images de production.
+# Documentation : docs/devops/github-actions.md
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Principe du moindre privilège : le jeton ne peut que lire le dépôt
+permissions:
+  contents: read
+
+# Une seule exécution par branche : une nouvelle poussée annule la précédente
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualite:
+    name: Lints, migrations, analyse et tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    # Base éphémère : détruite à la fin du job, jamais partagée entre deux exécutions
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: app_test
+          MARIADB_USER: app
+          MARIADB_PASSWORD: app
+          MARIADB_ROOT_PASSWORD: ci-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    # Valeurs réservées à la CI (aucun secret réel). En env=test, Doctrine ajoute le suffixe _test : app -> app_test.
+    env:
+      APP_SECRET: ci-secret-jetable-0123456789abcdef
+      DATABASE_URL: mysql://app:app@127.0.0.1:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4
+      MAILER_DSN: 'null://null'
+
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: PHP 8.5 et extensions (identiques à l'image Docker)
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          extensions: ctype, iconv, intl, pdo_mysql, gd, zip, opcache, mbstring, xml
+          tools: composer:v2
+          coverage: none
+          ini-values: memory_limit=-1
+
+      - name: Cache Composer
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Validation de composer.json et composer.lock
+        run: composer validate --strict
+
+      # Les auto-scripts (cache:clear, assets:install, importmap:install) s'exécutent ici
+      - name: Installation des dépendances
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Audit de sécurité des dépendances
+        run: composer audit
+
+      - name: Lint du conteneur
+        run: php bin/console lint:container
+
+      - name: Lint Twig
+        run: php bin/console lint:twig templates/
+
+      - name: Lint YAML
+        run: php bin/console lint:yaml config/
+
+      - name: Workflow order_process (graphe vérifiable)
+        run: |
+          php bin/console workflow:dump order_process | tee /tmp/order_process.dot
+          grep -q '^digraph' /tmp/order_process.dot
+
+      - name: Attente de la base
+        run: |
+          for i in $(seq 1 30); do
+            php -r 'new PDO("mysql:host=127.0.0.1;dbname=app_test", "app", "app");' 2>/dev/null && exit 0
+            sleep 2
+          done
+          echo "Base indisponible" >&2
+          exit 1
+
+      - name: Migrations sur la base de test éphémère
+        run: php bin/console doctrine:migrations:migrate -n --env=test
+
+      - name: Cohérence mapping Doctrine / schéma migré
+        run: php bin/console doctrine:schema:validate --env=test
+
+      # PHPStan lit le conteneur compilé de l'environnement dev (phpstan.dist.neon)
+      - name: Chauffe du cache dev
+        run: php bin/console cache:warmup --env=dev
+
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+      - name: PHP-CS-Fixer (contrôle seul, rien n'est modifié)
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff --show-progress=none --no-interaction
+
+      # tests/bootstrap.php force APP_ENV=test ; Foundry (ResetDatabase) réinitialise app_test
+      - name: PHPUnit
+        run: php bin/phpunit
+
+  images-prod:
+    name: Images de production (sans dépendances de dev)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Le build exécute composer install --no-dev, asset-map:compile et cache:warmup --env=prod :
+      # il échoue si le code de prod dépend d'un paquet de dev (factories, fixtures...).
+      - name: Construction de l'image PHP de production
+        run: docker build -f docker/Dockerfile.prod --target php -t instruments-ti-php:ci .
+
+      - name: Construction de l'image nginx de production
+        run: docker build -f docker/Dockerfile.prod --target nginx -t instruments-ti-nginx:ci .
+
+      - name: Contrôle de la configuration nginx
+        run: docker run --rm --add-host php:127.0.0.1 instruments-ti-nginx:ci nginx -t
+
+      - name: Contrôle de la configuration PHP (aucun réglage de dev)
+        run: |
+          docker run --rm instruments-ti-php:ci php -r 'exit(ini_get("display_errors") || ini_get("expose_php") ? 1 : 0);'
+
+      - name: Contrôle de l'image PHP (code en lecture seule, aucun outil de construction)
+        run: |
+          docker run --rm instruments-ti-php:ci sh -c '
+            ! command -v git && ! command -v composer && ! command -v unzip &&
+            ! touch /var/www/html/src/x 2>/dev/null &&
+            touch /var/www/html/var/x /var/www/html/public/uploads/x /var/www/html/public/media/x'
+
+      - name: Contrôle du Compose de production
+        env:
+          APP_DOMAIN: ci.exemple.test
+          ACME_EMAIL: ci@exemple.test
+          TRUSTED_HOSTS: ^ci\.exemple\.test$
+          APP_SECRET: ci
+          MARIADB_PASSWORD: ci
+          MARIADB_ROOT_PASSWORD: ci
+        run: docker compose -f compose.prod.yaml config --quiet
+
+      - name: Contrôle du Compose de démo (fichier séparé, DEMO_PASSWORD obligatoire)
+        env:
+          APP_DOMAIN: ci.exemple.test
+          ACME_EMAIL: ci@exemple.test
+          TRUSTED_HOSTS: ^ci\.exemple\.test$
+          APP_SECRET: ci
+          MARIADB_PASSWORD: ci
+          MARIADB_ROOT_PASSWORD: ci
+          DEMO_PASSWORD: mot-de-passe-factice-ci
+        run: docker compose -f compose.prod.yaml -f compose.demo.yaml config --quiet

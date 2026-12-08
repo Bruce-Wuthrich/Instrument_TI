@@ -60,7 +60,7 @@ class Product
 
     /** @var Collection<int, ProductImage> */
     #[ORM\OneToMany(targetEntity: ProductImage::class, mappedBy: 'product', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     #[Assert\Count(max: 10, maxMessage: 'Un produit ne peut pas avoir plus de {{ limit }} images.')]
     #[Assert\Valid]
     private Collection $images;

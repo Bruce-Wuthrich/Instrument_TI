@@ -180,4 +180,6 @@ lancement de l etape 12
   ## action
   claude 
   lancement de l etape
-
+ VPS:          Pas encore : préparer seulement (Recommandé)
+  Déploiement:  Docker Compose de prod (Recommandé)
+  Emails:       Mailpit privé (Recommandé)

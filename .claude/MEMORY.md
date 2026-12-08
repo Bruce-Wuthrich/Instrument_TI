@@ -4,9 +4,9 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Point de reprise
 
-- **2026-12-08 14:14** — Branche `feature_13_test`. Étape 11 committée (`91b6315`). **Étape 12 (qualité, sécurité, documentation) terminée, NON committée.** Ont travaillé dans l'ordre : `auditeur-securite`, `testeur` et `redacteur-docs` en parallèle, puis `dev-symfony` (correctifs d'audit A2 à A9, PHPStan, PHP-CS-Fixer), puis `verificateur`, qui a rendu OK (509 tests, 3023 assertions ; PHPStan niveau 6 : 0 erreur ; CS-Fixer : 0 fichier ; linters et `schema:validate` OK). APP_SECRET régénéré (A1). Docs : `docs/architecture/overview.md`, `docs/devops/docker-setup.md`. Fiche : `documentation-dev/2026-12-08_14-14_Qualite-securite-documentation-etape-12.md`.
-  - Outils : `docker compose exec php vendor/bin/phpstan analyse --memory-limit=1G` (faire `cache:warmup` avant si `var/cache/dev` est vide) ; `docker compose exec php vendor/bin/php-cs-fixer fix`. Chemins d'upload : paramètres `app.product_uploads_dir` / `app.order_uploads_dir` (surchargés en test vers `var/test-uploads/`). Journal admin : `var/log/admin_<env>.log`.
-  - **Prochaine étape : étape 13 (CI GitHub Actions et préproduction)** : `auditeur-securite`, puis `devops`, puis `verificateur` ; reprendre les points « Avant préproduction » de « À faire ».
+- **2026-12-08 15:56** — Branche `feature_14_ci_github`. Étape 12 committée (`82b43b1`). **Étape 13 (CI et préparation de la préproduction) terminée, NON committée ; aucun déploiement** (pas encore de VPS). Ont travaillé dans l'ordre : `devops` et `dev-symfony` en parallèle, `auditeur-securite` (avant préproduction : 0 critique, 1 élevée P1, 3 moyennes, 7 basses), puis `dev-symfony` et `devops` en parallèle (correctifs P1 à P11), puis `verificateur`, qui a rendu OK (531 tests, 3079 assertions ; PHPStan 0 ; CS-Fixer 0 ; linters ; `composer audit` sans vulnérabilité ; YAML de la CI et `compose.prod.yaml` valides). Fiche : `documentation-dev/2026-12-08_15-56_CI-et-preproduction-etape-13.md`.
+  - Préprod : `docker compose -f compose.prod.yaml --env-file .env.prod.local …` (Caddy HTTPS en frontal, nginx, php prod en lecture seule, worker, MariaDB, Mailpit sur 127.0.0.1) ; démo : ajouter `-f compose.demo.yaml`, `DEMO_PASSWORD` obligatoire. Nouvelles variables : `APP_FAKE_PAYMENT_ENABLED`, `DEMO_PASSWORD`, `DEMO_STRICT`, `TRUSTED_HOSTS`, `TRUSTED_PROXIES`, `DEMO_BASIC_AUTH_USER/HASH` (optionnelles). Commandes : `app:user:password <email> [--generate]`, `app:user:promote <email>`.
+  - **Prochaine étape** : pousser la branche pour lancer la CI pour la première fois, puis le déploiement réel quand un VPS sera disponible (`docs/devops/vps-preprod.md`). Ensuite, « Plus tard » de `PLAN.md` (traduction, Stripe…).
   - Stash `stash@{0}` (ancienne sauvegarde de l'étape 7) toujours à supprimer par l'utilisateur.
 - **2026-12-04 15:52** — Branche `feature_12_securité`. Étape 9 committée (`6823812`). **Étape 10 (paiement factice) terminée** (committée depuis : `3de57be`) : `PaymentGatewayInterface` + `FakePaymentGateway`, `PaymentProcessor` (verrous pessimistes), `OrderPaidSubscriber` (stock, `paidAt`), email après commit (Mailpit), `/paiement/{id}` (3 boutons, CSRF par issue). `auditeur-securite` passé (0 critique/élevée) ; M1, B1, B5 et B6 corrigés. `verificateur` OK (255 tests, 3 passages). Commit proposé : `feat: paiement factice (passerelle, PaymentProcessor, stock et email au paiement) et correctifs d'audit`. Fiche : `documentation-dev/2026-12-04_15-52_Paiement-factice-etape-10.md`.
   - Second poste (maison, `/home/bruce/Instrument_TI`) installé le 2026-12-04 ; hook SessionStart déclaré dans `.claude/settings.local.json` (non versionné : à recréer sur chaque poste).
@@ -19,32 +19,36 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 ## À faire
 
 - [x] Créer la stack Docker de dev (`compose.yaml` : `nginx`, `php` 8.5-fpm, `database` MariaDB 11.4, `phpmyadmin`, `mailer` Mailpit) — agent `devops` (2026-12-01)
-- [ ] Épingler les tags d'images non figés (`php-extension-installer:latest`, `composer:2`, `mailpit:latest`, `phpmyadmin:5`) avant la CI
+- [x] Épingler les tags d'images non figés (`php-extension-installer:latest`, `composer:2`, `mailpit:latest`, `phpmyadmin:5`) avant la CI (fait à l'étape 13, 2026-12-08)
 - [x] Générer le squelette Symfony 7.4 LTS `--webapp` — agent `dev-symfony` (2026-12-01)
-- [ ] Rendre le volume `composer_cache` inscriptible par l'utilisateur `app` (actuellement root) — agent `devops`
+- [x] Rendre le volume `composer_cache` inscriptible par l'utilisateur `app` (actuellement root) — agent `devops` (fait à l'étape 13 ; volume existant d'un autre poste : `docker compose run --rm --user root php chown -R app:app /home/app/.composer`, voir `docker-setup.md` §7.1)
 - [x] Régénérer `APP_SECRET` dans `.env.local` : l'audit de l'étape 12 (A1) a montré que l'ancienne valeur, compromise (`c855a1a`), était encore active ; régénérée par Claude et cache vidé (2026-12-08). En préproduction : `secrets:set APP_SECRET` — agent `devops`
 - [x] Installer les bundles de la stack (Vich, Liip, EasyAdmin 5, Symfony UX, fixtures + Foundry) — agent `dev-symfony` (2026-12-03)
 - [ ] Mettre à jour CLAUDE.md §4.1 : `imageFilename` est sur `ProductImage` (ADR 0003), plus sur `Product` — accord de l'utilisateur demandé
 - [x] Vérifier à l'exécution que Vich renseigne `ProductImage.imageFilename` avant l'INSERT — OK aux fixtures (2026-12-03)
-- [ ] Rendre la base de test reproductible : script d'init MariaDB (`CREATE DATABASE app_test` + `GRANT` à `app`), aujourd'hui créée à la main en root — agent `devops`
-- [ ] `compose.yaml` force `APP_ENV=dev` dans le conteneur php : contourné dans `tests/bootstrap.php` (force `APP_ENV=test`) ; à revoir côté Docker — agent `devops`
+- [x] Rendre la base de test reproductible : script d'init MariaDB (`CREATE DATABASE app_test` + `GRANT` à `app`), aujourd'hui créée à la main en root — agent `devops` (fait à l'étape 13 : `docker/mariadb/init/01-base-de-test.sql`, exécuté seulement sur un volume neuf)
+- [x] `compose.yaml` force `APP_ENV=dev` dans le conteneur php : contourné dans `tests/bootstrap.php` (force `APP_ENV=test`) ; à revoir côté Docker — agent `devops` (fait à l'étape 13 : `APP_ENV` retiré de `compose.yaml`)
 - [x] Dépréciations LiipImagine : `twig.mode: lazy` (2026-12-03)
 - [ ] Extraire les textes des templates vers des clés de traduction (`|trans`) avant d'ajouter EN / ES / NL
 - [ ] Test de la garde des en-têtes Live (`CartTest`) : appelle par réflexion une méthode privée de `LiveComponentSubscriber` ; à revoir si une montée de version d'UX le casse
 - [ ] Accessibilité du menu de catégories (sous-menus au survol en CSS seul, sans accès clavier ni tactile)
-- [ ] Avant préproduction (audit étape 7) : M2 `trusted_proxies` / `trusted_headers` / `trusted_hosts` + `cookie_secure: true` en `when@prod` ; F2 `APP_ENV=prod`, `APP_DEBUG=0`, `display_errors=Off`, image PHP sans `dev.ini` ; CSP avec nonces (retirer le Report-Only) ; HSTS en HTTPS ; ne pas déployer phpMyAdmin ni Mailpit ; vérifier `composer install --no-dev` + `cache:clear --env=prod` (factories/fixtures dans `src/`) — agent `devops`
+- [x] Avant préproduction (audit étape 7) : `trusted_*`, `cookie_secure`, `APP_ENV=prod`/`APP_DEBUG=0`/`display_errors=Off`, HSTS, ni phpMyAdmin ni Mailpit publics, `--no-dev` vérifié — clos à l'étape 13 (audit avant préproduction, 2026-12-08)
+- [ ] CSP avec nonces (aujourd'hui en Report-Only, en dev comme en préproduction) — agent `dev-symfony` / `devops`
 - [ ] Réinitialisation du mot de passe (absente) ; modification du profil (« Mes commandes » fait à l'étape 9)
 - [ ] Commande console `app:orders:cancel-expired` (transition `cancel` des commandes `pending_payment` de plus de 24 h, `app.order_payment_ttl`), planifiée via Scheduler
 - [x] `#[IsGranted('ROLE_ADMIN')]` sur le `DashboardController` et test du 403 réel sur `/admin` (étape 11, 2026-12-08)
 - [ ] Back-office : vérifier `upload_max_filesize` / `post_max_size` (PHP) et `client_max_body_size` (nginx) par rapport aux images de 2 Mo × N ; modale de confirmation sur les boutons Expédier / Rembourser / Annuler (sans JS inline, CSP) ; après un conflit de verrou, la saisie de l'admin est perdue (retour à la liste)
 - [x] Rédiger `docs/devops/docker-setup.md` et `docs/architecture/overview.md` — agent `redacteur-docs` (2026-12-08)
 - [ ] ADR de la copie des images de commande dans `uploads/orders/` (décision A2 du 2026-12-08) — agent `architecte`
-- [ ] Audit étape 12, reportés : A10 remboursement via `PaymentGatewayInterface::refund()` (avec Stripe) ; A11 vérifier en `--env=prod` que les routes `admin_ea_ui_kit_*` d'EasyAdmin ne sont pas exposées — agent `devops` / `dev-symfony`
+- [ ] Audit étape 12, reporté : A10 remboursement via `PaymentGatewayInterface::refund()` (avec Stripe) ; A11 vérifié à l'étape 13, aucune route `admin_ea_ui_kit_*` en prod
 - [ ] Nettoyer `var/test-uploads/` (copies d'images de test qui s'accumulent, ignorées par Git)
-- [ ] CI : lancer PHPStan (après `cache:warmup`) et `php-cs-fixer fix --dry-run` en plus de PHPUnit et des lints
-- [ ] Mettre en place la CI GitHub Actions (préproduction)
-- [ ] Audit étape 10, préproduction : M2 limiter `FakePaymentController` / `FakePaymentGateway` aux environnements de démo (`#[When]` ou variable) + limiteur de débit sur `/paiement/*` ; B3 limiteur de débit sur le POST `/commande` ; worker `messenger:consume async` supervisé en prod (emails asynchrones) — agent `devops` / `dev-symfony`
+- [x] CI : lancer PHPStan (après `cache:warmup`) et `php-cs-fixer fix --dry-run` en plus de PHPUnit et des lints (fait à l'étape 13)
+- [x] Mettre en place la CI GitHub Actions (préproduction) (fait à l'étape 13 : `.github/workflows/ci.yml`, pas encore exécutée sur GitHub)
+- [x] Audit étape 10, préproduction : M2 limiter `FakePaymentController` / `FakePaymentGateway` aux environnements de démo (`#[When]` ou variable) + limiteur de débit sur `/paiement/*` ; B3 limiteur de débit sur le POST `/commande` ; worker `messenger:consume async` supervisé en prod (emails asynchrones) — agent `devops` / `dev-symfony` (fait à l'étape 13 : interrupteur `APP_FAKE_PAYMENT_ENABLED`, limiteurs 10/min, service `worker`)
 - [ ] Audit étape 10, Stripe (M3) : confirmer uniquement par webhook signé (composant Webhook), vérifier montant et devise, idempotence par identifiant d'événement, retirer `$issue` de `PaymentGatewayInterface::confirm()`
+- [ ] Préproduction, à vérifier sur le VPS (quand il existera) : Let's Encrypt, IP cliente réelle derrière Caddy, absence d'IPv6 (`curl -6`), durcissement SSH (`sshd -T`), sauvegardes `age` et restauration, cookie `Secure`, email via le worker et Mailpit par tunnel SSH, `trusted_hosts` avec un vrai certificat — suivre `docs/devops/vps-preprod.md`
+- [ ] Premier push : vérifier que la CI GitHub Actions passe (PHP 8.5 via setup-php, durée ~10 min, contrôle de l'image prod)
+- [ ] Revue périodique des SHA des actions GitHub et des images de base (pas de Dependabot, décision du 2026-12-03)
 - [ ] Tests : `php bin/phpunit` (le fichier `bin/phpunit` n'est pas exécutable) ; ne jamais lancer deux suites en parallèle (base `app_test` partagée)
 
 ## Décisions
@@ -72,6 +76,8 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - Back-office (réponses de l'utilisateur, 2026-12-08) : commandes en lecture seule + actions `ship`, `refund` (paid/shipped, sans remise en stock automatique) et `cancel` (pending_payment) via le workflow ; M4 réglé par verrou optimiste `#[ORM\Version]` sur `Product` (migration) ; utilisateurs : liste, détail, édition prénom / nom / email / rôles, ni création ni mot de passe, suppression interdite si commandes, un admin ne peut pas retirer son propre `ROLE_ADMIN` ; CRUD `Category` (suppression refusée si produits ou sous-catégories).
 - Outils de qualité (choix de l'utilisateur, 2026-12-08) : PHPStan (niveau 6, extensions Symfony + Doctrine) et PHP-CS-Fixer (règles Symfony) en `--dev` ; pas de mesure de couverture (pcov non retenu).
 - Images des commandes (audit étape 12, A2 — choix de l'utilisateur, 2026-12-08) : au passage de la commande, l'image principale est copiée dans `public/uploads/orders/` (`OrderItem.productImage` pointe vers cette copie, indépendante du catalogue) ; un produit déjà vendu (référencé par un `OrderItem`) ne peut plus être supprimé, seulement dépublié.
+- Préproduction (réponses de l'utilisateur, 2026-12-08) : pas encore de VPS, donc on prépare seulement (CI, config de prod, `docs/devops/vps-preprod.md`) ; déploiement par Docker Compose de prod (`compose.prod.yaml` : nginx, php-fpm `APP_ENV=prod`, MariaDB ; ni phpMyAdmin ni Mailpit publics) ; emails capturés par un Mailpit privé (accès par tunnel SSH) ; c'est l'utilisateur qui lance les commandes sur le serveur, Claude ne s'y connecte pas.
+- Préproduction (choix de Claude, à confirmer par l'utilisateur, 2026-12-08) : `basic_auth` Caddy optionnel et désactivé par défaut (pour ne pas gêner la démonstration aux évaluateurs) ; publication en IPv4 seul tant que l'IPv6 n'est pas configuré dans Docker.
 - Journal : un seul fichier, `JOURNAL.md` (minuscules) ; doublon `JOURNAL.MD` supprimé par l'utilisateur. Claude ne lit ni ne modifie le journal (2026-12-08).
 
 ## Points ouverts

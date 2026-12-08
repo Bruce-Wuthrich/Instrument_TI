@@ -1,0 +1,85 @@
+# syntax=docker/dockerfile:1
+# Images de PRODUCTION / préproduction. Contexte de build = racine du dépôt (voir .dockerignore) :
+#   docker compose -f compose.prod.yaml --env-file .env.prod.local build
+# Cibles : `php` (php-fpm + worker), `nginx` (statique + proxy FastCGI), `demo` (fixtures de démo, dépendances de dev).
+# Pas de Node.js : les assets passent par AssetMapper (asset-map:compile).
+
+# --- Base commune : PHP 8.5-fpm + mêmes extensions que l'image de dev (docker/php/Dockerfile) -----------------
+# Ni git, ni unzip, ni Composer ici : l'image d'exécution (cible `php`) n'embarque aucun outil de construction.
+FROM php:8.5-fpm AS base
+COPY --from=ghcr.io/mlocati/php-extension-installer:2.13.4 /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions intl pdo_mysql gd zip opcache
+WORKDIR /var/www/html
+# Le dossier de travail appartient à www-data dans l'image officielle : le repasser en root:root (www-data ne doit pas y créer de fichier)
+RUN chown root:root /var/www/html && chmod 755 /var/www/html
+
+# --- Outils de construction (git, unzip, Composer) : étapes `build` et `demo` uniquement ----------------------
+FROM base AS buildtools
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=composer:2.11.3 /usr/bin/composer /usr/local/bin/composer
+
+# --- Construction du code : dépendances SANS dev, autoload optimisé, assets compilés, cache chauffé -----------
+FROM buildtools AS build
+ENV COMPOSER_ALLOW_SUPERUSER=1
+COPY composer.json composer.lock symfony.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+COPY . .
+RUN composer dump-autoload --no-dev --optimize --classmap-authoritative --no-scripts \
+    && mkdir -p var public/uploads/products public/uploads/orders public/media
+# Variables factices : seules les commandes ci-dessous les voient
+RUN export APP_ENV=prod APP_DEBUG=0 APP_SECRET=secret-de-build-uniquement 'TRUSTED_HOSTS=^build\.invalid$' \
+    && php bin/console assets:install public --no-interaction \
+    && php bin/console importmap:install --no-interaction \
+    && php bin/console asset-map:compile --no-interaction \
+    && php bin/console cache:warmup --no-interaction \
+    && rm -rf var/log/*
+# Code en lecture seule pour l'exécution : root:root, dossiers 0755, fichiers 0644 (www-data ne peut rien modifier)
+RUN chown -R root:root /var/www/html \
+    && find /var/www/html -type d -exec chmod 755 {} + \
+    && find /var/www/html -type f -exec chmod 644 {} +
+
+# --- Image PHP-FPM de production (également utilisée par le worker Messenger) --------------------------------
+FROM base AS php
+ENV APP_ENV=prod APP_DEBUG=0
+COPY docker/php/prod.ini /usr/local/etc/php/conf.d/zz-prod.ini
+COPY docker/php/prod-fpm.conf /usr/local/etc/php-fpm.d/zz-prod.conf
+# Uniquement ce qui sert à l'exécution (ni tests, ni fixtures, ni outils)
+COPY --from=build /var/www/html/bin ./bin
+COPY --from=build /var/www/html/config ./config
+COPY --from=build /var/www/html/migrations ./migrations
+COPY --from=build /var/www/html/public ./public
+COPY --from=build /var/www/html/src ./src
+COPY --from=build /var/www/html/templates ./templates
+COPY --from=build /var/www/html/translations ./translations
+COPY --from=build /var/www/html/vendor ./vendor
+COPY --from=build /var/www/html/var ./var
+COPY --from=build /var/www/html/assets ./assets
+COPY --from=build /var/www/html/composer.json /var/www/html/importmap.php /var/www/html/.env ./
+# Code : root:root (hérité de l'étape build), 0755 / 0644. SEULS var/, public/uploads et public/media appartiennent à
+# www-data (cache, journaux, uploads et miniatures ; volumes nommés en prod, un volume neuf hérite de ce propriétaire).
+RUN chown root:root /var/www/html \
+    && chmod 755 /var/www/html \
+    && chown -R www-data:www-data var \
+    && chown www-data:www-data public/uploads public/uploads/products public/uploads/orders public/media
+USER www-data
+EXPOSE 9000
+
+# --- Nginx de production : public/ (assets compilés) copié depuis l'étape build --------------------------------
+FROM nginx:1.27-alpine AS nginx
+COPY docker/nginx/prod.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /var/www/html/public /var/www/html/public
+
+# --- Outil de démonstration : fixtures Foundry (dépendances de dev), à lancer ponctuellement ------------------
+# Jamais déployé en service permanent (profil `demo` de compose.prod.yaml).
+FROM buildtools AS demo
+ENV COMPOSER_ALLOW_SUPERUSER=1
+COPY composer.json composer.lock symfony.lock ./
+RUN composer install --no-scripts --no-autoloader --prefer-dist --no-interaction
+COPY . .
+RUN composer dump-autoload --optimize --no-scripts \
+    && mkdir -p var public/uploads/products public/uploads/orders public/media \
+    && chown -R www-data:www-data var public/uploads public/media
+ENV APP_ENV=dev APP_DEBUG=0
+USER www-data

@@ -1,0 +1,11 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Trop de requêtes{% endblock %}
+
+{% block body %}
+    <section class="auth-card panel">
+        <h1>Trop de requêtes</h1>
+        <div class="flash flash-error" role="alert">Vous avez effectué trop de demandes en peu de temps. Patientez un instant puis réessayez.</div>
+        <p><a href="{{ path('app_home') }}">Retour à l'accueil</a></p>
+    </section>
+{% endblock %}

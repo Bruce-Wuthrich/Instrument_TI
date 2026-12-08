@@ -10,15 +10,18 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Extensions PHP via install-php-extensions (gère les dépendances système)
-COPY --from=ghcr.io/mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=ghcr.io/mlocati/php-extension-installer:2.13.4 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions intl pdo_mysql gd zip opcache
 
 # Composer
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY --from=composer:2.11.3 /usr/bin/composer /usr/local/bin/composer
 
 # Utilisateur non-root aligné sur l'utilisateur WSL
 RUN groupadd --gid ${GID} app \
     && useradd --uid ${UID} --gid ${GID} --create-home --shell /bin/bash app
+
+# Dossier du cache Composer appartenant à app : un volume nommé neuf en hérite (sinon il serait créé en root)
+RUN mkdir -p /home/app/.composer/cache && chown -R app:app /home/app/.composer
 
 COPY dev.ini /usr/local/etc/php/conf.d/zz-dev.ini
 

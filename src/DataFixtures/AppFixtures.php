@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\DataFixtures;
 
+use App\Service\DemoPasswordGuard;
 use App\Story\AppStory;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
@@ -21,11 +22,15 @@ class AppFixtures extends Fixture
         private readonly string $uploadDir,
         #[Autowire('%app.order_uploads_dir%')]
         private readonly string $orderUploadDir,
+        private readonly DemoPasswordGuard $demoPasswordGuard,
     ) {
     }
 
     public function load(ObjectManager $manager): void
     {
+        // Avant toute purge : refuse de créer des comptes de démo à mot de passe public sur un environnement exposé.
+        $this->demoPasswordGuard->assertAllowed();
+
         $this->purgeUploadedImages();
 
         AppStory::load();

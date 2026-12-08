@@ -1,0 +1,40 @@
+# Frontal HTTPS (Caddy) : certificat Let's Encrypt automatique (ports 80 et 443 ouverts, nom de domaine
+# pointant vers le serveur), redirection HTTP -> HTTPS, HSTS, relais vers nginx (réseau Docker « front »).
+# Variables lues dans l'environnement du conteneur : APP_DOMAIN et ACME_EMAIL (obligatoires), DEMO_BASIC_AUTH_USER et
+# DEMO_BASIC_AUTH_HASH (facultatives : voir .env.prod.example).
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	# Journal d'accès sur la sortie standard (JSON) : remote_ip = IP réelle du client (Caddy est le frontal ;
+	# les en-têtes Cookie et Authorization sont masqués par défaut).
+	log {
+		output stdout
+		format json
+	}
+
+	header {
+		# HSTS (HTTPS uniquement). Ajouter « includeSubDomains » / « preload » seulement en production définitive.
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# Protection FACULTATIVE par mot de passe HTTP (préproduction avec comptes de démo). Active seulement si
+	# DEMO_BASIC_AUTH_USER est renseignée dans .env.prod.local ; sinon le site reste ouvert (démonstration aux
+	# évaluateurs). Hachage : docker run --rm caddy:2.11.9-alpine caddy hash-password
+	# (le hachage par défaut ci-dessous est celui d'une valeur inutilisable : il ne protège rien tant que
+	# la variable est vide, car le matcher est alors faux).
+	@demo_auth_active expression `"{$DEMO_BASIC_AUTH_USER:}" != ""`
+	basic_auth @demo_auth_active {
+		{$DEMO_BASIC_AUTH_USER:inactif} {$DEMO_BASIC_AUTH_HASH:$2a$14$Bb2Cz5L8sEScna7fUzVlxupyduLICKJRusD1mpLWA0yaSXJOfLPiK}
+	}
+
+	# Caddy pose X-Forwarded-For / -Proto / -Host ; Symfony ne les croit que via trusted_proxies.
+	# X-Forwarded-Port est supprimé : il n'est pas dans trusted_headers et ne doit jamais être relayé.
+	reverse_proxy nginx:80 {
+		header_up -X-Forwarded-Port
+	}
+}

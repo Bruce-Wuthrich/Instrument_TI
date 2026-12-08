@@ -51,9 +51,13 @@
     </section>
 
     {% if is_granted('ORDER_PAY', order) %}
-        <p>
-            <a class="button" href="{{ path('app_fake_payment', {id: order.id.toRfc4122}) }}">Payer</a>
-        </p>
+        {% if fake_payment_enabled %}
+            <p>
+                <a class="button" href="{{ path('app_fake_payment', {id: order.id.toRfc4122}) }}">Payer</a>
+            </p>
+        {% else %}
+            <p class="muted">Le paiement en ligne n'est pas disponible pour le moment.</p>
+        {% endif %}
     {% endif %}
 
     <p><a href="{{ path('app_account') }}">Retour à mon compte</a></p>

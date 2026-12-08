@@ -1,0 +1,30 @@
+# Contexte de build des images de PRODUCTION (docker/Dockerfile.prod, contexte = racine du dépôt).
+# La stack de dev (compose.yaml) utilise le contexte ./docker/php et n'est pas concernée.
+.git
+.github
+.claude
+.idea
+.phpunit.cache
+phpunit.dist.xml
+phpstan.dist.neon
+.php-cs-fixer.dist.php
+# Secrets et surcharges locales : jamais dans une image
+.env.local
+.env.local.php
+.env.*.local
+.env.prod.example
+# Dépendances, caches et fichiers générés : reconstruits dans l'image
+vendor
+var
+assets/vendor
+public/assets
+public/bundles
+public/uploads
+public/media
+# Non nécessaires à l'exécution
+tests
+docs
+documentation-dev
+compose*.yaml
+*.md
+PLAN.md

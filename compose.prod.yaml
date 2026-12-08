@@ -1,0 +1,151 @@
+# Stack de PRÉPRODUCTION (Docker Compose, VPS). Autonome : ne se combine PAS avec compose.yaml (stack de dev).
+#   docker compose -f compose.prod.yaml --env-file .env.prod.local up -d --build
+# Le fichier .env.prod.local (non versionné, droits 600) fournit tous les secrets : voir .env.prod.example.
+# Différences avec le dev : code figé dans les images (aucun bind mount), APP_ENV=prod, HTTPS via Caddy,
+# pas de phpMyAdmin (fixtures de démo : compose.demo.yaml, à part), deux réseaux (front : caddy + nginx ; back : le reste), Mailpit privé (127.0.0.1 de l'hôte, accès par tunnel SSH), worker Messenger, healthchecks.
+# Procédure complète : docs/devops/vps-preprod.md
+
+name: instruments_ti_preprod
+
+x-php-env: &php-env
+  APP_ENV: prod
+  APP_DEBUG: "0"
+  APP_SECRET: ${APP_SECRET:?APP_SECRET manquant dans .env.prod.local}
+  DATABASE_URL: "mysql://${MARIADB_USER:-app}:${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant}@database:3306/${MARIADB_DATABASE:-app}?serverVersion=11.4.0-MariaDB&charset=utf8mb4"
+  MESSENGER_TRANSPORT_DSN: "doctrine://default?auto_setup=0"
+  # Mailpit privé : les emails de préproduction ne quittent jamais le serveur
+  MAILER_DSN: "smtp://mailer:1025"
+  DEFAULT_URI: "https://${APP_DOMAIN:?APP_DOMAIN manquant}"
+  # Confiance accordée aux en-têtes X-Forwarded-* de Caddy (réseau Docker privé) et noms d'hôte acceptés (regex)
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
+  TRUSTED_HOSTS: ${TRUSTED_HOSTS:?TRUSTED_HOSTS manquant (regex, ex. ^preprod\.exemple\.fr$)}
+  # Paiement factice (sandbox) : 1 pour la préproduction de démonstration, 0 pour le couper (routes /paiement/* en 404)
+  APP_FAKE_PAYMENT_ENABLED: ${APP_FAKE_PAYMENT_ENABLED:-1}
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    # Publication en IPv4 UNIQUEMENT (0.0.0.0) : voir docs/devops/vps-preprod.md §2 (IPv6) avant de créer un
+    # enregistrement DNS AAAA. Sans cela, le proxy utilisateur de Docker écouterait aussi en IPv6 et masquerait l'IP cliente.
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+      - "0.0.0.0:443:443/udp" # HTTP/3
+    networks: [front]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN manquant}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL manquant}
+      # Protection HTTP Basic FACULTATIVE (vide = désactivée) : voir .env.prod.example
+      DEMO_BASIC_AUTH_USER: ${DEMO_BASIC_AUTH_USER:-}
+      DEMO_BASIC_AUTH_HASH: ${DEMO_BASIC_AUTH_HASH:-}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificats : à conserver (limites de débit Let's Encrypt)
+      - caddy_config:/config
+    depends_on:
+      nginx:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.prod
+      target: nginx
+    # Aucun port publié : joignable uniquement par Caddy (réseau front) ; relaie PHP sur le réseau back
+    networks: [front, back]
+    volumes:
+      - uploads:/var/www/html/public/uploads:ro
+      - media:/var/www/html/public/media:ro
+    depends_on:
+      - php
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  php:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.prod
+      target: php
+    image: instruments_ti_preprod-php
+    networks: [back]
+    environment: *php-env
+    volumes:
+      - uploads:/var/www/html/public/uploads
+      - media:/var/www/html/public/media
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Worker Messenger : envoie les emails asynchrones (SendEmailMessage -> transport async). Sans lui, aucun email ne part.
+  worker:
+    image: instruments_ti_preprod-php
+    networks: [back]
+    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=128M", "-vv"]
+    environment: *php-env
+    volumes:
+      - uploads:/var/www/html/public/uploads
+      - media:/var/www/html/public/media
+    depends_on:
+      php:
+        condition: service_healthy
+    # Le worker s'arrête volontairement après 1 h (fuites mémoire) : Docker le relance
+    restart: always
+
+  database:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-app}
+      MARIADB_USER: ${MARIADB_USER:-app}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD manquant}
+      # root n'existe que pour « localhost » (socket, dans le conteneur) : aucune connexion root par le réseau
+      MARIADB_ROOT_HOST: localhost
+    # Aucun port publié : joignable seulement depuis les autres conteneurs du réseau back
+    networks: [back]
+    volumes:
+      - database_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # Mailpit privé : interface web sur le 127.0.0.1 de l'HÔTE uniquement (tunnel SSH : ssh -L 8025:127.0.0.1:8025 ...).
+  # Le SMTP (1025) n'est joignable que depuis le réseau Docker.
+  mailer:
+    image: axllent/mailpit:v1.34.1
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "500"
+    networks: [back]
+    ports:
+      - "127.0.0.1:8025:8025"
+    volumes:
+      - mailpit_data:/data
+    restart: unless-stopped
+
+networks:
+  # front : caddy <-> nginx seulement. back : nginx, php, worker, database, mailer, demo (jamais joignable par caddy).
+  front:
+  back:
+
+volumes:
+  database_data:
+  uploads:
+  media:
+  mailpit_data:
+  caddy_data:
+  caddy_config:

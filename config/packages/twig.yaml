@@ -1,5 +1,7 @@
 twig:
     file_name_pattern: '*.twig'
+    globals:
+        fake_payment_enabled: '%app.fake_payment_enabled%'
 
 when@test:
     twig:
