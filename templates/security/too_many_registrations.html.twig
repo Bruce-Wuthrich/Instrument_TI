@@ -1,11 +1,11 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Trop de tentatives{% endblock %}
+{% block title %}{{ 'registration.too_many.title'|trans }}{% endblock %}
 
 {% block body %}
     <section class="auth-card panel">
-        <h1>Trop de tentatives</h1>
-        <div class="flash flash-error" role="alert">Trop de tentatives d'inscription depuis votre connexion. Réessayez plus tard.</div>
-        <p><a href="{{ path('app_home') }}">Retour à l'accueil</a></p>
+        <h1>{{ 'registration.too_many.title'|trans }}</h1>
+        <div class="flash flash-error" role="alert">{{ 'registration.too_many.message'|trans }}</div>
+        <p><a href="{{ path('app_home') }}">{{ 'common.back_to_home'|trans }}</a></p>
     </section>
 {% endblock %}

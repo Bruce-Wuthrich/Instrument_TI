@@ -12,6 +12,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Contracts\Service\ResetInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Email de confirmation de commande, envoyé APRÈS le commit.
@@ -29,6 +30,7 @@ class OrderConfirmationMailer implements ResetInterface
         private readonly MailerInterface $mailer,
         private readonly PriceFormatter $priceFormatter,
         private readonly LoggerInterface $logger,
+        private readonly TranslatorInterface $translator,
         #[Autowire('%app.mailer_from%')]
         private readonly string $from,
     ) {
@@ -76,9 +78,9 @@ class OrderConfirmationMailer implements ResetInterface
         }
 
         return (new TemplatedEmail())
-            ->from(new Address($this->from, 'Boutique d\'instruments'))
+            ->from(new Address($this->from, $this->translator->trans('email.sender_name')))
             ->to(new Address($customer->getEmail(), trim($customer->getFirstName().' '.$customer->getLastName())))
-            ->subject('Confirmation de votre commande')
+            ->subject($this->translator->trans('email.confirmation.subject'))
             ->htmlTemplate('email/order_confirmation.html.twig')
             // Contexte scalaire uniquement (pas d'entité) : sûr même si l'email transite par Messenger.
             ->context([

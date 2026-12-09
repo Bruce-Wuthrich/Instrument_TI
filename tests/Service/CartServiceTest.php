@@ -210,7 +210,7 @@ final class CartServiceTest extends KernelTestCase
         self::assertSame([], $this->cart->getItems());
         $notices = $this->cart->consumeNotices();
         self::assertCount(1, $notices);
-        self::assertStringContainsString('épuisé', $notices[0]);
+        self::assertStringContainsString('épuisé', $notices[0]->trans(self::getContainer()->get('translator')));
     }
 
     public function testQuantiteReduiteAuStockApresAjout(): void

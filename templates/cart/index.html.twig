@@ -1,8 +1,8 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Mon panier{% endblock %}
+{% block title %}{{ 'cart.title'|trans }}{% endblock %}
 
 {% block body %}
-    <h1>Mon panier</h1>
+    <h1>{{ 'cart.title'|trans }}</h1>
     {{ component('CartLiveComponent') }}
 {% endblock %}

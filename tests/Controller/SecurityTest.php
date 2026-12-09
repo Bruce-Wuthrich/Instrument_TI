@@ -25,7 +25,7 @@ final class SecurityTest extends WebTestCase
     public function testPageDeConnexion(): void
     {
         $client = $this->creerClient();
-        $client->request('GET', '/connexion');
+        $client->request('GET', '/fr/connexion');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('input[name="_csrf_token"]');
@@ -38,7 +38,7 @@ final class SecurityTest extends WebTestCase
 
         $this->seConnecter($client, 'client@test.fr', UserFactory::DEMO_PASSWORD);
 
-        self::assertResponseRedirects('/');
+        self::assertResponseRedirects('/fr');
         $client->followRedirect();
         self::assertSelectorTextContains('.slot-account', 'Mon compte');
     }
@@ -64,23 +64,23 @@ final class SecurityTest extends WebTestCase
         $client = $this->creerClient();
         UserFactory::createOne(['email' => 'client@test.fr']);
 
-        $client->request('GET', '/connexion');
+        $client->request('GET', '/fr/connexion');
         $client->submitForm('Se connecter', ['_username' => 'client@test.fr', '_password' => UserFactory::DEMO_PASSWORD, '_csrf_token' => 'invalide']);
 
-        self::assertResponseRedirects('/connexion');
-        $client->request('GET', '/compte');
-        self::assertResponseRedirects('/connexion');
+        self::assertResponseRedirects('/fr/connexion');
+        $client->request('GET', '/fr/compte');
+        self::assertResponseRedirects('/fr/connexion');
     }
 
     public function testInscriptionValide(): void
     {
         $client = $this->creerClient();
 
-        $client->request('GET', '/inscription');
+        $client->request('GET', '/fr/inscription');
         self::assertResponseIsSuccessful();
         $client->submitForm('Créer mon compte', $this->donneesInscription());
 
-        self::assertResponseRedirects('/compte');
+        self::assertResponseRedirects('/fr/compte');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Bienvenue, Camille');
@@ -98,7 +98,7 @@ final class SecurityTest extends WebTestCase
         $client = $this->creerClient();
         UserFactory::createOne(['email' => 'camille@test.fr']);
 
-        $client->request('GET', '/inscription');
+        $client->request('GET', '/fr/inscription');
         $client->submitForm('Créer mon compte', $this->donneesInscription());
 
         self::assertResponseStatusCodeSame(422);
@@ -109,7 +109,7 @@ final class SecurityTest extends WebTestCase
     {
         $client = $this->creerClient();
 
-        $client->request('GET', '/inscription');
+        $client->request('GET', '/fr/inscription');
         $donnees = $this->donneesInscription();
         $donnees['registration_form[plainPassword][second]'] = 'Autre-Mot-De-Passe-99!';
         $client->submitForm('Créer mon compte', $donnees);
@@ -123,7 +123,7 @@ final class SecurityTest extends WebTestCase
     {
         $client = $this->creerClient();
 
-        $client->request('GET', '/inscription');
+        $client->request('GET', '/fr/inscription');
         $donnees = $this->donneesInscription();
         $donnees['registration_form[plainPassword][first]'] = $donnees['registration_form[plainPassword][second]'] = '1234567890';
         $client->submitForm('Créer mon compte', $donnees);
@@ -134,9 +134,9 @@ final class SecurityTest extends WebTestCase
     public function testCompteAnonymeRedirigeVersConnexion(): void
     {
         $client = $this->creerClient();
-        $client->request('GET', '/compte');
+        $client->request('GET', '/fr/compte');
 
-        self::assertResponseRedirects('/connexion');
+        self::assertResponseRedirects('/fr/connexion');
     }
 
     public function testCompteConnecte(): void
@@ -145,7 +145,7 @@ final class SecurityTest extends WebTestCase
         $user = UserFactory::createOne(['firstName' => 'Louise', 'lastName' => 'Martin', 'email' => 'louise@test.fr']);
 
         $client->loginUser($user);
-        $client->request('GET', '/compte');
+        $client->request('GET', '/fr/compte');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Louise Martin');
@@ -158,10 +158,10 @@ final class SecurityTest extends WebTestCase
         $client = $this->creerClient();
         $client->loginUser(UserFactory::createOne());
 
-        $client->request('GET', '/connexion');
-        self::assertResponseRedirects('/');
-        $client->request('GET', '/inscription');
-        self::assertResponseRedirects('/');
+        $client->request('GET', '/fr/connexion');
+        self::assertResponseRedirects('/fr');
+        $client->request('GET', '/fr/inscription');
+        self::assertResponseRedirects('/fr');
     }
 
     public function testDeconnexion(): void
@@ -169,12 +169,12 @@ final class SecurityTest extends WebTestCase
         $client = $this->creerClient();
         $client->loginUser(UserFactory::createOne());
 
-        $client->request('GET', '/');
+        $client->request('GET', '/fr');
         $client->submitForm('Déconnexion');
-        self::assertResponseRedirects('/');
+        self::assertResponseRedirects('/fr');
 
-        $client->request('GET', '/compte');
-        self::assertResponseRedirects('/connexion');
+        $client->request('GET', '/fr/compte');
+        self::assertResponseRedirects('/fr/connexion');
     }
 
     public function testDeconnexionRefuseeSansJetonCsrf(): void
@@ -182,9 +182,9 @@ final class SecurityTest extends WebTestCase
         $client = $this->creerClient();
         $client->loginUser(UserFactory::createOne());
 
-        $client->request('POST', '/deconnexion', ['_csrf_token' => 'invalide']);
+        $client->request('POST', '/fr/deconnexion', ['_csrf_token' => 'invalide']);
         $client->followRedirects();
-        $client->request('GET', '/compte');
+        $client->request('GET', '/fr/compte');
 
         self::assertResponseIsSuccessful();
     }
@@ -210,10 +210,12 @@ final class SecurityTest extends WebTestCase
         // Aucune route /admin n'existe encore (le routeur répondrait 404 avant le pare-feu) :
         // on vérifie donc directement les règles déclarées.
         $config = Yaml::parseFile(dirname(__DIR__, 2).'/config/packages/security.yaml');
-        $regles = array_column($config['security']['access_control'], 'roles', 'path');
+        $reglesChemin = array_column($config['security']['access_control'], 'roles', 'path');
+        $reglesRoute = array_column($config['security']['access_control'], 'roles', 'route');
 
-        self::assertSame('ROLE_ADMIN', $regles['^/admin']);
-        self::assertSame('ROLE_USER', $regles['^/compte']);
+        self::assertSame('ROLE_ADMIN', $reglesChemin['^/admin']);
+        // Chemins traduits (ADR 0006) : règle par nom de route canonique.
+        self::assertSame('ROLE_USER', $reglesRoute['^app_(account|checkout|order_show|fake_payment|fake_payment_issue)$']);
         self::assertSame('ROLE_USER', $config['security']['role_hierarchy']['ROLE_ADMIN']);
     }
 
@@ -222,10 +224,10 @@ final class SecurityTest extends WebTestCase
         $client = $this->creerClient();
 
         for ($i = 0; $i < 5; ++$i) {
-            $client->request('POST', '/inscription');
+            $client->request('POST', '/fr/inscription');
             self::assertResponseIsSuccessful();
         }
-        $client->request('POST', '/inscription');
+        $client->request('POST', '/fr/inscription');
 
         self::assertResponseStatusCodeSame(429);
         self::assertSelectorTextContains('body', 'Trop de tentatives');
@@ -234,10 +236,10 @@ final class SecurityTest extends WebTestCase
     public function testInscriptionRefuseeAvecOrigineEtrangere(): void
     {
         $client = $this->creerClient();
-        $crawler = $client->request('GET', '/inscription');
+        $crawler = $client->request('GET', '/fr/inscription');
         $valeurs = $crawler->selectButton('Créer mon compte')->form($this->donneesInscription())->getPhpValues();
 
-        $client->request('POST', '/inscription', $valeurs, [], ['HTTP_ORIGIN' => 'https://site-malveillant.example', 'HTTP_REFERER' => 'https://site-malveillant.example/', 'HTTP_SEC_FETCH_SITE' => 'cross-site']);
+        $client->request('POST', '/fr/inscription', $valeurs, [], ['HTTP_ORIGIN' => 'https://site-malveillant.example', 'HTTP_REFERER' => 'https://site-malveillant.example/', 'HTTP_SEC_FETCH_SITE' => 'cross-site']);
 
         self::assertResponseStatusCodeSame(422);
         self::assertNull(static::getContainer()->get(UserRepository::class)->findOneBy(['email' => 'camille@test.fr']));
@@ -246,11 +248,11 @@ final class SecurityTest extends WebTestCase
     public function testInjectionDeRolesRefusee(): void
     {
         $client = $this->creerClient();
-        $crawler = $client->request('GET', '/inscription');
+        $crawler = $client->request('GET', '/fr/inscription');
         $valeurs = $crawler->selectButton('Créer mon compte')->form($this->donneesInscription())->getPhpValues();
         $valeurs['registration_form']['roles'] = ['ROLE_ADMIN'];
 
-        $client->request('POST', '/inscription', $valeurs);
+        $client->request('POST', '/fr/inscription', $valeurs);
 
         $user = static::getContainer()->get(UserRepository::class)->findOneBy(['email' => 'camille@test.fr']);
         self::assertTrue(null === $user || !in_array('ROLE_ADMIN', $user->getRoles(), true));
@@ -262,10 +264,10 @@ final class SecurityTest extends WebTestCase
         $client = $this->creerClient();
         UserFactory::createOne(['email' => 'client@test.fr']);
 
-        $crawler = $client->request('GET', '/connexion');
+        $crawler = $client->request('GET', '/fr/connexion');
         $valeurs = $crawler->selectButton('Se connecter')->form(['_username' => 'client@test.fr', '_password' => UserFactory::DEMO_PASSWORD])->getPhpValues();
         $valeurs['_target_path'] = 'https://site-malveillant.example/';
-        $client->request('POST', '/connexion', $valeurs);
+        $client->request('POST', '/fr/connexion', $valeurs);
 
         self::assertResponseRedirects();
         self::assertStringNotContainsString('malveillant', (string) $client->getResponse()->headers->get('Location'));
@@ -276,7 +278,7 @@ final class SecurityTest extends WebTestCase
         $client = $this->creerClient();
         UserFactory::createOne(['email' => 'client@test.fr']);
 
-        $client->request('GET', '/connexion');
+        $client->request('GET', '/fr/connexion');
         $avant = $client->getCookieJar()->get('MOCKSESSID')?->getValue();
         $client->submitForm('Se connecter', ['_username' => 'client@test.fr', '_password' => UserFactory::DEMO_PASSWORD]);
         $apres = $client->getCookieJar()->get('MOCKSESSID')?->getValue();
@@ -305,9 +307,9 @@ final class SecurityTest extends WebTestCase
         $client = $this->creerClient();
         $client->loginUser(UserFactory::createOne());
 
-        $client->request('POST', '/deconnexion', ['_csrf_token' => 'invalide']);
+        $client->request('POST', '/fr/deconnexion', ['_csrf_token' => 'invalide']);
 
-        self::assertResponseRedirects('/');
+        self::assertResponseRedirects('/fr');
         $client->followRedirect();
         self::assertSelectorTextContains('.flash-error', 'déconnexion a été refusée');
     }
@@ -326,7 +328,7 @@ final class SecurityTest extends WebTestCase
 
     private function seConnecter(KernelBrowser $client, string $email, string $motDePasse): void
     {
-        $client->request('GET', '/connexion');
+        $client->request('GET', '/fr/connexion');
         $client->submitForm('Se connecter', ['_username' => $email, '_password' => $motDePasse]);
     }
 

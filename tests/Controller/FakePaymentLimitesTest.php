@@ -59,7 +59,7 @@ final class FakePaymentLimitesTest extends WebTestCase
     {
         [$order] = $this->commandeDuClient();
 
-        $this->client->request('POST', '/paiement/'.$this->id($order).'/hack');
+        $this->client->request('POST', '/fr/paiement/'.$this->id($order).'/hack');
 
         self::assertResponseStatusCodeSame(404, 'Seules les issues succes, echec et abandon sont routées.');
     }
@@ -68,7 +68,7 @@ final class FakePaymentLimitesTest extends WebTestCase
     {
         [$order, $produit] = $this->commandeDuClient();
 
-        $this->client->request('GET', '/paiement/'.$this->id($order).'/succes');
+        $this->client->request('GET', '/fr/paiement/'.$this->id($order).'/succes');
 
         self::assertResponseStatusCodeSame(405, 'Un paiement ne doit jamais se déclencher par un simple lien (GET).');
         self::assertSame('pending_payment', $this->etat($order, $produit)['status']);
@@ -79,23 +79,23 @@ final class FakePaymentLimitesTest extends WebTestCase
         $this->client->loginUser(UserFactory::createOne());
         $inconnu = (string) new UuidV7();
 
-        $this->client->request('GET', '/paiement/'.$inconnu);
+        $this->client->request('GET', '/fr/paiement/'.$inconnu);
         self::assertResponseStatusCodeSame(404);
 
-        $this->client->request('POST', '/paiement/'.$inconnu.'/succes');
+        $this->client->request('POST', '/fr/paiement/'.$inconnu.'/succes');
         self::assertResponseStatusCodeSame(404);
     }
 
     public function testProduitDepublieEntreTempsBloqueLePaiementEtRenvoieALaPasserelle(): void
     {
         [$order, $produit] = $this->commandeDuClient();
-        $crawler = $this->client->request('GET', '/paiement/'.$this->id($order));
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$this->id($order));
         $form = $crawler->selectButton('Simuler succès')->form();
         self::getContainer()->get('doctrine')->getConnection()->executeStatement('UPDATE product SET is_published = 0 WHERE id = ?', [$produit->getId()->toBinary()]);
 
         $this->client->submit($form);
 
-        self::assertResponseRedirects('/paiement/'.$this->id($order));
+        self::assertResponseRedirects('/fr/paiement/'.$this->id($order));
         self::assertEmailCount(0);
         $this->client->followRedirect();
         self::assertSelectorTextContains('.flash-error', 'plus disponible');
@@ -105,13 +105,13 @@ final class FakePaymentLimitesTest extends WebTestCase
     public function testProduitSupprimeEntreTempsBloqueLePaiementSansErreur500(): void
     {
         [$order, $produit] = $this->commandeDuClient();
-        $crawler = $this->client->request('GET', '/paiement/'.$this->id($order));
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$this->id($order));
         $form = $crawler->selectButton('Simuler succès')->form();
         self::getContainer()->get('doctrine')->getConnection()->executeStatement('DELETE FROM product WHERE id = ?', [$produit->getId()->toBinary()]);
 
         $this->client->submit($form);
 
-        self::assertResponseRedirects('/paiement/'.$this->id($order));
+        self::assertResponseRedirects('/fr/paiement/'.$this->id($order));
         self::assertEmailCount(0);
         $this->client->followRedirect();
         self::assertSelectorTextContains('.flash-error', 'n\'existe plus');
@@ -121,7 +121,7 @@ final class FakePaymentLimitesTest extends WebTestCase
     public function testEchecOuAbandonRejouesApresPaiementNeChangentRien(): void
     {
         [$order, $produit] = $this->commandeDuClient(10, 2);
-        $crawler = $this->client->request('GET', '/paiement/'.$this->id($order));
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$this->id($order));
         $succes = $crawler->selectButton('Simuler succès')->form();
         $echec = $crawler->selectButton('Simuler échec (fonds insuffisants)')->form();
         $abandon = $crawler->selectButton('Simuler abandon')->form();
@@ -130,7 +130,7 @@ final class FakePaymentLimitesTest extends WebTestCase
 
         foreach ([$echec, $abandon] as $form) {
             $this->client->submit($form);
-            self::assertResponseRedirects('/commande/'.$this->id($order));
+            self::assertResponseRedirects('/fr/commande/'.$this->id($order));
             $this->client->followRedirect();
             self::assertSelectorTextContains('.flash-info', 'n\'est plus en attente de paiement');
             self::assertSame(['status' => 'paid', 'stock' => 8], $this->etat($order, $produit), 'Une commande payée ne doit pas être annulée par un rejeu.');
@@ -140,7 +140,7 @@ final class FakePaymentLimitesTest extends WebTestCase
     public function testApresUnAbandonLeSuccesRejoueNeDecrementeRienNiNEnvoieDEmail(): void
     {
         [$order, $produit] = $this->commandeDuClient();
-        $crawler = $this->client->request('GET', '/paiement/'.$this->id($order));
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$this->id($order));
         $succes = $crawler->selectButton('Simuler succès')->form();
         $this->client->submit($crawler->selectButton('Simuler abandon')->form());
 

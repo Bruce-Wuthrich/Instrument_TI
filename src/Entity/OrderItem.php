@@ -39,11 +39,11 @@ class OrderItem
     private readonly ?string $productImage;
 
     #[ORM\Column(type: Types::INTEGER)]
-    #[Assert\Positive(message: 'Le prix unitaire doit être strictement positif.')]
+    #[Assert\Positive(message: 'validation.order_item_price_positive')]
     private readonly int $unitPriceInCents;
 
     #[ORM\Column(type: Types::INTEGER)]
-    #[Assert\Positive(message: 'La quantité doit être strictement positive.')]
+    #[Assert\Positive(message: 'validation.order_item_quantity_positive')]
     private readonly int $quantity;
 
     public function __construct(

@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Commande du {{ order.createdAt|date('d/m/Y') }}{% endblock %}
+{% block title %}{{ 'order.title'|trans({date: order.createdAt|date('d/m/Y')}) }}{% endblock %}
 
 {% macro address(a) %}
     <p>
@@ -15,18 +15,18 @@
 {% endmacro %}
 
 {% block body %}
-    <h1>Commande du {{ order.createdAt|date('d/m/Y à H:i') }}</h1>
-    <p>Statut : <strong>{{ order.status.label }}</strong></p>
+    <h1>{{ 'order.heading'|trans({date: order.createdAt|date('d/m/Y'), time: order.createdAt|date('H:i')}) }}</h1>
+    <p>{{ 'order.status_label'|trans }} <strong>{{ order.status|trans }}</strong></p>
 
     <section class="panel">
-        <h2>Articles</h2>
+        <h2>{{ 'order.items'|trans }}</h2>
         <table class="cart-table">
             <thead>
                 <tr>
-                    <th scope="col">Article</th>
-                    <th scope="col">Prix unitaire</th>
-                    <th scope="col">Quantité</th>
-                    <th scope="col">Sous-total</th>
+                    <th scope="col">{{ 'common.article'|trans }}</th>
+                    <th scope="col">{{ 'common.unit_price'|trans }}</th>
+                    <th scope="col">{{ 'common.quantity'|trans }}</th>
+                    <th scope="col">{{ 'common.subtotal'|trans }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -40,25 +40,25 @@
                 {% endfor %}
             </tbody>
         </table>
-        <p class="cart-total">Total TTC : <strong>{{ order.totalInCents|price }}</strong></p>
+        <p class="cart-total">{{ 'common.total_incl_tax'|trans }} <strong>{{ order.totalInCents|price }}</strong></p>
     </section>
 
     <section class="panel">
-        <h2>Livraison</h2>
+        <h2>{{ 'order.shipping'|trans }}</h2>
         {{ _self.address(order.shippingAddress) }}
-        <h2>Facturation</h2>
+        <h2>{{ 'order.billing'|trans }}</h2>
         {{ _self.address(order.billingAddress) }}
     </section>
 
     {% if is_granted('ORDER_PAY', order) %}
         {% if fake_payment_enabled %}
             <p>
-                <a class="button" href="{{ path('app_fake_payment', {id: order.id.toRfc4122}) }}">Payer</a>
+                <a class="button" href="{{ path('app_fake_payment', {id: order.id.toRfc4122}) }}">{{ 'order.pay'|trans }}</a>
             </p>
         {% else %}
-            <p class="muted">Le paiement en ligne n'est pas disponible pour le moment.</p>
+            <p class="muted">{{ 'order.payment_unavailable'|trans }}</p>
         {% endif %}
     {% endif %}
 
-    <p><a href="{{ path('app_account') }}">Retour à mon compte</a></p>
+    <p><a href="{{ path('app_account') }}">{{ 'order.back_to_account'|trans }}</a></p>
 {% endblock %}

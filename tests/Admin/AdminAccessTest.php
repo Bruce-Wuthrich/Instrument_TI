@@ -35,7 +35,7 @@ final class AdminAccessTest extends AbstractAdminTestCase
 
         $client->request('GET', $url);
 
-        self::assertResponseRedirects('/connexion', null, 'Un anonyme doit être renvoyé vers la connexion : '.$url);
+        self::assertResponseRedirects('/fr/connexion', null, 'Un anonyme doit être renvoyé vers la connexion : '.$url);
     }
 
     #[DataProvider('pagesDeListe')]
@@ -67,7 +67,7 @@ final class AdminAccessTest extends AbstractAdminTestCase
 
         $client->request('POST', '/admin/commandes/'.$this->uuid($order).'/transition/ship', ['_token' => 'x']);
 
-        self::assertResponseRedirects('/connexion');
+        self::assertResponseRedirects('/fr/connexion');
     }
 
     public function testAdministrateurAccedeAuTableauDeBordEtAuxListes(): void

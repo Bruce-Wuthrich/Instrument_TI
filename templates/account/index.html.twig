@@ -1,36 +1,36 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Mon compte{% endblock %}
+{% block title %}{{ 'account.title'|trans }}{% endblock %}
 
 {% block body %}
-    <h1>Mon compte</h1>
+    <h1>{{ 'account.title'|trans }}</h1>
 
     <section class="panel">
         <p><strong>{{ app.user.firstName }} {{ app.user.lastName }}</strong></p>
         <p>{{ app.user.userIdentifier }}</p>
     </section>
 
-    <h2>Mes commandes</h2>
+    <h2>{{ 'account.orders'|trans }}</h2>
     <section class="panel">
         {% if orders is empty %}
-            <p class="muted">Vous n'avez pas encore passé de commande.</p>
+            <p class="muted">{{ 'account.no_orders'|trans }}</p>
         {% else %}
             <table class="cart-table">
                 <thead>
                     <tr>
-                        <th scope="col">Date</th>
-                        <th scope="col">Statut</th>
-                        <th scope="col">Total</th>
-                        <th scope="col"><span class="visually-hidden">Détail</span></th>
+                        <th scope="col">{{ 'account.date'|trans }}</th>
+                        <th scope="col">{{ 'account.status'|trans }}</th>
+                        <th scope="col">{{ 'account.total'|trans }}</th>
+                        <th scope="col"><span class="visually-hidden">{{ 'account.detail'|trans }}</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for order in orders %}
                         <tr>
                             <td>{{ order.createdAt|date('d/m/Y H:i') }}</td>
-                            <td>{{ order.status.label }}</td>
+                            <td>{{ order.status|trans }}</td>
                             <td>{{ order.totalInCents|price }}</td>
-                            <td><a href="{{ path('app_order_show', {id: order.id.toRfc4122}) }}">Voir</a></td>
+                            <td><a href="{{ path('app_order_show', {id: order.id.toRfc4122}) }}">{{ 'account.view'|trans }}</a></td>
                         </tr>
                     {% endfor %}
                 </tbody>

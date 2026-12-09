@@ -39,12 +39,12 @@ class Order
 
     /** @var Collection<int, OrderItem> */
     #[ORM\OneToMany(targetEntity: OrderItem::class, mappedBy: 'order', cascade: ['persist'], orphanRemoval: true)]
-    #[Assert\Count(min: 1, minMessage: 'Une commande doit contenir au moins une ligne.')]
+    #[Assert\Count(min: 1, minMessage: 'validation.order_lines_required')]
     private Collection $items;
 
     /** Total TTC en centimes, = somme des lignes ; figé une fois la commande créée. */
     #[ORM\Column(type: Types::INTEGER)]
-    #[Assert\PositiveOrZero(message: 'Le total ne peut pas être négatif.')]
+    #[Assert\PositiveOrZero(message: 'validation.order_total_negative')]
     private int $totalInCents = 0;
 
     #[ORM\Column(type: Types::STRING, length: 3, options: ['fixed' => true])]

@@ -140,7 +140,7 @@ final class OrderPlacerLimitesTest extends KernelTestCase
             self::fail('OrderBlockedException attendue.');
         } catch (OrderBlockedException $e) {
             self::assertNotEmpty($e->messages);
-            self::assertStringContainsString('20 000 000', $e->messages[0]);
+            self::assertStringContainsString('20 000 000', $e->messages[0]->trans(self::getContainer()->get('translator')));
             self::assertSame(0, $this->nombreDeCommandes(), 'Aucune commande ne doit être persistée.');
             self::assertSame(5, $this->cart->getTotalQuantity(), 'Le panier doit être conservé.');
             self::assertNull(

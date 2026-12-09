@@ -1,0 +1,11 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ 'error.title_404'|trans }}{% endblock %}
+
+{% block body %}
+    <section class="auth-card panel">
+        <h1>{{ 'error.title_404'|trans }}</h1>
+        <p>{{ 'error.message_404'|trans }}</p>
+        <p><a href="{{ path('app_home') }}">{{ 'common.back_to_home'|trans }}</a></p>
+    </section>
+{% endblock %}

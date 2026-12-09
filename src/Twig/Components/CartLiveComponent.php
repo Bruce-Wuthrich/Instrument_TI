@@ -6,6 +6,8 @@ namespace App\Twig\Components;
 
 use App\Dto\CartLine;
 use App\Service\CartService;
+use Symfony\Component\Translation\TranslatableMessage;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\UX\LiveComponent\Attribute\AsLiveComponent;
 use Symfony\UX\LiveComponent\Attribute\LiveAction;
 use Symfony\UX\LiveComponent\Attribute\LiveArg;
@@ -31,7 +33,11 @@ final class CartLiveComponent
     #[LiveProp(writable: true)]
     public array $quantities = [];
 
-    /** @var list<string> */
+    /**
+     * Messages déjà traduits (dans la langue de la requête).
+     *
+     * @var list<string>
+     */
     #[LiveProp]
     public array $notices = [];
 
@@ -43,8 +49,10 @@ final class CartLiveComponent
     /** Vrai si une action a déjà resynchronisé `quantities` avec la session durant cette requête. */
     private bool $actionDone = false;
 
-    public function __construct(private readonly CartService $cart)
-    {
+    public function __construct(
+        private readonly CartService $cart,
+        private readonly TranslatorInterface $translator,
+    ) {
     }
 
     /** @return list<CartLine> */
@@ -96,7 +104,7 @@ final class CartLiveComponent
             $changed = true;
             $effective = $this->cart->setQuantity($id, (int) $posted);
             if ($effective > 0 && $effective < (int) $posted) {
-                $this->notices[] = 'Quantité réduite au stock disponible.';
+                $this->notices[] = $this->translator->trans('cart.notice.reduced_to_stock');
             }
         }
         if ($changed) {
@@ -138,7 +146,7 @@ final class CartLiveComponent
         $before = $this->currentQuantity($id);
         $effective = $this->cart->setQuantity($id, $before + $delta);
         if ($delta > 0 && $before > 0 && $effective <= $before) {
-            $this->notices[] = 'Stock maximal atteint pour cet article.';
+            $this->notices[] = $this->translator->trans('cart.notice.max_stock');
         }
         $this->finishAction();
     }
@@ -164,7 +172,10 @@ final class CartLiveComponent
     private function load(): void
     {
         $this->lines = $this->cart->getItems();
-        $this->notices = array_merge($this->notices, $this->cart->consumeNotices());
+        $this->notices = array_merge(
+            $this->notices,
+            array_map(fn (TranslatableMessage $notice): string => $notice->trans($this->translator), $this->cart->consumeNotices()),
+        );
         $this->quantities = [];
         $this->totalInCents = 0;
         foreach ($this->lines as $line) {

@@ -61,7 +61,7 @@ final class FakePaymentTest extends WebTestCase
 
     private function cliquer(Order $order, string $libelle): void
     {
-        $crawler = $this->client->request('GET', '/paiement/'.$this->id($order));
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$this->id($order));
         self::assertResponseIsSuccessful();
         $this->client->submit($crawler->selectButton($libelle)->form());
     }
@@ -73,10 +73,10 @@ final class FakePaymentTest extends WebTestCase
         $this->client->loginUser($user);
         $this->ajouterAuPanier($produit, 2);
 
-        $crawler = $this->client->request('GET', '/commande');
+        $crawler = $this->client->request('GET', '/fr/commande');
         $empreinte = $crawler->filter('input[name="checkout[cartFingerprint]"]')->attr('value');
         $adresse = ['firstName' => 'Grace', 'lastName' => 'Hopper', 'company' => '', 'street' => '1 rue du Violon', 'streetComplement' => '', 'postalCode' => '75001', 'city' => 'Paris', 'countryCode' => 'FR', 'phone' => ''];
-        $this->client->request('POST', '/commande', ['checkout' => ['_token' => 'csrf-token', 'shipping' => $adresse, 'billingSameAsShipping' => '1', 'billing' => $adresse, 'cartFingerprint' => $empreinte]]);
+        $this->client->request('POST', '/fr/commande', ['checkout' => ['_token' => 'csrf-token', 'shipping' => $adresse, 'billingSameAsShipping' => '1', 'billing' => $adresse, 'cartFingerprint' => $empreinte]]);
         self::assertResponseRedirects();
         $crawler = $this->client->followRedirect();
         self::assertSelectorExists('a.button', 'Le bouton Payer doit être proposé.');
@@ -113,7 +113,7 @@ final class FakePaymentTest extends WebTestCase
 
         $this->cliquer($order, 'Simuler succès');
 
-        self::assertResponseRedirects('/commande/'.$this->id($order), null);
+        self::assertResponseRedirects('/fr/commande/'.$this->id($order), null);
         self::assertEmailCount(1);
         $etat = $this->etat($order, $produit);
         self::assertSame('paid', $etat['status']);
@@ -155,9 +155,9 @@ final class FakePaymentTest extends WebTestCase
     {
         [$order, $produit] = $this->commandeDuClient();
 
-        $this->client->request('POST', '/paiement/'.$this->id($order).'/succes', ['_token' => 'falsifie']);
+        $this->client->request('POST', '/fr/paiement/'.$this->id($order).'/succes', ['_token' => 'falsifie']);
 
-        self::assertResponseRedirects('/paiement/'.$this->id($order));
+        self::assertResponseRedirects('/fr/paiement/'.$this->id($order));
         self::assertEmailCount(0);
         $this->client->followRedirect();
         self::assertSelectorTextContains('.flash-error', 'Jeton de sécurité invalide');
@@ -169,7 +169,7 @@ final class FakePaymentTest extends WebTestCase
     {
         [$order, $produit] = $this->commandeDuClient();
 
-        $this->client->request('POST', '/paiement/'.$this->id($order).'/abandon');
+        $this->client->request('POST', '/fr/paiement/'.$this->id($order).'/abandon');
 
         self::assertSame('pending_payment', $this->etat($order, $produit)['status']);
     }
@@ -177,10 +177,10 @@ final class FakePaymentTest extends WebTestCase
     public function testJetonDUneAutreIssueEstRefuse(): void
     {
         [$order, $produit] = $this->commandeDuClient();
-        $crawler = $this->client->request('GET', '/paiement/'.$this->id($order));
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$this->id($order));
         $tokenAbandon = $crawler->selectButton('Simuler abandon')->form()->get('_token')->getValue();
 
-        $this->client->request('POST', '/paiement/'.$this->id($order).'/succes', ['_token' => $tokenAbandon]);
+        $this->client->request('POST', '/fr/paiement/'.$this->id($order).'/succes', ['_token' => $tokenAbandon]);
 
         self::assertSame('pending_payment', $this->etat($order, $produit)['status'], 'Le jeton d\'une issue ne doit pas valider une autre issue.');
         self::assertEmailCount(0);
@@ -191,10 +191,10 @@ final class FakePaymentTest extends WebTestCase
         [$order, $produit] = $this->commandeDuClient();
         $this->client->loginUser(UserFactory::createOne());
 
-        $this->client->request('GET', '/paiement/'.$this->id($order));
+        $this->client->request('GET', '/fr/paiement/'.$this->id($order));
         self::assertResponseStatusCodeSame(404);
 
-        $this->client->request('POST', '/paiement/'.$this->id($order).'/succes', ['_token' => 'x']);
+        $this->client->request('POST', '/fr/paiement/'.$this->id($order).'/succes', ['_token' => 'x']);
         self::assertResponseStatusCodeSame(404);
         self::assertSame('pending_payment', $this->etat($order, $produit)['status']);
     }
@@ -204,20 +204,20 @@ final class FakePaymentTest extends WebTestCase
         [$order, $produit] = $this->commandeDuClient();
         $this->client->loginUser(UserFactory::new()->admin()->create());
 
-        $this->client->request('GET', '/paiement/'.$this->id($order));
+        $this->client->request('GET', '/fr/paiement/'.$this->id($order));
 
-        self::assertResponseRedirects('/commande/'.$this->id($order), null, 'L\'admin peut consulter mais pas payer.');
+        self::assertResponseRedirects('/fr/commande/'.$this->id($order), null, 'L\'admin peut consulter mais pas payer.');
         self::assertSame('pending_payment', $this->etat($order, $produit)['status']);
     }
 
     public function testAnonymeRedirigeVersLaConnexion(): void
     {
         $order = OrderFactory::createOne();
-        $this->client->request('GET', '/paiement/'.$this->id($order));
-        self::assertResponseRedirects('/connexion');
+        $this->client->request('GET', '/fr/paiement/'.$this->id($order));
+        self::assertResponseRedirects('/fr/connexion');
 
-        $this->client->request('POST', '/paiement/'.$this->id($order).'/succes');
-        self::assertResponseRedirects('/connexion');
+        $this->client->request('POST', '/fr/paiement/'.$this->id($order).'/succes');
+        self::assertResponseRedirects('/fr/connexion');
     }
 
     public function testCommandePayeeRedirigeVersLeRecapitulatif(): void
@@ -225,9 +225,9 @@ final class FakePaymentTest extends WebTestCase
         [$order, $produit] = $this->commandeDuClient();
         $this->cliquer($order, 'Simuler succès');
 
-        $this->client->request('GET', '/paiement/'.$this->id($order));
+        $this->client->request('GET', '/fr/paiement/'.$this->id($order));
 
-        self::assertResponseRedirects('/commande/'.$this->id($order));
+        self::assertResponseRedirects('/fr/commande/'.$this->id($order));
         $this->client->followRedirect();
         self::assertSelectorTextContains('.flash-info', 'n\'est plus en attente de paiement');
         self::assertSame(8, $this->etat($order, $produit)['stock']);
@@ -236,7 +236,7 @@ final class FakePaymentTest extends WebTestCase
     public function testRejeuDuPostDeSuccesNeDecrementePasDeuxFoisNiNEnvoieDeSecondEmail(): void
     {
         [$order, $produit] = $this->commandeDuClient(10, 2);
-        $crawler = $this->client->request('GET', '/paiement/'.$this->id($order));
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$this->id($order));
         $form = $crawler->selectButton('Simuler succès')->form();
         $this->client->submit($form);
         self::assertEmailCount(1);
@@ -244,7 +244,7 @@ final class FakePaymentTest extends WebTestCase
 
         $this->client->submit($form);
 
-        self::assertResponseRedirects('/commande/'.$this->id($order));
+        self::assertResponseRedirects('/fr/commande/'.$this->id($order));
         self::assertEmailCount(0, message: 'Le rejeu ne doit envoyer aucun second email.');
         $this->client->followRedirect();
         self::assertSelectorTextContains('.flash-info', 'n\'est plus en attente de paiement');
@@ -258,21 +258,21 @@ final class FakePaymentTest extends WebTestCase
         $order = OrderFactory::new()->cancelled()->create(['customer' => $user]);
         $this->client->loginUser($user);
 
-        $this->client->request('GET', '/paiement/'.$this->id($order));
+        $this->client->request('GET', '/fr/paiement/'.$this->id($order));
 
-        self::assertResponseRedirects('/commande/'.$this->id($order));
+        self::assertResponseRedirects('/fr/commande/'.$this->id($order));
     }
 
     public function testStockEpuiseEntreTempsRenvoieALaPasserelleAvecMessage(): void
     {
         [$order, $produit] = $this->commandeDuClient(10, 3);
-        $crawler = $this->client->request('GET', '/paiement/'.$this->id($order));
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$this->id($order));
         $form = $crawler->selectButton('Simuler succès')->form();
         self::getContainer()->get('doctrine')->getConnection()->executeStatement('UPDATE product SET stock = 1 WHERE id = ?', [$produit->getId()->toBinary()]);
 
         $this->client->submit($form);
 
-        self::assertResponseRedirects('/paiement/'.$this->id($order));
+        self::assertResponseRedirects('/fr/paiement/'.$this->id($order));
         self::assertEmailCount(0);
         $this->client->followRedirect();
         self::assertSelectorExists('.flash-error', 'Le motif de blocage doit être affiché.');
@@ -284,13 +284,13 @@ final class FakePaymentTest extends WebTestCase
     public function testBoutonPayerVisibleSeulementPourLeProprietaireEnAttente(): void
     {
         [$order] = $this->commandeDuClient();
-        $this->client->request('GET', '/commande/'.$this->id($order));
-        self::assertSelectorExists('a.button[href="/paiement/'.$this->id($order).'"]', 'Le propriétaire voit Payer.');
+        $this->client->request('GET', '/fr/commande/'.$this->id($order));
+        self::assertSelectorExists('a.button[href="/fr/paiement/'.$this->id($order).'"]', 'Le propriétaire voit Payer.');
 
         $this->client->loginUser(UserFactory::new()->admin()->create());
-        $this->client->request('GET', '/commande/'.$this->id($order));
+        $this->client->request('GET', '/fr/commande/'.$this->id($order));
         self::assertResponseIsSuccessful();
-        self::assertSelectorNotExists('a.button[href^="/paiement/"]', 'Un admin non propriétaire ne voit pas Payer.');
+        self::assertSelectorNotExists('a.button[href^="/fr/paiement/"]', 'Un admin non propriétaire ne voit pas Payer.');
     }
 
     public function testBoutonPayerAbsentPourUneCommandePayeeOuAnnulee(): void
@@ -299,9 +299,9 @@ final class FakePaymentTest extends WebTestCase
         $this->client->loginUser($user);
         foreach (['paid', 'cancelled', 'shipped', 'refunded'] as $etat) {
             $order = OrderFactory::new()->$etat()->create(['customer' => $user]);
-            $this->client->request('GET', '/commande/'.$this->id($order));
+            $this->client->request('GET', '/fr/commande/'.$this->id($order));
             self::assertResponseIsSuccessful();
-            self::assertSelectorNotExists('a.button[href^="/paiement/"]', sprintf('Pas de bouton Payer pour une commande %s.', $etat));
+            self::assertSelectorNotExists('a.button[href^="/fr/paiement/"]', sprintf('Pas de bouton Payer pour une commande %s.', $etat));
         }
     }
 }

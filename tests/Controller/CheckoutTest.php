@@ -61,7 +61,7 @@ final class CheckoutTest extends WebTestCase
     /** Lit l'empreinte du formulaire affiché. */
     private function empreinte(): string
     {
-        $crawler = $this->client->request('GET', '/commande');
+        $crawler = $this->client->request('GET', '/fr/commande');
         self::assertResponseIsSuccessful();
 
         return $crawler->filter('input[name="checkout[cartFingerprint]"]')->attr('value');
@@ -81,7 +81,7 @@ final class CheckoutTest extends WebTestCase
         if (array_key_exists('billingSameAsShipping', $surcharge) && null === $surcharge['billingSameAsShipping']) {
             unset($donnees['billingSameAsShipping']);
         }
-        $this->client->request('POST', '/commande', ['checkout' => $donnees]);
+        $this->client->request('POST', '/fr/commande', ['checkout' => $donnees]);
     }
 
     private function connecte(?User $user = null): User
@@ -98,13 +98,13 @@ final class CheckoutTest extends WebTestCase
         $user = UserFactory::createOne(['email' => 'ada@test.fr']);
         $this->ajouterAuPanier($p, 2);
 
-        $this->client->request('GET', '/commande');
-        self::assertResponseRedirects('/connexion', null, 'Un anonyme doit être renvoyé vers la connexion.');
+        $this->client->request('GET', '/fr/commande');
+        self::assertResponseRedirects('/fr/connexion', null, 'Un anonyme doit être renvoyé vers la connexion.');
 
-        $this->client->request('GET', '/connexion');
+        $this->client->request('GET', '/fr/connexion');
         $this->client->submitForm('Se connecter', ['_username' => 'ada@test.fr', '_password' => UserFactory::DEMO_PASSWORD]);
         self::assertResponseRedirects();
-        self::assertStringEndsWith('/commande', (string) $this->client->getResponse()->headers->get('Location'), 'Le retour doit mener à /commande.');
+        self::assertStringEndsWith('/fr/commande', (string) $this->client->getResponse()->headers->get('Location'), 'Le retour doit mener à /commande.');
 
         $crawler = $this->client->followRedirect();
         self::assertResponseIsSuccessful();
@@ -116,9 +116,9 @@ final class CheckoutTest extends WebTestCase
     {
         $this->connecte();
 
-        $this->client->request('GET', '/commande');
+        $this->client->request('GET', '/fr/commande');
 
-        self::assertResponseRedirects('/panier');
+        self::assertResponseRedirects('/fr/panier');
     }
 
     public function testLeFormulaireAffichePrenomEtNomDuClient(): void
@@ -126,7 +126,7 @@ final class CheckoutTest extends WebTestCase
         $this->connecte(UserFactory::createOne(['firstName' => 'Julien', 'lastName' => 'Client']));
         $this->ajouterAuPanier($this->produit());
 
-        $this->client->request('GET', '/commande');
+        $this->client->request('GET', '/fr/commande');
 
         self::assertResponseIsSuccessful();
         self::assertSame('Julien', $this->client->getCrawler()->filter('input[name="checkout[shipping][firstName]"]')->attr('value'));
@@ -154,7 +154,7 @@ final class CheckoutTest extends WebTestCase
         self::assertSame($user->getId()->toRfc4122(), $order->getCustomer()->getId()->toRfc4122());
         self::assertSame(OrderStatus::PendingPayment, $order->getStatus());
 
-        $this->client->request('GET', '/panier');
+        $this->client->request('GET', '/fr/panier');
         self::assertSelectorTextContains('.cart', 'Votre panier est vide', 'Le panier doit être vidé.');
     }
 
@@ -177,7 +177,7 @@ final class CheckoutTest extends WebTestCase
 
         $this->soumettre();
 
-        self::assertResponseRedirects('/panier', null, 'Pas d\'erreur 500 : retour au panier.');
+        self::assertResponseRedirects('/fr/panier', null, 'Pas d\'erreur 500 : retour au panier.');
         self::assertSame(0, $this->nombreDeCommandes());
         $crawler = $this->client->followRedirect();
         self::assertResponseIsSuccessful();
@@ -263,7 +263,7 @@ final class CheckoutTest extends WebTestCase
 
         $this->soumettre([], $empreinte);
 
-        self::assertResponseRedirects('/commande');
+        self::assertResponseRedirects('/fr/commande');
         self::assertSame(0, $this->nombreDeCommandes());
         $this->client->followRedirect();
         self::assertSelectorExists('.flash-warning', 'Un avertissement doit expliquer la modification du panier.');
@@ -274,7 +274,7 @@ final class CheckoutTest extends WebTestCase
         $order = OrderFactory::createOne();
         $this->connecte();
 
-        $this->client->request('GET', '/commande/'.$order->getId()->toRfc4122());
+        $this->client->request('GET', '/fr/commande/'.$order->getId()->toRfc4122());
 
         self::assertResponseStatusCodeSame(404);
     }
@@ -284,7 +284,7 @@ final class CheckoutTest extends WebTestCase
         $user = $this->connecte();
         $order = OrderFactory::createOne(['customer' => $user]);
 
-        $this->client->request('GET', '/commande/'.$order->getId()->toRfc4122());
+        $this->client->request('GET', '/fr/commande/'.$order->getId()->toRfc4122());
 
         self::assertResponseIsSuccessful();
     }
@@ -294,7 +294,7 @@ final class CheckoutTest extends WebTestCase
         $order = OrderFactory::createOne();
         $this->connecte(UserFactory::new()->admin()->create());
 
-        $this->client->request('GET', '/commande/'.$order->getId()->toRfc4122());
+        $this->client->request('GET', '/fr/commande/'.$order->getId()->toRfc4122());
 
         self::assertResponseIsSuccessful();
     }
@@ -303,19 +303,19 @@ final class CheckoutTest extends WebTestCase
     {
         $order = OrderFactory::createOne();
 
-        $this->client->request('GET', '/commande/'.$order->getId()->toRfc4122());
+        $this->client->request('GET', '/fr/commande/'.$order->getId()->toRfc4122());
 
-        self::assertResponseRedirects('/connexion');
+        self::assertResponseRedirects('/fr/connexion');
     }
 
     public function testUuidMalFormeRenvoie404(): void
     {
         $this->connecte();
 
-        $this->client->request('GET', '/commande/pas-un-uuid');
+        $this->client->request('GET', '/fr/commande/pas-un-uuid');
         self::assertResponseStatusCodeSame(404);
 
-        $this->client->request('GET', '/commande/00000000-0000-4000-8000-000000000000');
+        $this->client->request('GET', '/fr/commande/00000000-0000-4000-8000-000000000000');
         self::assertResponseStatusCodeSame(404, 'Un UUID bien formé mais inconnu ou non v7 doit renvoyer 404.');
     }
 
@@ -323,10 +323,10 @@ final class CheckoutTest extends WebTestCase
     {
         $this->ajouterAuPanier($this->produit());
 
-        $crawler = $this->client->request('GET', '/panier');
+        $crawler = $this->client->request('GET', '/fr/panier');
 
-        self::assertSelectorExists('a[href="/commande"]');
-        self::assertSame('Commander', trim($crawler->filter('a[href="/commande"]')->text()));
+        self::assertSelectorExists('a[href="/fr/commande"]');
+        self::assertSame('Commander', trim($crawler->filter('a[href="/fr/commande"]')->text()));
     }
 
     public function testMesCommandesNeListeQueCellesDuClient(): void
@@ -336,11 +336,11 @@ final class CheckoutTest extends WebTestCase
         OrderFactory::new()->paid()->create(['customer' => $user]);
         $autre = OrderFactory::createOne();
 
-        $crawler = $this->client->request('GET', '/compte');
+        $crawler = $this->client->request('GET', '/fr/compte');
 
         self::assertResponseIsSuccessful();
         self::assertCount(2, $crawler->filter('.cart-table tbody tr'), 'Seules les 2 commandes du client doivent apparaître.');
-        self::assertSelectorNotExists('a[href="/commande/'.$autre->getId()->toRfc4122().'"]');
+        self::assertSelectorNotExists('a[href="/fr/commande/'.$autre->getId()->toRfc4122().'"]');
         self::assertStringContainsString('Payée', $crawler->filter('.cart-table')->text());
     }
 
@@ -348,7 +348,7 @@ final class CheckoutTest extends WebTestCase
     {
         $this->connecte();
 
-        $this->client->request('GET', '/compte');
+        $this->client->request('GET', '/fr/compte');
 
         self::assertSelectorTextContains('body', 'Vous n\'avez pas encore passé de commande.');
     }

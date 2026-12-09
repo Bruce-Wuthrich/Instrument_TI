@@ -24,7 +24,9 @@ trait ActionLiveTrait
         self::assertCount(1, $noeud, sprintf('Composant %s introuvable sur %s.', $composant, $pageUrl));
 
         $propsHtml = json_decode($noeud->attr('data-live-props-value'), true, flags: JSON_THROW_ON_ERROR);
-        $url = '/_components/'.$composant.($action ? '/'.$action : '');
+        // L'URL Live porte la langue de la page : on la lit dans l'attribut généré (ADR 0006).
+        $urlLive = (string) $noeud->attr('data-live-url-value');
+        $url = rtrim((string) parse_url($urlLive, PHP_URL_PATH), '/').($action ? '/'.$action : '');
         $enTetes ??= [
             'HTTP_X-Requested-With' => 'XMLHttpRequest',
             'HTTP_ACCEPT' => 'application/vnd.live-component+html',
@@ -38,7 +40,7 @@ trait ActionLiveTrait
     /** Ajoute `$quantite` exemplaires du produit au panier de session du client. */
     private function ajouterAuPanier(Product $produit, int $quantite = 1): void
     {
-        $this->actionLive('/produit/'.$produit->getId()->toRfc4122(), 'AddToCartButtonComponent', 'add', updated: ['quantity' => $quantite]);
+        $this->actionLive('/fr/produit/'.$produit->getId()->toRfc4122(), 'AddToCartButtonComponent', 'add', updated: ['quantity' => $quantite]);
         self::assertResponseIsSuccessful('L\'ajout au panier doit réussir.');
     }
 }

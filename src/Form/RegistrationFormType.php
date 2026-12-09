@@ -19,14 +19,14 @@ final class RegistrationFormType extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
-            ->add('firstName', TextType::class, ['label' => 'Prénom', 'attr' => ['autocomplete' => 'given-name']])
-            ->add('lastName', TextType::class, ['label' => 'Nom', 'attr' => ['autocomplete' => 'family-name']])
-            ->add('email', EmailType::class, ['label' => 'Email', 'attr' => ['autocomplete' => 'email']])
+            ->add('firstName', TextType::class, ['label' => 'form.first_name', 'attr' => ['autocomplete' => 'given-name']])
+            ->add('lastName', TextType::class, ['label' => 'form.last_name', 'attr' => ['autocomplete' => 'family-name']])
+            ->add('email', EmailType::class, ['label' => 'form.email', 'attr' => ['autocomplete' => 'email']])
             ->add('plainPassword', RepeatedType::class, [
                 'type' => PasswordType::class,
-                'first_options' => ['label' => 'Mot de passe', 'attr' => ['autocomplete' => 'new-password']],
-                'second_options' => ['label' => 'Confirmer le mot de passe', 'attr' => ['autocomplete' => 'new-password']],
-                'invalid_message' => 'Les deux mots de passe ne sont pas identiques.',
+                'first_options' => ['label' => 'form.password', 'attr' => ['autocomplete' => 'new-password']],
+                'second_options' => ['label' => 'form.password_confirm', 'attr' => ['autocomplete' => 'new-password']],
+                'invalid_message' => 'validation.password_mismatch',
             ]);
     }
 

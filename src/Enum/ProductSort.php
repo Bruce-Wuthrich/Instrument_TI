@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace App\Enum;
 
+use Symfony\Contracts\Translation\TranslatableInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
 /** Critères de tri du catalogue (valeur = paramètre `sort` de l'URL). */
-enum ProductSort: string
+enum ProductSort: string implements TranslatableInterface
 {
     case Newest = 'newest';
     case PriceAsc = 'price_asc';
     case PriceDesc = 'price_desc';
 
-    public function label(): string
+    /** Libellé traduit (`catalogue.sort.<valeur>`). */
+    public function trans(TranslatorInterface $translator, ?string $locale = null): string
     {
-        return match ($this) {
-            self::Newest => 'Nouveautés',
-            self::PriceAsc => 'Prix croissant',
-            self::PriceDesc => 'Prix décroissant',
-        };
+        return $translator->trans('catalogue.sort.'.$this->value, [], 'messages', $locale);
     }
 }

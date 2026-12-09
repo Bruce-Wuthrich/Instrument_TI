@@ -31,7 +31,7 @@ final class FakePaymentGateway implements PaymentGatewayInterface
         return match ($issue) {
             self::ISSUE_SUCCESS => PaymentResult::success($this->generateReference()),
             self::ISSUE_CANCEL => PaymentResult::cancelled(),
-            default => PaymentResult::failure('Paiement refusé : fonds insuffisants.'),
+            default => PaymentResult::failure('payment.declined'),
         };
     }
 

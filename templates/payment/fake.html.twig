@@ -1,36 +1,36 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Paiement sécurisé (simulation){% endblock %}
+{% block title %}{{ 'payment.title'|trans }}{% endblock %}
 
 {% block body %}
-    <h1>Banque Factice : paiement sécurisé</h1>
-    <p class="muted">Environnement de démonstration : aucune somme réelle n'est débitée.</p>
+    <h1>{{ 'payment.heading'|trans }}</h1>
+    <p class="muted">{{ 'payment.demo_notice'|trans }}</p>
 
     <section class="panel">
         <dl>
-            <dt>Référence de commande</dt>
+            <dt>{{ 'payment.order_reference'|trans }}</dt>
             <dd>{{ order.id.toRfc4122 }}</dd>
-            <dt>Montant à régler</dt>
+            <dt>{{ 'payment.amount_due'|trans }}</dt>
             <dd><strong>{{ order.totalInCents|price }}</strong></dd>
         </dl>
     </section>
 
     <section class="panel">
-        <h2>Simuler l'issue du paiement</h2>
+        <h2>{{ 'payment.simulate_heading'|trans }}</h2>
         {% set ref = order.id.toRfc4122 %}
         <form method="post" action="{{ path('app_fake_payment_issue', {id: ref, issue: 'succes'}) }}">
             <input type="hidden" name="_token" value="{{ csrf_token('fake_payment_succes_' ~ ref) }}">
-            <button type="submit" class="button">Simuler succès</button>
+            <button type="submit" class="button">{{ 'payment.simulate_success'|trans }}</button>
         </form>
         <form method="post" action="{{ path('app_fake_payment_issue', {id: ref, issue: 'echec'}) }}">
             <input type="hidden" name="_token" value="{{ csrf_token('fake_payment_echec_' ~ ref) }}">
-            <button type="submit" class="button">Simuler échec (fonds insuffisants)</button>
+            <button type="submit" class="button">{{ 'payment.simulate_failure'|trans }}</button>
         </form>
         <form method="post" action="{{ path('app_fake_payment_issue', {id: ref, issue: 'abandon'}) }}">
             <input type="hidden" name="_token" value="{{ csrf_token('fake_payment_abandon_' ~ ref) }}">
-            <button type="submit" class="button">Simuler abandon</button>
+            <button type="submit" class="button">{{ 'payment.simulate_cancel'|trans }}</button>
         </form>
     </section>
 
-    <p><a href="{{ path('app_order_show', {id: ref}) }}">Retour à la commande</a></p>
+    <p><a href="{{ path('app_order_show', {id: ref}) }}">{{ 'payment.back_to_order'|trans }}</a></p>
 {% endblock %}

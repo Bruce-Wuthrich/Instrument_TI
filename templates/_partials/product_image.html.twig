@@ -2,5 +2,5 @@
 {% if image is not null and image.imageFilename %}
     <img src="{{ ('/uploads/products/' ~ image.imageFilename)|imagine_filter(filter) }}" alt="{{ image.altText ?? alt }}" loading="lazy">
 {% else %}
-    <img src="{{ asset('images/placeholder.svg') }}" alt="Aucune image disponible" loading="lazy">
+    <img src="{{ asset('images/placeholder.svg') }}" alt="{{ 'common.no_image'|trans }}" loading="lazy">
 {% endif %}

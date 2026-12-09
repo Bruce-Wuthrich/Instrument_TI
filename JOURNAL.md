@@ -191,3 +191,24 @@ lancement de l etape 12
       je regarde si le ci est vert
       je commit
 et je pull request 
+
+## etape 15
+branch feature_15_translate
+
+##
+claude 
+lance l etape traduction 
+
+  Adresses:     Préfixe d'URL (Recommandé)
+  Catalogue:    Interface + catalogue
+  Back-office:  Non, français seul (Recommandé)
+  Langues:      EN, ES et NL d'un coup (Recommandé)
+
+
+  Chemins:      Traduits
+  Racine:       Langue du navigateur + 404 (Recommandé)
+  Back-office:  Onglets fixes par langue
+  Autres:       Oui, tout accepter
+  on fini plus tot  j ai arreter claude il ecrit dans memory ou il sait arreter
+  je continue plus tard 
+  je commit

@@ -32,7 +32,7 @@ final class CartTest extends WebTestCase
 
     public function testPanierVideAccessibleEnAnonyme(): void
     {
-        $this->client->request('GET', '/panier');
+        $this->client->request('GET', '/fr/panier');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.cart', 'Votre panier est vide', 'Le message de panier vide doit s\'afficher.');
@@ -42,7 +42,7 @@ final class CartTest extends WebTestCase
     {
         $p = $this->produit();
 
-        $this->client->request('GET', '/produit/'.$p->getId()->toRfc4122());
+        $this->client->request('GET', '/fr/produit/'.$p->getId()->toRfc4122());
 
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('.add-to-cart button[data-live-action-param="add"]');
@@ -53,7 +53,7 @@ final class CartTest extends WebTestCase
     {
         $p = $this->produit(['stock' => 0]);
 
-        $this->client->request('GET', '/produit/'.$p->getId()->toRfc4122());
+        $this->client->request('GET', '/fr/produit/'.$p->getId()->toRfc4122());
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.add-to-cart', 'Rupture de stock');
@@ -64,14 +64,14 @@ final class CartTest extends WebTestCase
     public function testParcoursAjoutCompteurEtPagePanier(): void
     {
         $p = $this->produit(['name' => 'Violon parcours', 'priceInCents' => 1999]);
-        $url = '/produit/'.$p->getId()->toRfc4122();
+        $url = '/fr/produit/'.$p->getId()->toRfc4122();
 
         // le champ quantité est lié au prop writable : on l'envoie comme le ferait le navigateur
         $this->actionLive($url, 'AddToCartButtonComponent', 'add', updated: ['quantity' => 3], props: null);
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('ajouté(s) au panier', $this->client->getResponse()->getContent());
 
-        $crawler = $this->client->request('GET', '/panier');
+        $crawler = $this->client->request('GET', '/fr/panier');
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Violon parcours', $crawler->filter('.cart-table')->text());
         self::assertStringContainsString(
@@ -89,16 +89,16 @@ final class CartTest extends WebTestCase
     {
         $p = $this->produit(['stock' => 2]);
 
-        $this->actionLive('/produit/'.$p->getId()->toRfc4122(), 'AddToCartButtonComponent', 'add', updated: ['quantity' => 9]);
+        $this->actionLive('/fr/produit/'.$p->getId()->toRfc4122(), 'AddToCartButtonComponent', 'add', updated: ['quantity' => 9]);
 
         self::assertStringContainsString('stock disponible atteint', $this->client->getResponse()->getContent());
-        $crawler = $this->client->request('GET', '/panier');
+        $crawler = $this->client->request('GET', '/fr/panier');
         self::assertSame('2', $crawler->filter('.cart-qty input')->attr('value'));
     }
 
     private function remplirPanier(Product $p, int $quantite): void
     {
-        $this->actionLive('/produit/'.$p->getId()->toRfc4122(), 'AddToCartButtonComponent', 'add', updated: ['quantity' => $quantite]);
+        $this->actionLive('/fr/produit/'.$p->getId()->toRfc4122(), 'AddToCartButtonComponent', 'add', updated: ['quantity' => $quantite]);
         self::assertResponseIsSuccessful();
     }
 
@@ -108,11 +108,11 @@ final class CartTest extends WebTestCase
         $id = $p->getId()->toRfc4122();
         $this->remplirPanier($p, 2);
 
-        $this->actionLive('/panier', 'CartLiveComponent', 'increment', ['id' => $id]);
+        $this->actionLive('/fr/panier', 'CartLiveComponent', 'increment', ['id' => $id]);
         self::assertResponseIsSuccessful();
         self::assertSame('3', $this->client->getCrawler()->filter('.cart-qty input')->attr('value'));
 
-        $this->actionLive('/panier', 'CartLiveComponent', 'decrement', ['id' => $id]);
+        $this->actionLive('/fr/panier', 'CartLiveComponent', 'decrement', ['id' => $id]);
         self::assertSame('2', $this->client->getCrawler()->filter('.cart-qty input')->attr('value'));
     }
 
@@ -121,7 +121,7 @@ final class CartTest extends WebTestCase
         $p = $this->produit(['stock' => 2]);
         $this->remplirPanier($p, 2);
 
-        $this->actionLive('/panier', 'CartLiveComponent', 'increment', ['id' => $p->getId()->toRfc4122()]);
+        $this->actionLive('/fr/panier', 'CartLiveComponent', 'increment', ['id' => $p->getId()->toRfc4122()]);
 
         self::assertStringContainsString('Stock maximal atteint', $this->client->getResponse()->getContent());
         self::assertSame('2', $this->client->getCrawler()->filter('.cart-qty input')->attr('value'));
@@ -132,7 +132,7 @@ final class CartTest extends WebTestCase
         $p = $this->produit();
         $this->remplirPanier($p, 1);
 
-        $this->actionLive('/panier', 'CartLiveComponent', 'decrement', ['id' => $p->getId()->toRfc4122()]);
+        $this->actionLive('/fr/panier', 'CartLiveComponent', 'decrement', ['id' => $p->getId()->toRfc4122()]);
 
         self::assertStringContainsString('Votre panier est vide', $this->client->getResponse()->getContent());
     }
@@ -143,11 +143,11 @@ final class CartTest extends WebTestCase
         $id = $p->getId()->toRfc4122();
         $this->remplirPanier($p, 1);
 
-        $this->actionLive('/panier', 'CartLiveComponent', '', updated: ['quantities.'.$id => 3]);
+        $this->actionLive('/fr/panier', 'CartLiveComponent', '', updated: ['quantities.'.$id => 3]);
         self::assertResponseIsSuccessful();
         self::assertSame('3', $this->client->getCrawler()->filter('.cart-qty input')->attr('value'));
 
-        $this->actionLive('/panier', 'CartLiveComponent', '', updated: ['quantities.'.$id => 50]);
+        $this->actionLive('/fr/panier', 'CartLiveComponent', '', updated: ['quantities.'.$id => 50]);
         self::assertSame('4', $this->client->getCrawler()->filter('.cart-qty input')->attr('value'), 'La saisie doit être plafonnée au stock.');
     }
 
@@ -158,7 +158,7 @@ final class CartTest extends WebTestCase
         $this->remplirPanier($a, 1);
         $this->remplirPanier($b, 1);
 
-        $this->actionLive('/panier', 'CartLiveComponent', 'remove', ['id' => $a->getId()->toRfc4122()]);
+        $this->actionLive('/fr/panier', 'CartLiveComponent', 'remove', ['id' => $a->getId()->toRfc4122()]);
 
         $contenu = $this->client->getResponse()->getContent();
         self::assertStringNotContainsString('Ligne A', $contenu);
@@ -169,10 +169,10 @@ final class CartTest extends WebTestCase
     {
         $this->remplirPanier($this->produit(), 2);
 
-        $this->actionLive('/panier', 'CartLiveComponent', 'clear');
+        $this->actionLive('/fr/panier', 'CartLiveComponent', 'clear');
 
         self::assertStringContainsString('Votre panier est vide', $this->client->getResponse()->getContent());
-        $this->client->request('GET', '/panier');
+        $this->client->request('GET', '/fr/panier');
         self::assertSelectorTextContains('.cart', 'Votre panier est vide');
         self::assertSelectorNotExists('.cart-count');
     }
@@ -185,7 +185,7 @@ final class CartTest extends WebTestCase
         $em = self::getContainer()->get(\Doctrine\ORM\EntityManagerInterface::class);
         $em->createQuery('UPDATE '.Product::class.' p SET p.isPublished = false')->execute();
 
-        $this->client->request('GET', '/panier');
+        $this->client->request('GET', '/fr/panier');
 
         self::assertSelectorTextContains('.cart', 'Votre panier est vide');
         self::assertSelectorExists('.flash-warning', 'Une notice doit expliquer le retrait.');
@@ -197,14 +197,14 @@ final class CartTest extends WebTestCase
         $autre = $this->produit(['name' => 'Autre produit']);
 
         $this->actionLive(
-            '/produit/'.$p->getId()->toRfc4122(),
+            '/fr/produit/'.$p->getId()->toRfc4122(),
             'AddToCartButtonComponent',
             'add',
             updated: ['productId' => $autre->getId()->toRfc4122()],
         );
 
         self::assertResponseStatusCodeSame(400, 'Modifier une prop non writable doit être refusé.');
-        $this->client->request('GET', '/panier');
+        $this->client->request('GET', '/fr/panier');
         self::assertSelectorTextContains('.cart', 'Votre panier est vide', 'Rien ne doit avoir été ajouté.');
     }
 
@@ -212,12 +212,12 @@ final class CartTest extends WebTestCase
     {
         $p = $this->produit();
         $autre = $this->produit();
-        $crawler = $this->client->request('GET', '/produit/'.$p->getId()->toRfc4122());
+        $crawler = $this->client->request('GET', '/fr/produit/'.$p->getId()->toRfc4122());
         $noeud = $crawler->filter('[data-live-name-value="AddToCartButtonComponent"]')->first();
         $props = json_decode($noeud->attr('data-live-props-value'), true);
         $props['productId'] = $autre->getId()->toRfc4122(); // checksum alors invalide
 
-        $this->actionLive('/produit/'.$p->getId()->toRfc4122(), 'AddToCartButtonComponent', 'add', props: $props);
+        $this->actionLive('/fr/produit/'.$p->getId()->toRfc4122(), 'AddToCartButtonComponent', 'add', props: $props);
 
         self::assertResponseStatusCodeSame(400, 'Un checksum invalide doit être rejeté.');
     }
@@ -249,7 +249,7 @@ final class CartTest extends WebTestCase
     public function testActionLiveEnGetRefusee(): void
     {
         $p = $this->produit();
-        $this->client->request('GET', '/_components/AddToCartButtonComponent/add', [], [], [
+        $this->client->request('GET', '/fr/_components/AddToCartButtonComponent/add', [], [], [
             'HTTP_X-Requested-With' => 'XMLHttpRequest',
             'HTTP_ACCEPT' => 'application/vnd.live-component+html',
         ]);

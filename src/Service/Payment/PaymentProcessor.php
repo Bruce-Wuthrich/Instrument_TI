@@ -11,6 +11,7 @@ use App\Payment\PaymentResult;
 use App\Payment\PaymentStatus;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Workflow\WorkflowInterface;
 
 /**
@@ -43,7 +44,7 @@ class PaymentProcessor
                 PaymentStatus::Failed,
                 applied: false,
                 alreadyHandled: OrderStatus::PendingPayment !== $order->getStatus(),
-                messages: [$result->reason ?? 'Paiement refusé.'],
+                messages: [new TranslatableMessage($result->reason ?? 'payment.declined_generic')],
             ),
         };
     }
@@ -62,7 +63,7 @@ class PaymentProcessor
                 if (!$this->orderProcessStateMachine->can($order, 'pay')) {
                     $messages = [];
                     foreach ($blockers as $blocker) {
-                        $messages[] = $blocker->getMessage();
+                        $messages[] = new TranslatableMessage($blocker->getMessage(), $blocker->getParameters());
                     }
 
                     return new PaymentProcessingResult(PaymentStatus::Succeeded, applied: false, messages: $messages);

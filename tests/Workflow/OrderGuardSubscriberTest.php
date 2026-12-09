@@ -88,7 +88,9 @@ final class OrderGuardSubscriberTest extends KernelTestCase
         $p->setStock(1);
         self::getContainer()->get('doctrine')->getManager()->flush();
 
-        $messages = array_map(static fn ($b) => $b->getMessage(), iterator_to_array($this->workflow->buildTransitionBlockerList($order, 'pay')));
+        // Les blocages portent une clé et des paramètres, traduits à l'affichage.
+        $translator = self::getContainer()->get('translator');
+        $messages = array_map(static fn ($b) => $translator->trans($b->getMessage(), $b->getParameters()), iterator_to_array($this->workflow->buildTransitionBlockerList($order, 'pay')));
 
         self::assertStringContainsString('Archet rare', $messages[0]);
         self::assertStringContainsString('4 demandé', $messages[0]);

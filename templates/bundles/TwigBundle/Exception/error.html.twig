@@ -1,0 +1,13 @@
+{# Page d'erreur générique, autonome : aucune dépendance à la base de données ni au gabarit de base (une erreur peut venir d'eux). #}
+<!DOCTYPE html>
+<html lang="{{ app.request.locale|default('fr') }}">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{{ 'error.title_generic'|trans }}</title>
+    </head>
+    <body style="font-family: sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem;">
+        <h1>{{ 'error.title_generic'|trans }}</h1>
+        <p>{{ 'error.message_generic'|trans }}</p>
+    </body>
+</html>

@@ -23,6 +23,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\Translation\TranslatableMessage;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /** Passage en caisse et consultation d'une commande ; la logique est dans `OrderPlacer`. */
 #[IsGranted('ROLE_USER')]
@@ -32,10 +34,11 @@ final class CheckoutController extends AbstractController
         private readonly CartService $cart,
         private readonly CheckoutSession $checkoutSession,
         private readonly OrderPlacer $orderPlacer,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
-    #[Route('/commande', name: 'app_checkout', methods: ['GET', 'POST'])]
+    #[Route(path: ['fr' => '/commande', 'en' => '/checkout', 'es' => '/pedido', 'nl' => '/bestellen'], name: 'app_checkout', methods: ['GET', 'POST'])]
     public function checkout(Request $request, #[CurrentUser] User $user): Response
     {
         $data = new CheckoutData();
@@ -52,7 +55,7 @@ final class CheckoutController extends AbstractController
             if (null !== $existing) {
                 return $this->redirectToRoute('app_order_show', ['id' => $existing]);
             }
-            $this->addFlash('warning', 'Votre panier est vide.');
+            $this->addFlash('warning', $this->translator->trans('checkout.empty_cart'));
 
             return $this->redirectToRoute('app_cart');
         }
@@ -66,15 +69,15 @@ final class CheckoutController extends AbstractController
                 return $this->redirectToRoute('app_cart');
             } catch (OrderBlockedException $e) {
                 foreach ($e->messages as $message) {
-                    $this->addFlash('error', $message);
+                    $this->addFlash('error', $message->trans($this->translator));
                 }
 
                 return $this->redirectToRoute('app_cart');
             } catch (CartChangedException $e) {
                 foreach ($e->notices as $notice) {
-                    $this->addFlash('warning', $notice);
+                    $this->addFlash('warning', $notice->trans($this->translator));
                 }
-                $this->addFlash('warning', $e->getMessage());
+                $this->addFlash('warning', $e->translatableMessage()->trans($this->translator));
 
                 return $this->redirectToRoute('app_checkout');
             }
@@ -84,11 +87,11 @@ final class CheckoutController extends AbstractController
             'form' => $form,
             'lines' => $this->cart->getItems(),
             'total' => $this->cart->getTotalInCents(),
-            'notices' => $this->cart->consumeNotices(),
+            'notices' => array_map(fn (TranslatableMessage $notice): string => $notice->trans($this->translator), $this->cart->consumeNotices()),
         ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 
-    #[Route('/commande/{id}', name: 'app_order_show', requirements: ['id' => Requirement::UUID_V7], methods: ['GET'])]
+    #[Route(path: ['fr' => '/commande/{id}', 'en' => '/order/{id}', 'es' => '/pedido/{id}', 'nl' => '/bestelling/{id}'], name: 'app_order_show', requirements: ['id' => Requirement::UUID_V7], methods: ['GET'])]
     #[IsGranted(OrderVoter::VIEW, subject: 'order', statusCode: Response::HTTP_NOT_FOUND)]
     public function show(#[MapEntity(id: 'id')] Order $order): Response
     {

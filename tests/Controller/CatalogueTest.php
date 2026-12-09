@@ -20,7 +20,7 @@ final class CatalogueTest extends WebTestCase
         $client = static::createClient();
         ProductFactory::createOne(['name' => 'Violon accueil']);
 
-        $client->request('GET', '/');
+        $client->request('GET', '/fr');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Violon accueil');
@@ -32,7 +32,7 @@ final class CatalogueTest extends WebTestCase
         ProductFactory::createOne(['name' => 'Visible']);
         ProductFactory::createOne(['name' => 'Masqué', 'isPublished' => false]);
 
-        $client->request('GET', '/catalogue');
+        $client->request('GET', '/fr/catalogue');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Visible');
@@ -48,12 +48,12 @@ final class CatalogueTest extends WebTestCase
         ProductFactory::createOne(['name' => 'Dans la feuille', 'category' => $feuille]);
         ProductFactory::createOne(['name' => 'Ailleurs', 'category' => $autre]);
 
-        $client->request('GET', '/catalogue/racine');
+        $client->request('GET', '/fr/catalogue/racine');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Dans la feuille');
         self::assertSelectorTextNotContains('body', 'Ailleurs');
 
-        $client->request('GET', '/catalogue/feuille');
+        $client->request('GET', '/fr/catalogue/feuille');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Dans la feuille');
     }
@@ -61,7 +61,7 @@ final class CatalogueTest extends WebTestCase
     public function testCategorieInconnue404(): void
     {
         $client = static::createClient();
-        $client->request('GET', '/catalogue/inexistante');
+        $client->request('GET', '/fr/catalogue/inexistante');
 
         self::assertResponseStatusCodeSame(404);
     }
@@ -72,7 +72,7 @@ final class CatalogueTest extends WebTestCase
         ProductFactory::createOne(['name' => 'Ordinaire', 'priceInCents' => 10_000]);
         ProductFactory::new(['name' => 'Joyau'])->rare()->create();
 
-        $client->request('GET', '/catalogue', ['rare' => '1', 'sort' => 'price_desc']);
+        $client->request('GET', '/fr/catalogue', ['rare' => '1', 'sort' => 'price_desc']);
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Joyau');
@@ -85,7 +85,7 @@ final class CatalogueTest extends WebTestCase
         ProductFactory::createOne(['name' => 'Cher', 'priceInCents' => 90_000]);
         ProductFactory::createOne(['name' => 'Bon marché', 'priceInCents' => 10_000]);
 
-        $crawler = $client->request('GET', '/catalogue', ['sort' => 'price_asc']);
+        $crawler = $client->request('GET', '/fr/catalogue', ['sort' => 'price_asc']);
 
         self::assertResponseIsSuccessful();
         self::assertSame('Bon marché', trim($crawler->filter('.card h3')->first()->text()));
@@ -94,7 +94,7 @@ final class CatalogueTest extends WebTestCase
     public function testTriInvalideRenvoie400(): void
     {
         $client = static::createClient();
-        $client->request('GET', '/catalogue', ['sort' => 'n_importe_quoi']);
+        $client->request('GET', '/fr/catalogue', ['sort' => 'n_importe_quoi']);
 
         self::assertResponseStatusCodeSame(400);
     }
@@ -102,7 +102,7 @@ final class CatalogueTest extends WebTestCase
     public function testPageInvalideRenvoie400(): void
     {
         $client = static::createClient();
-        $client->request('GET', '/catalogue', ['page' => '0']);
+        $client->request('GET', '/fr/catalogue', ['page' => '0']);
 
         self::assertResponseStatusCodeSame(400);
     }
@@ -112,7 +112,7 @@ final class CatalogueTest extends WebTestCase
         $client = static::createClient();
         $product = ProductFactory::new(['name' => 'Stradivari test'])->rare()->create();
 
-        $client->request('GET', '/produit/'.$product->getId());
+        $client->request('GET', '/fr/produit/'.$product->getId());
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('h1', 'Stradivari test');
@@ -125,7 +125,7 @@ final class CatalogueTest extends WebTestCase
         $client = static::createClient();
         $product = ProductFactory::createOne(['isPublished' => false]);
 
-        $client->request('GET', '/produit/'.$product->getId());
+        $client->request('GET', '/fr/produit/'.$product->getId());
 
         self::assertResponseStatusCodeSame(404);
     }
@@ -134,10 +134,10 @@ final class CatalogueTest extends WebTestCase
     {
         $client = static::createClient();
 
-        $client->request('GET', '/produit/01a23b73-229c-7eb5-b75e-21e6e9d56ecc');
+        $client->request('GET', '/fr/produit/01a23b73-229c-7eb5-b75e-21e6e9d56ecc');
         self::assertResponseStatusCodeSame(404);
 
-        $client->request('GET', '/produit/pas-un-uuid');
+        $client->request('GET', '/fr/produit/pas-un-uuid');
         self::assertResponseStatusCodeSame(404);
     }
 
@@ -146,7 +146,7 @@ final class CatalogueTest extends WebTestCase
         $client = static::createClient();
         $product = ProductFactory::createOne(['stock' => 0]);
 
-        $client->request('GET', '/produit/'.$product->getId());
+        $client->request('GET', '/fr/produit/'.$product->getId());
 
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('img[src*="placeholder"]');

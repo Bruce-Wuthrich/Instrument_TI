@@ -12,25 +12,25 @@ use Symfony\Component\Validator\Constraints as Assert;
  * Données du formulaire d'inscription. Le mot de passe en clair ne vit que dans cet objet
  * éphémère : il n'est jamais persisté (seul le hash est stocké sur `User`).
  */
-#[UniqueEntity(fields: ['email'], entityClass: User::class, message: 'Un compte existe déjà avec cet email.')]
+#[UniqueEntity(fields: ['email'], entityClass: User::class, message: 'validation.email_taken')]
 final class RegistrationData
 {
-    #[Assert\NotBlank(message: 'L\'email est obligatoire.')]
-    #[Assert\Email(message: 'L\'email « {{ value }} » n\'est pas valide.')]
-    #[Assert\Length(max: 180, maxMessage: 'L\'email ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\NotBlank(message: 'validation.email_required')]
+    #[Assert\Email(message: 'validation.email_invalid')]
+    #[Assert\Length(max: 180, maxMessage: 'validation.email_too_long')]
     public string $email = '';
 
-    #[Assert\NotBlank(message: 'Le prénom est obligatoire.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le prénom ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\NotBlank(message: 'validation.first_name_required')]
+    #[Assert\Length(max: 100, maxMessage: 'validation.first_name_too_long')]
     public string $firstName = '';
 
-    #[Assert\NotBlank(message: 'Le nom est obligatoire.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le nom ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\NotBlank(message: 'validation.last_name_required')]
+    #[Assert\Length(max: 100, maxMessage: 'validation.last_name_too_long')]
     public string $lastName = '';
 
-    #[Assert\NotBlank(message: 'Le mot de passe est obligatoire.')]
-    #[Assert\Length(min: 10, max: 4096, minMessage: 'Le mot de passe doit contenir au moins {{ limit }} caractères.')]
-    #[Assert\PasswordStrength(minScore: Assert\PasswordStrength::STRENGTH_MEDIUM, message: 'Ce mot de passe est trop faible : ajoutez des caractères variés ou allongez-le.')]
-    #[Assert\NotCompromisedPassword(message: 'Ce mot de passe figure dans une fuite de données connue : choisissez-en un autre.', skipOnError: true)]
+    #[Assert\NotBlank(message: 'validation.password_required')]
+    #[Assert\Length(min: 10, max: 4096, minMessage: 'validation.password_too_short')]
+    #[Assert\PasswordStrength(minScore: Assert\PasswordStrength::STRENGTH_MEDIUM, message: 'validation.password_weak')]
+    #[Assert\NotCompromisedPassword(message: 'validation.password_compromised', skipOnError: true)]
     public string $plainPassword = '';
 }

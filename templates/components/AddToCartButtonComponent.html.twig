@@ -1,18 +1,18 @@
 <div{{ attributes.defaults({class: 'add-to-cart'}) }}>
     {% if this.isAvailable %}
         <div class="add-to-cart-row">
-            <label for="qty-{{ this.productId }}">Quantité</label>
+            <label for="qty-{{ this.productId }}">{{ 'common.quantity'|trans }}</label>
             <input id="qty-{{ this.productId }}" type="number" min="1" max="{{ this.product.stock }}"
                    data-model="quantity" class="qty-input">
             <button type="button" class="button" data-action="live#action" data-live-action-param="add"
-                    data-loading="addAttribute(disabled)">Ajouter au panier</button>
+                    data-loading="addAttribute(disabled)">{{ 'cart.add.button'|trans }}</button>
         </div>
     {% else %}
-        <button type="button" class="button" disabled>Rupture de stock</button>
+        <button type="button" class="button" disabled>{{ 'cart.add.out_of_stock'|trans }}</button>
     {% endif %}
     {% if message %}
         <p class="flash {{ success ? 'flash-success' : 'flash-warning' }}" role="status">
-            {{ message }}{% if success %} <a href="{{ path('app_cart') }}">Voir le panier</a>{% endif %}
+            {{ message }}{% if success %} <a href="{{ path('app_cart') }}">{{ 'cart.add.view_cart'|trans }}</a>{% endif %}
         </p>
     {% endif %}
 </div>

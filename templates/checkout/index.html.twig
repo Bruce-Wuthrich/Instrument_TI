@@ -1,23 +1,23 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Passer la commande{% endblock %}
+{% block title %}{{ 'checkout.title'|trans }}{% endblock %}
 
 {% block body %}
-    <h1>Passer la commande</h1>
+    <h1>{{ 'checkout.title'|trans }}</h1>
 
     {% for notice in notices %}
         <div class="flash flash-warning" role="status">{{ notice }}</div>
     {% endfor %}
 
     <section class="panel">
-        <h2>Récapitulatif</h2>
+        <h2>{{ 'checkout.summary'|trans }}</h2>
         <table class="cart-table">
             <thead>
                 <tr>
-                    <th scope="col">Article</th>
-                    <th scope="col">Prix unitaire</th>
-                    <th scope="col">Quantité</th>
-                    <th scope="col">Sous-total</th>
+                    <th scope="col">{{ 'common.article'|trans }}</th>
+                    <th scope="col">{{ 'common.unit_price'|trans }}</th>
+                    <th scope="col">{{ 'common.quantity'|trans }}</th>
+                    <th scope="col">{{ 'common.subtotal'|trans }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -31,20 +31,20 @@
                 {% endfor %}
             </tbody>
         </table>
-        <p class="cart-total">Total TTC : <strong>{{ total|price }}</strong></p>
-        <p><a href="{{ path('app_cart') }}">Modifier le panier</a></p>
+        <p class="cart-total">{{ 'common.total_incl_tax'|trans }} <strong>{{ total|price }}</strong></p>
+        <p><a href="{{ path('app_cart') }}">{{ 'checkout.edit_cart'|trans }}</a></p>
     </section>
 
     {{ form_start(form, {attr: {class: 'checkout-form', 'data-controller': 'billing-toggle'}}) }}
         {{ form_errors(form) }}
 
         <section class="panel">
-            <h2>Adresse de livraison</h2>
+            <h2>{{ 'checkout.shipping_address'|trans }}</h2>
             {{ form_widget(form.shipping) }}
         </section>
 
         <section class="panel">
-            <h2>Facturation</h2>
+            <h2>{{ 'checkout.billing'|trans }}</h2>
             {{ form_row(form.billingSameAsShipping, {attr: {'data-billing-toggle-target': 'checkbox', 'data-action': 'change->billing-toggle#toggle'}}) }}
             <div id="billing-address" data-billing-toggle-target="zone" {{ form.billingSameAsShipping.vars.checked ? 'hidden' : '' }}>
                 {{ form_widget(form.billing) }}
@@ -53,7 +53,7 @@
 
         {{ form_widget(form.cartFingerprint) }}
         {{ form_rest(form) }}
-        <p><button type="submit" class="button">Valider la commande</button></p>
+        <p><button type="submit" class="button">{{ 'checkout.submit'|trans }}</button></p>
     {{ form_end(form) }}
 
 {% endblock %}

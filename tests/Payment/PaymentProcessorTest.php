@@ -128,7 +128,7 @@ final class PaymentProcessorTest extends KernelTestCase
         self::assertSame(PaymentStatus::Failed, $r->status);
         self::assertFalse($r->applied);
         self::assertFalse($r->alreadyHandled);
-        self::assertSame(['Paiement refusé : fonds insuffisants.'], $r->messages);
+        self::assertSame(['Paiement refusé : fonds insuffisants.'], array_map(static fn ($m) => $m->trans(self::getContainer()->get('translator')), $r->messages));
         $bd = $this->enBase($order, $produit);
         self::assertSame('pending_payment', $bd['status']);
         self::assertNull($bd['reference']);

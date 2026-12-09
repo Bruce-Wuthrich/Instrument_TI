@@ -20,7 +20,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: '`user`')]
 #[ORM\UniqueConstraint(name: 'uniq_user_email', columns: ['email'])]
-#[UniqueEntity(fields: ['email'], message: 'Un compte existe déjà avec cet email.')]
+#[UniqueEntity(fields: ['email'], message: 'validation.email_taken')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     #[ORM\Id]
@@ -28,9 +28,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private Uuid $id;
 
     #[ORM\Column(type: Types::STRING, length: 180)]
-    #[Assert\NotBlank(message: 'L\'email est obligatoire.')]
-    #[Assert\Email(message: 'L\'email « {{ value }} » n\'est pas valide.')]
-    #[Assert\Length(max: 180, maxMessage: 'L\'email ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\NotBlank(message: 'validation.email_required')]
+    #[Assert\Email(message: 'validation.email_invalid')]
+    #[Assert\Length(max: 180, maxMessage: 'validation.email_too_long')]
     private string $email;
 
     /** @var list<string> */
@@ -42,13 +42,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private string $password;
 
     #[ORM\Column(type: Types::STRING, length: 100)]
-    #[Assert\NotBlank(message: 'Le prénom est obligatoire.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le prénom ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\NotBlank(message: 'validation.first_name_required')]
+    #[Assert\Length(max: 100, maxMessage: 'validation.first_name_too_long')]
     private string $firstName;
 
     #[ORM\Column(type: Types::STRING, length: 100)]
-    #[Assert\NotBlank(message: 'Le nom est obligatoire.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le nom ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\NotBlank(message: 'validation.last_name_required')]
+    #[Assert\Length(max: 100, maxMessage: 'validation.last_name_too_long')]
     private string $lastName;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]

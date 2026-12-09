@@ -12,6 +12,7 @@ use App\Entity\OrderItem;
 use App\Entity\User;
 use App\Service\CartService;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Component\Workflow\WorkflowInterface;
@@ -78,7 +79,7 @@ class OrderPlacer
 
                 if (!$this->orderProcessStateMachine->can($order, 'checkout')) {
                     $blockers = $this->orderProcessStateMachine->buildTransitionBlockerList($order, 'checkout');
-                    throw new OrderBlockedException(array_map(static fn ($b): string => $b->getMessage(), iterator_to_array($blockers)));
+                    throw new OrderBlockedException(array_map(static fn ($b): TranslatableMessage => new TranslatableMessage($b->getMessage(), $b->getParameters()), iterator_to_array($blockers)));
                 }
                 $this->orderProcessStateMachine->apply($order, 'checkout');
                 $this->entityManager->persist($order);

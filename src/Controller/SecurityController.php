@@ -12,7 +12,7 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
 final class SecurityController extends AbstractController
 {
-    #[Route('/connexion', name: 'app_login', methods: ['GET', 'POST'])]
+    #[Route(path: ['fr' => '/connexion', 'en' => '/login', 'es' => '/iniciar-sesion', 'nl' => '/inloggen'], name: 'app_login', methods: ['GET', 'POST'])]
     public function login(AuthenticationUtils $authenticationUtils): Response
     {
         if (null !== $this->getUser()) {
@@ -29,7 +29,7 @@ final class SecurityController extends AbstractController
     }
 
     /** Interceptée par le firewall (logout) : ce corps n'est jamais exécuté. */
-    #[Route('/deconnexion', name: 'app_logout')]
+    #[Route(path: ['fr' => '/deconnexion', 'en' => '/logout', 'es' => '/cerrar-sesion', 'nl' => '/uitloggen'], name: 'app_logout')]
     public function logout(): never
     {
         throw new \LogicException('Cette méthode est interceptée par le pare-feu.');

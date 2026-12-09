@@ -11,7 +11,7 @@ use Symfony\Component\Routing\Attribute\Route;
 /** Page panier : ouverte aux anonymes ; toute la logique est dans `CartLiveComponent`. */
 final class CartController extends AbstractController
 {
-    #[Route('/panier', name: 'app_cart', methods: ['GET'])]
+    #[Route(path: ['fr' => '/panier', 'en' => '/cart', 'es' => '/carrito', 'nl' => '/winkelwagen'], name: 'app_cart', methods: ['GET'])]
     public function index(): Response
     {
         return $this->render('cart/index.html.twig');
