@@ -31,28 +31,28 @@ class Product
 
     #[ORM\ManyToOne(targetEntity: Category::class, inversedBy: 'products')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
-    #[Assert\NotNull(message: 'La catégorie est obligatoire.')]
+    #[Assert\NotNull(message: 'validation.admin.product_category_required')]
     #[LeafCategory]
     private ?Category $category;
 
     #[ORM\Column(type: Types::STRING, length: 255)]
-    #[Assert\NotBlank(message: 'Le nom du produit est obligatoire.')]
-    #[Assert\Length(max: 255, maxMessage: 'Le nom ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\NotBlank(message: 'validation.admin.product_name_required')]
+    #[Assert\Length(max: 255, maxMessage: 'validation.admin.name_too_long')]
     private string $name;
 
     #[ORM\Column(type: Types::TEXT)]
-    #[Assert\NotBlank(message: 'La description est obligatoire.')]
+    #[Assert\NotBlank(message: 'validation.admin.product_description_required')]
     private string $description;
 
     /** Prix TTC en centimes. */
     #[ORM\Column(type: Types::INTEGER)]
-    #[Assert\Positive(message: 'Le prix doit être strictement positif.')]
-    #[Assert\LessThanOrEqual(value: self::MAX_PRICE_IN_CENTS, message: 'Le prix ne peut pas dépasser 5 000 000 €.')]
+    #[Assert\Positive(message: 'validation.admin.product_price_positive')]
+    #[Assert\LessThanOrEqual(value: self::MAX_PRICE_IN_CENTS, message: 'validation.admin.product_price_too_high')]
     private int $priceInCents;
 
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
-    #[Assert\PositiveOrZero(message: 'Le stock ne peut pas être négatif.')]
-    #[Assert\LessThanOrEqual(value: 1_000_000, message: 'Le stock ne peut pas dépasser {{ compared_value }}.')]
+    #[Assert\PositiveOrZero(message: 'validation.admin.product_stock_not_negative')]
+    #[Assert\LessThanOrEqual(value: 1_000_000, message: 'validation.admin.product_stock_too_high')]
     private int $stock = 0;
 
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
@@ -61,20 +61,29 @@ class Product
     /** @var Collection<int, ProductImage> */
     #[ORM\OneToMany(targetEntity: ProductImage::class, mappedBy: 'product', cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
-    #[Assert\Count(max: 10, maxMessage: 'Un produit ne peut pas avoir plus de {{ limit }} images.')]
+    #[Assert\Count(max: 10, maxMessage: 'validation.admin.product_too_many_images')]
     #[Assert\Valid]
     private Collection $images;
 
+    /**
+     * Traductions (en, es, nl) indexées par langue ; le français reste sur le produit.
+     *
+     * @var Collection<string, ProductTranslation>
+     */
+    #[ORM\OneToMany(targetEntity: ProductTranslation::class, mappedBy: 'product', cascade: ['persist', 'remove'], orphanRemoval: true, fetch: 'EAGER', indexBy: 'locale')]
+    #[Assert\Valid]
+    private Collection $translations;
+
     /** Luthier, atelier ou marque. */
     #[ORM\Column(type: Types::STRING, length: 150, nullable: true)]
-    #[Assert\Length(max: 150, maxMessage: 'Le luthier ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\Length(max: 150, maxMessage: 'validation.admin.maker_too_long')]
     private ?string $makerName = null;
 
     #[ORM\Column(type: Types::SMALLINT, nullable: true)]
     private ?int $yearMade = null;
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
-    #[Assert\Length(max: 255, maxMessage: 'La provenance ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\Length(max: 255, maxMessage: 'validation.admin.provenance_too_long')]
     private ?string $provenance = null;
 
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
@@ -106,6 +115,7 @@ class Product
         $this->category = $category;
         $this->stock = $stock;
         $this->images = new ArrayCollection();
+        $this->translations = new ArrayCollection();
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
     }
@@ -128,7 +138,7 @@ class Product
 
         $maxYear = (int) new \DateTimeImmutable()->format('Y');
         if ($this->yearMade < 1500 || $this->yearMade > $maxYear) {
-            $context->buildViolation('L\'année de fabrication doit être comprise entre 1500 et {{ max }}.')
+            $context->buildViolation('validation.admin.year_made_range')
                 ->setParameter('{{ max }}', (string) $maxYear)
                 ->atPath('yearMade')
                 ->addViolation();
@@ -260,6 +270,58 @@ class Product
         }
 
         return $main;
+    }
+
+    /**
+     * @return Collection<string, ProductTranslation>
+     */
+    public function getTranslations(): Collection
+    {
+        return $this->translations;
+    }
+
+    public function getTranslation(string $locale): ?ProductTranslation
+    {
+        return $this->translations->get($locale);
+    }
+
+    /** Ajoute ou remplace la traduction de sa langue. */
+    public function addTranslation(ProductTranslation $translation): static
+    {
+        $this->translations->set($translation->getLocale(), $translation);
+
+        return $this;
+    }
+
+    public function removeTranslation(string $locale): static
+    {
+        $this->translations->remove($locale);
+
+        return $this;
+    }
+
+    /** Nom dans la langue demandée ; repli sur le français (langue de référence ou traduction absente). */
+    public function getLocalizedName(string $locale): string
+    {
+        $translation = $this->translations->get($locale);
+
+        return null !== $translation && '' !== trim($translation->getName()) ? $translation->getName() : $this->name;
+    }
+
+    /** Description dans la langue demandée ; repli sur le français. */
+    public function getLocalizedDescription(string $locale): string
+    {
+        $translation = $this->translations->get($locale);
+
+        return null !== $translation && '' !== trim($translation->getDescription()) ? $translation->getDescription() : $this->description;
+    }
+
+    /** Provenance dans la langue demandée ; une traduction sans provenance retombe sur la provenance française. */
+    public function getLocalizedProvenance(string $locale): ?string
+    {
+        $provenance = $this->translations->get($locale)?->getProvenance();
+
+        return null !== $provenance && '' !== trim($provenance) ? $provenance : $this->provenance;
     }
 
     public function getMakerName(): ?string

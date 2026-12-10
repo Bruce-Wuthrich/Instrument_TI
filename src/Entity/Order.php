@@ -6,6 +6,7 @@ namespace App\Entity;
 
 use App\Entity\Embeddable\PostalAddress;
 use App\Enum\OrderStatus;
+use App\I18n\Locales;
 use App\Repository\OrderRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -58,6 +59,10 @@ class Order
     #[Assert\Valid]
     private PostalAddress $billingAddress;
 
+    /** Langue de la commande (langue du client à la commande) : nom des lignes archivé et email dans cette langue. */
+    #[ORM\Column(type: Types::STRING, length: 5, options: ['default' => Locales::DEFAULT])]
+    private string $locale;
+
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     private ?string $paymentReference = null;
 
@@ -70,12 +75,17 @@ class Order
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $paidAt = null;
 
-    public function __construct(User $customer, PostalAddress $shippingAddress, PostalAddress $billingAddress)
+    public function __construct(User $customer, PostalAddress $shippingAddress, PostalAddress $billingAddress, string $locale = Locales::DEFAULT)
     {
+        if (!\in_array($locale, Locales::SUPPORTED, true)) {
+            throw new \InvalidArgumentException(sprintf('Langue non prise en charge : %s.', $locale));
+        }
+
         $this->id = new UuidV7();
         $this->customer = $customer;
         $this->shippingAddress = $shippingAddress;
         $this->billingAddress = $billingAddress;
+        $this->locale = $locale;
         $this->items = new ArrayCollection();
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
@@ -136,6 +146,12 @@ class Order
     public function getBillingAddress(): PostalAddress
     {
         return $this->billingAddress;
+    }
+
+    /** Fixée à la création, sans setter. */
+    public function getLocale(): string
+    {
+        return $this->locale;
     }
 
     public function getPaymentReference(): ?string

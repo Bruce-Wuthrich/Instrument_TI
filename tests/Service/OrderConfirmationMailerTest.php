@@ -75,4 +75,22 @@ final class OrderConfirmationMailerTest extends KernelTestCase
 
         self::assertEmailCount(1, message: 'Un second sendPending ne doit pas renvoyer l\'email.');
     }
+
+    public function testLEmailEstRenduDansLaLangueDeLaCommande(): void
+    {
+        self::bootKernel();
+        $p = ProductFactory::createOne(['name' => 'Violon', 'priceInCents' => 123456, 'stock' => 5, 'isPublished' => true]);
+        $order = OrderFactory::createOne(['lines' => [[$p, 1]], 'locale' => 'nl']);
+        $mailer = self::getContainer()->get(OrderConfirmationMailer::class);
+
+        $mailer->remember($order);
+        $mailer->sendPending();
+
+        self::assertEmailCount(1);
+        $message = self::getMailerMessage();
+        self::assertInstanceOf(\Symfony\Bridge\Twig\Mime\TemplatedEmail::class, $message);
+        self::assertSame('nl', $message->getLocale());
+        self::assertSame('Bevestiging van uw bestelling', $message->getSubject());
+        self::assertStringContainsString(self::getContainer()->get(PriceFormatter::class)->format(123456, 'nl'), (string) $message->getHtmlBody());
+    }
 }

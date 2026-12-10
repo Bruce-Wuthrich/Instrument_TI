@@ -10,9 +10,10 @@ use App\Entity\Embeddable\PostalAddress;
 use App\Entity\Order;
 use App\Entity\OrderItem;
 use App\Entity\User;
+use App\I18n\Locales;
 use App\Service\CartService;
+use App\Workflow\BlockerMessageFactory;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Component\Workflow\WorkflowInterface;
@@ -32,15 +33,18 @@ class OrderPlacer
         private readonly EntityManagerInterface $entityManager,
         private readonly ValidatorInterface $validator,
         private readonly WorkflowInterface $orderProcessStateMachine,
+        private readonly BlockerMessageFactory $blockerMessages,
     ) {
     }
 
     /**
+     * `$locale` : langue de la commande (langue de la requête) ; `InvalidArgumentException` si elle n'est pas prise en charge.
+     *
      * @throws EmptyCartException    panier vide
      * @throws CartChangedException  panier modifié ou corrigé depuis l'affichage du récapitulatif
      * @throws OrderBlockedException garde du workflow `checkout` non satisfaite (ex. total trop élevé) ; panier conservé
      */
-    public function place(User $customer, CheckoutData $data): Order
+    public function place(User $customer, CheckoutData $data, string $locale = Locales::DEFAULT): Order
     {
         $lines = $this->cart->getItems();
         $notices = $this->cart->consumeNotices();
@@ -58,11 +62,12 @@ class OrderPlacer
         $copies = [];
 
         try {
-            $order = $this->entityManager->wrapInTransaction(function () use ($customer, $data, $lines, &$copies): Order {
+            $order = $this->entityManager->wrapInTransaction(function () use ($customer, $data, $lines, $locale, &$copies): Order {
                 $order = new Order(
                     $customer,
                     $this->toPostalAddress($data->shipping),
                     $this->toPostalAddress($data->effectiveBilling()),
+                    $locale,
                 );
                 foreach ($lines as $line) {
                     $copy = $this->imageArchiver->archiveMainImage($line->product);
@@ -79,7 +84,7 @@ class OrderPlacer
 
                 if (!$this->orderProcessStateMachine->can($order, 'checkout')) {
                     $blockers = $this->orderProcessStateMachine->buildTransitionBlockerList($order, 'checkout');
-                    throw new OrderBlockedException(array_map(static fn ($b): TranslatableMessage => new TranslatableMessage($b->getMessage(), $b->getParameters()), iterator_to_array($blockers)));
+                    throw new OrderBlockedException(array_map($this->blockerMessages->create(...), iterator_to_array($blockers, false)));
                 }
                 $this->orderProcessStateMachine->apply($order, 'checkout');
                 $this->entityManager->persist($order);

@@ -1,0 +1,14 @@
+{# Détail d'une catégorie : traductions par langue (entity.instance = Category). #}
+{% set labels = {en: 'Anglais', es: 'Espagnol', nl: 'Néerlandais'} %}
+{% for locale, label in labels %}
+    {% set translation = entity.instance.translation(locale) %}
+    <div class="mb-2">
+        <strong>{{ label }}</strong> :
+        {% if translation is null %}
+            <span class="text-muted">non traduite (affichage en français)</span>
+        {% else %}
+            <div>{{ translation.name }} <code>{{ translation.slug }}</code></div>
+            {% if translation.description %}<div class="small">{{ translation.description|e|nl2br }}</div>{% endif %}
+        {% endif %}
+    </div>
+{% endfor %}

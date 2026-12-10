@@ -1,0 +1,34 @@
+# Validation messages for the shop (en). ICU format: constraint parameters
+# ({{ limit }}, {{ value }}) are available as {limit} and {value}.
+validation:
+    email_required: "The email is required."
+    email_invalid: "The email “{value}” is not valid."
+    email_too_long: "The email cannot exceed {limit} characters."
+    email_taken: "An account already exists with this email."
+    first_name_required: "The first name is required."
+    first_name_too_long: "The first name cannot exceed {limit} characters."
+    last_name_required: "The last name is required."
+    last_name_too_long: "The last name cannot exceed {limit} characters."
+    password_required: "The password is required."
+    password_too_short: "The password must be at least {limit} characters long."
+    password_weak: 'This password is too weak: add a variety of characters or make it longer.'
+    password_compromised: 'This password appears in a known data breach: please choose another one.'
+    password_mismatch: "The two passwords do not match."
+    company_too_long: "The company name cannot exceed {limit} characters."
+    street_required: "The street is required."
+    street_too_long: "The street cannot exceed {limit} characters."
+    street_complement_too_long: "The address line 2 cannot exceed {limit} characters."
+    postal_code_required: "The postal code is required."
+    postal_code_too_long: "The postal code cannot exceed {limit} characters."
+    city_required: "The city is required."
+    city_too_long: "The city cannot exceed {limit} characters."
+    country_required: "The country is required."
+    country_invalid: "The country code “{value}” is not valid."
+    country_not_shipped: "We do not ship to this country."
+    phone_too_long: "The phone number cannot exceed {limit} characters."
+    cart_fingerprint_expired: 'The summary has expired: please reload the page.'
+    page_positive: "The page must be a positive integer."
+    order_lines_required: "An order must contain at least one line."
+    order_total_negative: "The total cannot be negative."
+    order_item_price_positive: "The unit price must be strictly positive."
+    order_item_quantity_positive: "The quantity must be strictly positive."

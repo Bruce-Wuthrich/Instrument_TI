@@ -6,6 +6,7 @@ namespace App\Entity;
 
 use App\Repository\CategoryRepository;
 use App\Validator\CategoryDepth;
+use App\Validator\UniqueLocalizedSlug;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
@@ -19,8 +20,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: CategoryRepository::class)]
 #[ORM\Table(name: 'category')]
 #[ORM\UniqueConstraint(name: 'uniq_category_slug', columns: ['slug'])]
-#[UniqueEntity(fields: ['slug'], message: 'Ce slug est déjà utilisé par une autre catégorie.')]
+#[UniqueEntity(fields: ['slug'], message: 'validation.admin.category_slug_taken')]
 #[CategoryDepth]
+#[UniqueLocalizedSlug]
 class Category
 {
     #[ORM\Id]
@@ -37,23 +39,32 @@ class Category
     private Collection $children;
 
     #[ORM\Column(type: Types::STRING, length: 100)]
-    #[Assert\NotBlank(message: 'Le nom de la catégorie est obligatoire.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le nom ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\NotBlank(message: 'validation.admin.category_name_required')]
+    #[Assert\Length(max: 100, maxMessage: 'validation.admin.name_too_long')]
     private string $name;
 
     #[ORM\Column(type: Types::STRING, length: 120)]
-    #[Assert\NotBlank(message: 'Le slug est obligatoire.')]
-    #[Assert\Length(max: 120, maxMessage: 'Le slug ne peut pas dépasser {{ limit }} caractères.')]
-    #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.')]
+    #[Assert\NotBlank(message: 'validation.admin.slug_required')]
+    #[Assert\Length(max: 120, maxMessage: 'validation.admin.slug_too_long')]
+    #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'validation.admin.slug_invalid')]
     private string $slug;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $description = null;
 
     #[ORM\Column(type: Types::SMALLINT, options: ['default' => 0])]
-    #[Assert\PositiveOrZero(message: 'La position doit être positive ou nulle.')]
-    #[Assert\LessThanOrEqual(value: 32767, message: 'La position ne peut pas dépasser {{ compared_value }}.')]
+    #[Assert\PositiveOrZero(message: 'validation.admin.position_not_negative')]
+    #[Assert\LessThanOrEqual(value: 32767, message: 'validation.admin.position_too_high')]
     private int $position = 0;
+
+    /**
+     * Traductions (en, es, nl) indexées par langue ; le français reste sur la catégorie.
+     *
+     * @var Collection<string, CategoryTranslation>
+     */
+    #[ORM\OneToMany(targetEntity: CategoryTranslation::class, mappedBy: 'category', cascade: ['persist', 'remove'], orphanRemoval: true, fetch: 'EAGER', indexBy: 'locale')]
+    #[Assert\Valid]
+    private Collection $translations;
 
     /** @var Collection<int, Product> */
     #[ORM\OneToMany(targetEntity: Product::class, mappedBy: 'category')]
@@ -66,6 +77,7 @@ class Category
         $this->slug = $slug;
         $this->parent = $parent;
         $this->children = new ArrayCollection();
+        $this->translations = new ArrayCollection();
         $this->products = new ArrayCollection();
     }
 
@@ -128,6 +140,58 @@ class Category
         $this->description = $description;
 
         return $this;
+    }
+
+    /**
+     * @return Collection<string, CategoryTranslation>
+     */
+    public function getTranslations(): Collection
+    {
+        return $this->translations;
+    }
+
+    public function getTranslation(string $locale): ?CategoryTranslation
+    {
+        return $this->translations->get($locale);
+    }
+
+    /** Ajoute ou remplace la traduction de sa langue. */
+    public function addTranslation(CategoryTranslation $translation): static
+    {
+        $this->translations->set($translation->getLocale(), $translation);
+
+        return $this;
+    }
+
+    public function removeTranslation(string $locale): static
+    {
+        $this->translations->remove($locale);
+
+        return $this;
+    }
+
+    /** Nom dans la langue demandée ; repli sur le français. */
+    public function getLocalizedName(string $locale): string
+    {
+        $translation = $this->translations->get($locale);
+
+        return null !== $translation && '' !== trim($translation->getName()) ? $translation->getName() : $this->name;
+    }
+
+    /** Slug dans la langue demandée ; le slug français sert de repli (et de slug canonique sans traduction). */
+    public function getLocalizedSlug(string $locale): string
+    {
+        $translation = $this->translations->get($locale);
+
+        return null !== $translation && '' !== $translation->getSlug() ? $translation->getSlug() : $this->slug;
+    }
+
+    /** Description dans la langue demandée ; repli sur le français. */
+    public function getLocalizedDescription(string $locale): ?string
+    {
+        $description = $this->translations->get($locale)?->getDescription();
+
+        return null !== $description && '' !== trim($description) ? $description : $this->description;
     }
 
     public function getPosition(): int

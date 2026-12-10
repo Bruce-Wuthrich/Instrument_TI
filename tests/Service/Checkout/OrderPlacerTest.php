@@ -213,6 +213,7 @@ final class OrderPlacerTest extends KernelTestCase
             $this->em,
             self::getContainer()->get(ValidatorInterface::class),
             $workflowDefaillant,
+            self::getContainer()->get(\App\Workflow\BlockerMessageFactory::class),
         );
         $data = $this->donnees();
 

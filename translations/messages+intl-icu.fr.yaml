@@ -63,6 +63,7 @@ product:
     certificate: "Certificat"
     certificate_provided: "Certificat d'authenticité fourni"
     rarity: "Rareté"
+    image_alt: "Photo : {name}"
 
 cart:
     title: "Mon panier"
@@ -124,7 +125,7 @@ order:
     guard:
         empty: "La commande ne contient aucun article."
         total_invalid: "Le total de la commande doit être strictement positif."
-        total_too_high: "Le total de la commande ne peut pas dépasser 20 000 000 €. Réduisez les quantités ou scindez votre commande."
+        total_too_high: "Le total de la commande ne peut pas dépasser {max}. Réduisez les quantités ou scindez votre commande."
         product_missing: "« {name} » n'existe plus au catalogue."
         product_unpublished: "« {name} » n'est plus disponible à la vente."
         out_of_stock: "Stock insuffisant pour « {name} » ({requested} demandé, {available} disponible)."

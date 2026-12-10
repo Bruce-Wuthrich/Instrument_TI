@@ -181,7 +181,7 @@ final class CheckoutTest extends WebTestCase
         self::assertSame(0, $this->nombreDeCommandes());
         $crawler = $this->client->followRedirect();
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('ne peut pas dépasser 20 000 000', $crawler->filter('.flash-error')->text());
+        self::assertStringContainsString('ne peut pas dépasser 20 000 000', str_replace(["\u{00A0}", "\u{202F}"], ' ', $crawler->filter('.flash-error')->text()));
         self::assertSelectorNotExists('.cart-empty', 'Le panier est conservé.');
         self::assertStringNotContainsString('Votre panier est vide', $crawler->filter('.cart')->text());
     }

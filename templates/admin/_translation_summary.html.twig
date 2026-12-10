@@ -1,0 +1,2 @@
+{# Index : complétude des traductions, ex. « EN ES — » (entity.instance = Product ou Category). #}
+{% for locale in ['en', 'es', 'nl'] %}{{ entity.instance.translations.containsKey(locale) ? locale|upper : '—' }}{% if not loop.last %} {% endif %}{% endfor %}

@@ -62,7 +62,7 @@ final class CheckoutController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $order = $this->orderPlacer->place($user, $data);
+                $order = $this->orderPlacer->place($user, $data, $request->getLocale());
 
                 return $this->redirectToRoute('app_order_show', ['id' => $order->getId()->toRfc4122()]);
             } catch (EmptyCartException) {

@@ -14,11 +14,11 @@
         <div class="grid grid-3">
             {% for root in roots %}
                 <div class="panel">
-                    <h3><a href="{{ path('app_catalogue_category', {slug: root.slug}) }}">{{ root.name }}</a></h3>
-                    {% if root.description %}<p class="muted">{{ root.description }}</p>{% endif %}
+                    <h3><a href="{{ path('app_catalogue_category', {slug: root|localized_slug}) }}">{{ root|localized_name }}</a></h3>
+                    {% if root|localized_description %}<p class="muted">{{ root|localized_description }}</p>{% endif %}
                     <ul>
                         {% for child in root.children %}
-                            <li><a href="{{ path('app_catalogue_category', {slug: child.slug}) }}">{{ child.name }}</a></li>
+                            <li><a href="{{ path('app_catalogue_category', {slug: child|localized_slug}) }}">{{ child|localized_name }}</a></li>
                         {% endfor %}
                     </ul>
                 </div>

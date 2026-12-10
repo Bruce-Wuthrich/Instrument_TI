@@ -23,15 +23,15 @@
                     {% set id = line.product.id.toRfc4122 %}
                     <tr data-live-id="{{ id }}">
                         <td class="cart-thumb">
-                            {% include '_partials/product_image.html.twig' with {image: line.product.mainImage, filter: 'product_thumb', alt: line.product.name} only %}
+                            {% include '_partials/product_image.html.twig' with {image: line.product.mainImage, filter: 'product_thumb', product: line.product} only %}
                         </td>
-                        <td><a href="{{ path('app_product_show', {id: id}) }}">{{ line.product.name }}</a></td>
+                        <td><a href="{{ path('app_product_show', {id: id}) }}">{{ line.product|localized_name }}</a></td>
                         <td>{{ line.product.priceInCents|price }}</td>
                         <td class="cart-qty">
                             <button type="button" class="qty-button" aria-label="{{ 'cart.decrease'|trans }}"
                                     data-action="live#action" data-live-action-param="decrement" data-live-id-param="{{ id }}">−</button>
                             <input type="number" min="1" max="{{ line.product.stock }}" class="qty-input"
-                                   aria-label="{{ 'cart.quantity_of'|trans({name: line.product.name}) }}"
+                                   aria-label="{{ 'cart.quantity_of'|trans({name: line.product|localized_name}) }}"
                                    value="{{ line.quantity }}" data-model="on(change)|quantities[{{ id }}]">
                             <button type="button" class="qty-button" aria-label="{{ 'cart.increase'|trans }}"
                                     data-action="live#action" data-live-action-param="increment" data-live-id-param="{{ id }}">+</button>

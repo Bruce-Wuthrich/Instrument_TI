@@ -1,8 +1,8 @@
 {% extends 'base.html.twig' %}
 
 {% set routeName = category ? 'app_catalogue_category' : 'app_catalogue' %}
-{% set routeParams = category ? {slug: category.slug} : {} %}
-{% set heading = category ? category.name : 'common.catalogue'|trans %}
+{% set routeParams = category ? {slug: category|localized_slug} : {} %}
+{% set heading = category ? category|localized_name : 'common.catalogue'|trans %}
 
 {% block title %}{{ heading }}{% endblock %}
 
@@ -10,12 +10,12 @@
     <nav class="breadcrumb" aria-label="{{ 'common.breadcrumb'|trans }}">
         <a href="{{ path('app_home') }}">{{ 'common.home'|trans }}</a> /
         <a href="{{ path('app_catalogue') }}">{{ 'common.catalogue'|trans }}</a>
-        {% if category and category.parent %}/ <a href="{{ path('app_catalogue_category', {slug: category.parent.slug}) }}">{{ category.parent.name }}</a>{% endif %}
-        {% if category %}/ {{ category.name }}{% endif %}
+        {% if category and category.parent %}/ <a href="{{ path('app_catalogue_category', {slug: category.parent|localized_slug}) }}">{{ category.parent|localized_name }}</a>{% endif %}
+        {% if category %}/ {{ category|localized_name }}{% endif %}
     </nav>
 
     <h1>{{ heading }}</h1>
-    {% if category and category.description %}<p class="muted">{{ category.description }}</p>{% endif %}
+    {% if category and category|localized_description %}<p class="muted">{{ category|localized_description }}</p>{% endif %}
 
     <form class="filters" method="get" action="{{ path(routeName, routeParams) }}">
         <label>{{ 'catalogue.sort_label'|trans }}

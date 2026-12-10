@@ -26,6 +26,22 @@ final class CatalogueTest extends WebTestCase
         self::assertSelectorTextContains('body', 'Violon accueil');
     }
 
+    public function testAccueilAfficheToutesLesCartesAttendues(): void
+    {
+        $client = static::createClient();
+        ProductFactory::createMany(6, static fn (): array => ['translations' => [
+            'en' => ['name' => 'Name', 'description' => 'Description'],
+            'es' => ['name' => 'Nombre', 'description' => 'Descripción'],
+        ]]);
+        ProductFactory::new()->rare()->withImages(3)->many(5)->create();
+
+        $crawler = $client->request('GET', '/fr');
+
+        self::assertResponseIsSuccessful();
+        // 4 pièces rares + 8 derniers produits (les rares y figurent aussi) : 12 cartes.
+        self::assertCount(12, $crawler->filter('article.card'));
+    }
+
     public function testCatalogueListeUniquementLesProduitsPublies(): void
     {
         $client = static::createClient();

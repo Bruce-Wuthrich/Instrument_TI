@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Factory;
 
 use App\Entity\Category;
+use App\Entity\CategoryTranslation;
 use Symfony\Component\String\Slugger\AsciiSlugger;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
@@ -30,6 +31,7 @@ final class CategoryFactory extends PersistentObjectFactory
             'parent' => null,
             'description' => null,
             'position' => 0,
+            'translations' => [],
         ];
     }
 
@@ -39,6 +41,11 @@ final class CategoryFactory extends PersistentObjectFactory
             $category = new Category($attributes['name'], $attributes['slug'], $attributes['parent']);
             $category->setDescription($attributes['description']);
             $category->setPosition($attributes['position']);
+
+            // `translations` : `locale => ['name' => …, 'slug' => …, 'description' => … (optionnel)]`.
+            foreach ($attributes['translations'] as $locale => $t) {
+                $category->addTranslation(new CategoryTranslation($category, $locale, $t['name'], $t['slug'], $t['description'] ?? null));
+            }
 
             return $category;
         });

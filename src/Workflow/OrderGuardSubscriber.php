@@ -17,7 +17,11 @@ use Symfony\Component\Workflow\TransitionBlocker;
  */
 final class OrderGuardSubscriber
 {
-    /** Total maximal d'une commande : 20 000 000 € (colonne INT, l'INSERT échouerait au-delà). */
+    /**
+     * Total maximal d'une commande, en centimes (colonne INT, l'INSERT échouerait au-delà). Source de vérité unique :
+     * le blocage `order.guard.total_too_high` porte ce plafond en centimes (paramètre `max`, entier) ;
+     * il est formaté par `PriceFormatter` à l'affichage, dans la langue courante (voir `BlockerMessageFactory`).
+     */
     public const MAX_ORDER_TOTAL_IN_CENTS = 2_000_000_000;
 
     /** Passage en caisse : au moins une ligne et un total strictement positif. */
@@ -36,7 +40,7 @@ final class OrderGuardSubscriber
             $event->addTransitionBlocker(new TransitionBlocker('order.guard.total_invalid', 'order_total_invalid'));
         }
         if ($order->getTotalInCents() > self::MAX_ORDER_TOTAL_IN_CENTS) {
-            $event->addTransitionBlocker(new TransitionBlocker('order.guard.total_too_high', 'order_total_too_high'));
+            $event->addTransitionBlocker(new TransitionBlocker('order.guard.total_too_high', 'order_total_too_high', ['max' => self::MAX_ORDER_TOTAL_IN_CENTS]));
         }
     }
 

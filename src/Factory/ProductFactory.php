@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Factory;
 
 use App\Entity\Product;
+use App\Entity\ProductTranslation;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 use function Zenstruck\Foundry\lazy;
@@ -58,6 +59,7 @@ final class ProductFactory extends PersistentObjectFactory
             'provenance' => null,
             'hasCertificate' => false,
             'isRare' => false,
+            'translations' => [],
             'imagesCount' => 0,
             'imageSlug' => 'violons',
         ];
@@ -74,6 +76,11 @@ final class ProductFactory extends PersistentObjectFactory
                     ->setProvenance($a['provenance'])
                     ->setHasCertificate($a['hasCertificate'])
                     ->setIsRare($a['isRare']);
+
+                // `translations` : `locale => ['name' => …, 'description' => …, 'provenance' => … (optionnel)]`.
+                foreach ($a['translations'] as $locale => $t) {
+                    $product->addTranslation(new ProductTranslation($product, $locale, $t['name'], $t['description'], $t['provenance'] ?? null));
+                }
 
                 for ($i = 1; $i <= $a['imagesCount']; ++$i) {
                     $product->addImage(

@@ -265,6 +265,7 @@ final class PaymentProcessorTest extends KernelTestCase
             $this->em(),
             self::getContainer()->get('state_machine.order_process'),
             (new \ReflectionProperty($base, 'confirmationMailer'))->getValue($base),
+            self::getContainer()->get(\App\Workflow\BlockerMessageFactory::class),
         );
 
         $processeur->process($order, 'peu importe');

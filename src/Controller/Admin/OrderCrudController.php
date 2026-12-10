@@ -6,6 +6,7 @@ namespace App\Controller\Admin;
 
 use App\Entity\Order;
 use App\Enum\OrderStatus;
+use App\I18n\Locales;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
@@ -85,6 +86,8 @@ class OrderCrudController extends AbstractCrudController
                 OrderStatus::Cancelled->value => 'danger',
                 OrderStatus::Refunded->value => 'dark',
             ]);
+        yield TextField::new('locale', 'Langue')
+            ->formatValue(static fn (mixed $value): string => Locales::BACK_OFFICE_LABELS[$value] ?? (string) $value);
         yield MoneyField::new('totalInCents', 'Total TTC')->setCurrency('EUR')->setStoredAsCents(true);
         yield DateTimeField::new('paidAt', 'Payée le');
         yield TextField::new('paymentReference', 'Référence de paiement')->onlyOnDetail();

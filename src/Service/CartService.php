@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Dto\CartLine;
 use App\Entity\Product;
+use App\I18n\CurrentLocale;
 use App\Repository\ProductRepository;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
@@ -28,6 +29,7 @@ class CartService
     public function __construct(
         private readonly RequestStack $requestStack,
         private readonly ProductRepository $products,
+        private readonly CurrentLocale $currentLocale,
     ) {
     }
 
@@ -123,7 +125,7 @@ class CartService
             $product = $found[$key] ?? null;
             if (null === $product) {
                 // Non publié (nom connu via une requête de repli) ou supprimé (message groupé).
-                $name = $this->products->find(Uuid::fromString($key))?->getName();
+                $name = $this->products->find(Uuid::fromString($key))?->getLocalizedName($this->currentLocale->get());
                 if (null !== $name) {
                     $this->notices[] = new TranslatableMessage('cart.notice.unavailable', ['name' => $name]);
                 } else {
@@ -132,12 +134,12 @@ class CartService
                 continue;
             }
             if ($product->getStock() <= 0) {
-                $this->notices[] = new TranslatableMessage('cart.notice.sold_out', ['name' => $product->getName()]);
+                $this->notices[] = new TranslatableMessage('cart.notice.sold_out', ['name' => $product->getLocalizedName($this->currentLocale->get())]);
                 continue;
             }
             if ($quantity > $product->getStock()) {
                 $quantity = $product->getStock();
-                $this->notices[] = new TranslatableMessage('cart.notice.quantity_reduced', ['name' => $product->getName(), 'quantity' => $quantity]);
+                $this->notices[] = new TranslatableMessage('cart.notice.quantity_reduced', ['name' => $product->getLocalizedName($this->currentLocale->get()), 'quantity' => $quantity]);
             }
             $clean[$key] = $quantity;
             $lines[] = new CartLine($product, $quantity);

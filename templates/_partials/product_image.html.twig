@@ -1,6 +1,6 @@
-{# Paramètres : image (ProductImage|null), filter, alt (texte de repli) #}
+{# Paramètres : image (ProductImage|null), filter, product (Product : texte alternatif localisé) #}
 {% if image is not null and image.imageFilename %}
-    <img src="{{ ('/uploads/products/' ~ image.imageFilename)|imagine_filter(filter) }}" alt="{{ image.altText ?? alt }}" loading="lazy">
+    <img src="{{ ('/uploads/products/' ~ image.imageFilename)|imagine_filter(filter) }}" alt="{{ product_image_alt(image, product) }}" loading="lazy">
 {% else %}
     <img src="{{ asset('images/placeholder.svg') }}" alt="{{ 'common.no_image'|trans }}" loading="lazy">
 {% endif %}

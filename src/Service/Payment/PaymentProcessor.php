@@ -9,6 +9,7 @@ use App\Enum\OrderStatus;
 use App\Payment\PaymentGatewayInterface;
 use App\Payment\PaymentResult;
 use App\Payment\PaymentStatus;
+use App\Workflow\BlockerMessageFactory;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Translation\TranslatableMessage;
@@ -29,6 +30,7 @@ class PaymentProcessor
         private readonly EntityManagerInterface $entityManager,
         private readonly WorkflowInterface $orderProcessStateMachine,
         private readonly OrderConfirmationMailer $confirmationMailer,
+        private readonly BlockerMessageFactory $blockerMessages,
     ) {
     }
 
@@ -63,7 +65,7 @@ class PaymentProcessor
                 if (!$this->orderProcessStateMachine->can($order, 'pay')) {
                     $messages = [];
                     foreach ($blockers as $blocker) {
-                        $messages[] = new TranslatableMessage($blocker->getMessage(), $blocker->getParameters());
+                        $messages[] = $this->blockerMessages->create($blocker);
                     }
 
                     return new PaymentProcessingResult(PaymentStatus::Succeeded, applied: false, messages: $messages);

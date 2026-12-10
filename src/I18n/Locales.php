@@ -26,6 +26,12 @@ final class Locales
         'nl' => 'Néerlandais',
     ];
 
+    /** Ramène une valeur quelconque à une langue prise en charge ; `fr` si elle est absente ou inconnue. */
+    public static function normalize(?string $locale): string
+    {
+        return null !== $locale && \in_array($locale, self::SUPPORTED, true) ? $locale : self::DEFAULT;
+    }
+
     private function __construct()
     {
     }

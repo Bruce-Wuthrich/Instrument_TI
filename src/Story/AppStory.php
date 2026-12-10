@@ -44,6 +44,8 @@ final class AppStory extends Story
         // `paid` et suivants exigent des produits en stock (garde `pay`) : on les tire parmi ceux-ci.
         $clients = [$client, ...$autres];
         $etats = ['pendingPayment', 'pendingPayment', 'paid', 'shipped', 'cancelled', 'pendingPayment'];
+        // Langue de chaque commande (ADR 0006 § 9) : l'instantané `OrderItem` est pris dans cette langue.
+        $locales = ['fr', 'en', 'es', 'nl', 'fr', 'nl'];
         foreach ($etats as $i => $etat) {
             // Le passage en `paid` décrémente réellement le stock (subscriber) : la disponibilité est
             // donc recalculée à chaque commande. Seuls les produits publiés et en stock sont tirés,
@@ -60,6 +62,7 @@ final class AppStory extends Story
             $produits = \array_slice($disponibles, 0, min(random_int(1, 3), \count($disponibles)));
             OrderFactory::new()->{$etat}()->create([
                 'customer' => $clients[$i % count($clients)],
+                'locale' => $locales[$i],
                 'lines' => array_map(static fn ($p) => [$p, random_int(1, min(2, $p->getStock()))], $produits),
             ]);
         }

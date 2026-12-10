@@ -107,6 +107,11 @@ final class ProductStory extends Story
     {
         CategoryStory::load();
 
+        // Traductions de démo (en, es, nl), indexées par nom français : voir `data/catalogue_translations.php` (ADR 0006 § 9).
+        /** @var array{products: array<string, array<string, array{name: string, description: string, provenance?: string}>>} $data */
+        $data = require __DIR__.'/data/catalogue_translations.php';
+        $translations = $data['products'];
+
         foreach (self::catalogue() as $slug => $rows) {
             foreach ($rows as $index => [$name, $description, $price, $stock, $maker, $year, $provenance, $certificate, $rare]) {
                 $product = ProductFactory::createOne([
@@ -122,6 +127,7 @@ final class ProductStory extends Story
                     'isRare' => $rare,
                     'imagesCount' => 1 + ($index % 3),
                     'imageSlug' => $slug,
+                    'translations' => $translations[$name] ?? [],
                 ]);
                 $this->addToPool('products', $product);
             }

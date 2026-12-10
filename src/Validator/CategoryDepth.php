@@ -13,11 +13,11 @@ use Symfony\Component\Validator\Constraint;
 #[\Attribute(\Attribute::TARGET_CLASS)]
 class CategoryDepth extends Constraint
 {
-    public string $selfParentMessage = 'Une catégorie ne peut pas être son propre parent.';
-    public string $depthMessage = 'La profondeur maximale des catégories est de 2 niveaux : le parent choisi est déjà une sous-catégorie.';
-    public string $productsAndChildrenMessage = 'Une catégorie qui contient des sous-catégories ne peut pas contenir de produits.';
-    public string $hasChildrenMessage = 'Cette catégorie contient des sous-catégories : elle ne peut pas devenir elle-même une sous-catégorie (2 niveaux maximum).';
-    public string $parentHasProductsMessage = 'Le parent choisi contient déjà des produits : il ne peut pas recevoir de sous-catégories.';
+    public string $selfParentMessage = 'validation.admin.category_self_parent';
+    public string $depthMessage = 'validation.admin.category_depth';
+    public string $productsAndChildrenMessage = 'validation.admin.category_products_and_children';
+    public string $hasChildrenMessage = 'validation.admin.category_cannot_become_child';
+    public string $parentHasProductsMessage = 'validation.admin.category_parent_has_products';
 
     public function getTargets(): string|array
     {

@@ -5,19 +5,32 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\Category;
+use App\Form\Admin\CategoryTranslationFormType;
+use App\Form\Admin\Model\CategoryTranslationInput;
+use App\I18n\Locales;
 use App\Service\Admin\AdminAuditLogger;
+use App\Service\Admin\CatalogueTranslationSynchronizer;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
+use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\SlugField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * CRUD des catégories (arbre à 2 niveaux, ADR 0001).
@@ -30,8 +43,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_ADMIN')]
 class CategoryCrudController extends AbstractCrudController
 {
-    public function __construct(private readonly AdminAuditLogger $auditLogger)
-    {
+    use TranslationTabsErrorMappingTrait;
+
+    public function __construct(
+        private readonly AdminAuditLogger $auditLogger,
+        private readonly CatalogueTranslationSynchronizer $translationSynchronizer,
+    ) {
     }
 
     public static function getEntityFqcn(): string
@@ -60,7 +77,12 @@ class CategoryCrudController extends AbstractCrudController
 
     public function configureFields(string $pageName): iterable
     {
-        $currentId = $this->getContext()?->getEntity()->getInstance()?->getId();
+        $category = $this->getContext()?->getEntity()->getInstance();
+        $currentId = $category?->getId();
+        $withTabs = \in_array($pageName, [Crud::PAGE_NEW, Crud::PAGE_EDIT], true);
+        if ($withTabs) {
+            yield FormField::addTab('Français (référence)');
+        }
 
         yield TextField::new('name', 'Nom');
         yield SlugField::new('slug', 'Slug (URL)')
@@ -79,6 +101,66 @@ class CategoryCrudController extends AbstractCrudController
             });
         yield IntegerField::new('position', 'Position')->setFormTypeOption('empty_data', '0');
         yield TextareaField::new('description', 'Description')->hideOnIndex();
+        yield Field::new('translationsSummary', 'Traductions')
+            ->setVirtual(true)
+            ->setSortable(false)
+            ->setTemplatePath('admin/_translation_summary.html.twig')
+            ->onlyOnIndex();
+        yield Field::new('translationsDetail', 'Traductions')
+            ->setVirtual(true)
+            ->setTemplatePath('admin/category/_translations.html.twig')
+            ->onlyOnDetail();
+
+        // Onglets de langue : toujours présents, un champ composé non mappé par langue (ADR 0006 § 8).
+        if ($withTabs) {
+            foreach (Locales::TRANSLATED as $locale) {
+                yield FormField::addTab(Locales::BACK_OFFICE_LABELS[$locale]);
+                yield Field::new(CatalogueTranslationSynchronizer::FIELD_PREFIX.$locale, false)
+                    ->setVirtual(true)
+                    ->setFormType(CategoryTranslationFormType::class)
+                    ->setFormTypeOptions([
+                        'mapped' => false,
+                        'locale' => $locale,
+                        'data' => CategoryTranslationInput::fromTranslation($category instanceof Category ? $category->getTranslation($locale) : null),
+                        'constraints' => [new Assert\Valid()],
+                    ])
+                    ->onlyOnForms();
+            }
+        }
+    }
+
+    /**
+     * @return FormBuilderInterface<mixed>
+     */
+    public function createNewFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
+    {
+        return $this->withTranslationSynchronization(parent::createNewFormBuilder($entityDto, $this->withTranslationErrorMapping($formOptions, CategoryTranslationInput::class), $context));
+    }
+
+    /**
+     * @return FormBuilderInterface<mixed>
+     */
+    public function createEditFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
+    {
+        return $this->withTranslationSynchronization(parent::createEditFormBuilder($entityDto, $this->withTranslationErrorMapping($formOptions, CategoryTranslationInput::class), $context));
+    }
+
+    /**
+     * Priorité supérieure à celle du `ValidationListener` (0) : la validation de l'entité porte sur l'état final.
+     *
+     * @param FormBuilderInterface<mixed> $builder
+     *
+     * @return FormBuilderInterface<mixed>
+     */
+    private function withTranslationSynchronization(FormBuilderInterface $builder): FormBuilderInterface
+    {
+        $builder->addEventListener(
+            FormEvents::POST_SUBMIT,
+            fn (FormEvent $event) => $this->translationSynchronizer->synchronizeForm($event->getForm()),
+            10,
+        );
+
+        return $builder;
     }
 
     public function createEntity(string $entityFqcn): Category

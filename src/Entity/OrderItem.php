@@ -64,7 +64,7 @@ class OrderItem
     }
 
     /**
-     * Crée la ligne en copiant nom et prix du produit, puis l'ajoute à la commande.
+     * Crée la ligne en copiant le nom (dans la langue de la commande) et le prix du produit, puis l'ajoute à la commande.
      *
      * `$productImage` est le nom de la copie archivée de l'image principale (dossier des commandes,
      * voir `OrderImageArchiver`), null si le produit n'a pas d'image : jamais le fichier du catalogue.
@@ -74,7 +74,7 @@ class OrderItem
         $item = new self(
             $order,
             $product,
-            $product->getName(),
+            $product->getLocalizedName($order->getLocale()),
             $productImage,
             $product->getPriceInCents(),
             $quantity,

@@ -45,11 +45,11 @@
                 <a href="{{ path('app_catalogue') }}">{{ 'nav.all_catalogue'|trans }}</a>
                 {% for root in nav_categories() %}
                     <div class="nav-item">
-                        <a href="{{ path('app_catalogue_category', {slug: root.slug}) }}">{{ root.name }}</a>
+                        <a href="{{ path('app_catalogue_category', {slug: root|localized_slug}) }}">{{ root|localized_name }}</a>
                         {% if root.children|length > 0 %}
                             <ul class="nav-sub">
                                 {% for child in root.children %}
-                                    <li><a href="{{ path('app_catalogue_category', {slug: child.slug}) }}">{{ child.name }}</a></li>
+                                    <li><a href="{{ path('app_catalogue_category', {slug: child|localized_slug}) }}">{{ child|localized_name }}</a></li>
                                 {% endfor %}
                             </ul>
                         {% endif %}

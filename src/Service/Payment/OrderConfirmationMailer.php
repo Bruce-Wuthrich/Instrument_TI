@@ -67,20 +67,22 @@ class OrderConfirmationMailer implements ResetInterface
     private function buildEmail(Order $order): TemplatedEmail
     {
         $customer = $order->getCustomer();
+        $locale = $order->getLocale();
         $lines = [];
         foreach ($order->getItems() as $item) {
             $lines[] = [
                 'name' => $item->getProductName(),
                 'quantity' => $item->getQuantity(),
-                'unitPrice' => $this->priceFormatter->format($item->getUnitPriceInCents()),
-                'lineTotal' => $this->priceFormatter->format($item->getLineTotalInCents()),
+                'unitPrice' => $this->priceFormatter->format($item->getUnitPriceInCents(), $locale),
+                'lineTotal' => $this->priceFormatter->format($item->getLineTotalInCents(), $locale),
             ];
         }
 
         return (new TemplatedEmail())
-            ->from(new Address($this->from, $this->translator->trans('email.sender_name')))
+            ->from(new Address($this->from, $this->translator->trans('email.sender_name', [], null, $locale)))
             ->to(new Address($customer->getEmail(), trim($customer->getFirstName().' '.$customer->getLastName())))
-            ->subject($this->translator->trans('email.confirmation.subject'))
+            ->subject($this->translator->trans('email.confirmation.subject', [], null, $locale))
+            ->locale($locale)
             ->htmlTemplate('email/order_confirmation.html.twig')
             // Contexte scalaire uniquement (pas d'entité) : sûr même si l'email transite par Messenger.
             ->context([
@@ -88,7 +90,7 @@ class OrderConfirmationMailer implements ResetInterface
                 'orderReference' => $order->getId()->toRfc4122(),
                 'paymentReference' => $order->getPaymentReference(),
                 'lines' => $lines,
-                'total' => $this->priceFormatter->format($order->getTotalInCents()),
+                'total' => $this->priceFormatter->format($order->getTotalInCents(), $locale),
             ]);
     }
 }

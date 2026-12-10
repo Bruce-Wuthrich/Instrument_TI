@@ -1,14 +1,14 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}{{ product.name }}{% endblock %}
+{% block title %}{{ product|localized_name }}{% endblock %}
 
 {% block body %}
     <nav class="breadcrumb" aria-label="{{ 'common.breadcrumb'|trans }}">
         <a href="{{ path('app_home') }}">{{ 'common.home'|trans }}</a> /
         <a href="{{ path('app_catalogue') }}">{{ 'common.catalogue'|trans }}</a> /
         {% set category = product.category %}
-        {% if category.parent %}<a href="{{ path('app_catalogue_category', {slug: category.parent.slug}) }}">{{ category.parent.name }}</a> /{% endif %}
-        <a href="{{ path('app_catalogue_category', {slug: category.slug}) }}">{{ category.name }}</a>
+        {% if category.parent %}<a href="{{ path('app_catalogue_category', {slug: category.parent|localized_slug}) }}">{{ category.parent|localized_name }}</a> /{% endif %}
+        <a href="{{ path('app_catalogue_category', {slug: category|localized_slug}) }}">{{ category|localized_name }}</a>
     </nav>
 
     <div class="product">
@@ -16,16 +16,16 @@
             {% if product.images|length > 0 %}
                 {% for image in product.images %}
                     <figure>
-                        {% include '_partials/product_image.html.twig' with {image: image, filter: 'product_large', alt: product.name} only %}
+                        {% include '_partials/product_image.html.twig' with {image: image, filter: 'product_large', product: product} only %}
                     </figure>
                 {% endfor %}
             {% else %}
-                <figure>{% include '_partials/product_image.html.twig' with {image: null, filter: 'product_large', alt: product.name} only %}</figure>
+                <figure>{% include '_partials/product_image.html.twig' with {image: null, filter: 'product_large', product: product} only %}</figure>
             {% endif %}
         </div>
 
         <div class="product-info">
-            <h1>{{ product.name }}</h1>
+            <h1>{{ product|localized_name }}</h1>
             {% if product.rare %}<span class="badge badge-static">{{ 'common.rare_piece'|trans }}</span>{% endif %}
             <p class="price price-large">{{ product.priceInCents|price }}</p>
             {% if product.stock > 0 %}
@@ -38,14 +38,14 @@
                 {{ component('AddToCartButtonComponent', {productId: product.id.toRfc4122}) }}
             </div>
 
-            <p class="description">{{ product.description|nl2br }}</p>
+            <p class="description">{{ (product|localized_description)|nl2br }}</p>
 
-            {% if product.makerName or product.yearMade or product.provenance or product.hasCertificate or product.rare %}
+            {% if product.makerName or product.yearMade or product|localized_provenance or product.hasCertificate or product.rare %}
                 <h2>{{ 'product.collector_piece'|trans }}</h2>
                 <dl class="specs">
                     {% if product.makerName %}<dt>{{ 'product.maker'|trans }}</dt><dd>{{ product.makerName }}</dd>{% endif %}
                     {% if product.yearMade %}<dt>{{ 'product.year'|trans }}</dt><dd>{{ product.yearMade }}</dd>{% endif %}
-                    {% if product.provenance %}<dt>{{ 'product.provenance'|trans }}</dt><dd>{{ product.provenance }}</dd>{% endif %}
+                    {% if product|localized_provenance %}<dt>{{ 'product.provenance'|trans }}</dt><dd>{{ product|localized_provenance }}</dd>{% endif %}
                     {% if product.hasCertificate %}<dt>{{ 'product.certificate'|trans }}</dt><dd>{{ 'product.certificate_provided'|trans }}</dd>{% endif %}
                     {% if product.rare %}<dt>{{ 'product.rarity'|trans }}</dt><dd>{{ 'common.rare_piece'|trans }}</dd>{% endif %}
                 </dl>
