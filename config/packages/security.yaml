@@ -47,7 +47,7 @@ security:
     access_control:
         - { path: ^/admin, roles: ROLE_ADMIN }
         # Chemins traduits (ADR 0006) : la règle porte sur le nom de route canonique, valable dans toutes les langues.
-        - { route: '^app_(account|checkout|order_show|fake_payment|fake_payment_issue)$', roles: ROLE_USER }
+        - { route: '^app_(account|checkout|order_|fake_payment)', roles: ROLE_USER }
 
 when@test:
     security:

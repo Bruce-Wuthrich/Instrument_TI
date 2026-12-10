@@ -37,6 +37,7 @@ final class OrderPlacerLocaleTest extends KernelTestCase
 
         $produit = ProductFactory::createOne(['name' => 'Violon baroque', 'priceInCents' => 100_000, 'stock' => 5, 'isPublished' => true]);
         $produit->addTranslation(new ProductTranslation($produit, 'nl', 'Barokviool', 'Beschrijving'));
+        $produit->addTranslation(new ProductTranslation($produit, 'es', 'Violín barroco', 'Descripción'));
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
         $cart = self::getContainer()->get(CartService::class);
@@ -63,6 +64,28 @@ final class OrderPlacerLocaleTest extends KernelTestCase
 
         self::assertSame('nl', $order->getLocale());
         self::assertSame('Barokviool', $order->getItems()->first()->getProductName());
+    }
+
+    public function testLaCommandeEspagnoleArchiveLeNomEspagnolEtResteFigeeApresModificationDuProduit(): void
+    {
+        $order = $this->placer('es');
+        $item = $order->getItems()->first();
+
+        self::assertSame('es', $order->getLocale());
+        self::assertSame('Violín barroco', $item->getProductName());
+        self::assertSame(100_000, $item->getUnitPriceInCents());
+
+        $produit = self::getContainer()->get(EntityManagerInterface::class)->getRepository(\App\Entity\Product::class)->findOneBy([]);
+        $produit->setName('Autre nom');
+        $produit->setPriceInCents(1);
+        $produit->getTranslation('es')?->setName('Otro nombre');
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->clear();
+        $item = $em->find(\App\Entity\OrderItem::class, $item->getId());
+
+        self::assertSame('Violín barroco', $item->getProductName(), 'L\'instantané doit rester figé dans la langue de la commande.');
+        self::assertSame(100_000, $item->getUnitPriceInCents());
     }
 
     public function testLaCommandeFrancaiseArchiveLeNomFrancais(): void

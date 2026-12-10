@@ -46,10 +46,16 @@ final class CatalogueController extends AbstractController
         $category = $match->category;
 
         if (!$match->canonical) {
-            // Slug français d'une catégorie traduite : 301 vers le slug de la langue, chaîne de requête conservée.
+            // Slug français d'une catégorie traduite : 301 vers le slug de la langue ; seuls les paramètres
+            // connus du catalogue (déjà validés par le DTO) sont conservés, la langue est celle de la requête.
             return $this->redirectToRoute(
                 'app_catalogue_category',
-                [...$request->query->all(), 'slug' => $category->getLocalizedSlug($request->getLocale())],
+                [
+                    ...$query->toParams(),
+                    ...($query->page > 1 ? ['page' => (string) $query->page] : []),
+                    'slug' => $category->getLocalizedSlug($request->getLocale()),
+                    '_locale' => $request->getLocale(),
+                ],
                 Response::HTTP_MOVED_PERMANENTLY,
             );
         }

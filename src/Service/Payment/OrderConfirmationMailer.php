@@ -91,6 +91,7 @@ class OrderConfirmationMailer implements ResetInterface
                 'paymentReference' => $order->getPaymentReference(),
                 'lines' => $lines,
                 'total' => $this->priceFormatter->format($order->getTotalInCents(), $locale),
+                'locale' => $locale,
             ]);
     }
 }

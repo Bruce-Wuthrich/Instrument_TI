@@ -92,5 +92,6 @@ final class OrderConfirmationMailerTest extends KernelTestCase
         self::assertSame('nl', $message->getLocale());
         self::assertSame('Bevestiging van uw bestelling', $message->getSubject());
         self::assertStringContainsString(self::getContainer()->get(PriceFormatter::class)->format(123456, 'nl'), (string) $message->getHtmlBody());
+        self::assertStringContainsString('<html lang="nl">', (string) $message->getHtmlBody(), 'L\'attribut lang doit suivre la langue de la commande.');
     }
 }

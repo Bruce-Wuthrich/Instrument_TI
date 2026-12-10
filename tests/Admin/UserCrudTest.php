@@ -220,6 +220,7 @@ final class UserCrudTest extends AbstractAdminTestCase
                 }
             }
         }
+        ksort($parEmail); // l'ordre des lignes de la liste n'est pas garanti
         self::assertSame(['admin@bo.test' => 0, 'avec-commande@user.test' => 0, 'sans-commande@user.test' => 1], $parEmail);
     }
 

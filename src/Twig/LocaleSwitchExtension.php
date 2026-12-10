@@ -17,9 +17,9 @@ final class LocaleSwitchExtension
     }
 
     #[AsTwigFunction('locale_switch_url')]
-    public function switchUrl(string $locale): string
+    public function switchUrl(string $locale, bool $withQuery = true): string
     {
-        return $this->alternates->generate($locale);
+        return $this->alternates->generate($locale, $withQuery);
     }
 
     /**

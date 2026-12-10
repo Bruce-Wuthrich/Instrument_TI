@@ -32,8 +32,11 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/'
-        # Purger de fixtures : déclaré à part, uniquement en dev / test (voir when@dev / when@test)
-        exclude: '../src/DataFixtures/FkSafePurger*.php'
+        exclude:
+            # Purger de fixtures : déclaré à part, uniquement en dev / test (voir when@dev / when@test)
+            - '../src/DataFixtures/FkSafePurger*.php'
+            # Données de démo (tableaux PHP, pas des classes)
+            - '../src/Story/data/'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

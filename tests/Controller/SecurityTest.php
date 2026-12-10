@@ -215,7 +215,7 @@ final class SecurityTest extends WebTestCase
 
         self::assertSame('ROLE_ADMIN', $reglesChemin['^/admin']);
         // Chemins traduits (ADR 0006) : règle par nom de route canonique.
-        self::assertSame('ROLE_USER', $reglesRoute['^app_(account|checkout|order_show|fake_payment|fake_payment_issue)$']);
+        self::assertSame('ROLE_USER', $reglesRoute['^app_(account|checkout|order_|fake_payment)']);
         self::assertSame('ROLE_USER', $config['security']['role_hierarchy']['ROLE_ADMIN']);
     }
 

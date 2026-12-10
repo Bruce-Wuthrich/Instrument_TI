@@ -4,6 +4,8 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Point de reprise
 
+- **2026-12-10 19:54** — Branche `feature_15_translate`. **Traduction (ADR 0006) terminée : lots 1 à 10 faits, lots 2 à 10 non committés** (9 fiches du 2026-12-10, dernière `19-54_Traduction-lot9-docs-et-lot10-verification.md`). `verificateur` final OK (708 tests). Reste à l'utilisateur : committer, relire les traductions en/es/nl, mettre éventuellement l'ADR à jour (écarts listés dans la fiche), puis PR vers `main`.
+- **2026-12-10 19:21** — Branche `feature_15_translate`. **Lots 2 à 8 de l'ADR 0006 terminés, non committés** (8 fiches du 2026-12-10, dernière `19-21_Traduction-lot7-tests-et-correctifs-audit.md`) : correctifs d'audit M1, B1, B3, test I5 ; tests i18n du lot 7 ; `src/Story/data/` exclu de l'autowiring (le conteneur ne compilait plus sans débogage). `verificateur` OK (708 tests). **Prochaine étape : lot 9 (docs, `redacteur-docs`)**, puis 10 (verificateur).
 - **2026-12-10 18:01** — Branche `feature_15_translate`. **Lot 8 (audit de sécurité i18n) fait** : 0 critique, 0 élevée, 1 moyenne (M1), 3 basses, 5 infos (fiche `2026-12-10_18-01_Traduction-lot8-audit-securite.md`). Lots 2 à 6 toujours non committés. **Lot 7 (tests i18n) pas encore fait.** Prochaine étape : corriger M1 (puis B1, B3) avec tests, lot 7, puis 9 (docs) et 10 (verificateur).
 - **2026-12-10 15:34** — Branche `feature_15_translate`. **Lots 2 à 6 de l'ADR 0006 terminés, non committés** (6 fiches du 2026-12-10, dernière `15-34_Traduction-lot6-donnees-de-demo.md`) ; descriptions françaises des 16 catégories ajoutées ; suite OK (669 tests) ; base de dev rechargée avec les traductions. **Prochaine étape : lot 7 (tests i18n)**, puis 8 (audit), 9 (docs), 10 (verificateur).
 - **2026-12-10 14:59** — Branche `feature_15_translate`. **Lots 2 à 5 de l'ADR 0006 terminés, non committés** (fiches du 2026-12-10 : `12-21`, `12-39`, `13-20`, `13-55`, `14-59_Traduction-lot5-back-office-onglets.md`) ; `verificateur` OK (659 tests). **Lot 6 (données de démo traduites) lancé**, puis 7 (tests), 8 (audit), 9 (docs), 10 (verificateur).
@@ -56,6 +58,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - [ ] Audit étape 10, Stripe (M3) : confirmer uniquement par webhook signé (composant Webhook), vérifier montant et devise, idempotence par identifiant d'événement, retirer `$issue` de `PaymentGatewayInterface::confirm()`
 - [ ] Préproduction, à vérifier sur le VPS (quand il existera) : Let's Encrypt, IP cliente réelle derrière Caddy, absence d'IPv6 (`curl -6`), durcissement SSH (`sshd -T`), sauvegardes `age` et restauration, cookie `Secure`, email via le worker et Mailpit par tunnel SSH, `trusted_hosts` avec un vrai certificat — suivre `docs/devops/vps-preprod.md`
 - [x] CI GitHub Actions verte (run `48089365596`, commit `d54a32a`, 2026-12-08), après correction de la limite d'upload. L'API publique donne l'état des étapes, pas les journaux (installer `gh` et `gh auth login` pour les lire)
+- [ ] CI : ajouter `lint:translations` et `debug:translation --only-missing` par domaine (`messages`) pour fr/en/es/nl (ADR 0006, Conséquences) — agent `devops`
 - [ ] Revue périodique des SHA des actions GitHub et des images de base (pas de Dependabot, décision du 2026-12-03)
 - [ ] Tests : `php bin/phpunit` (le fichier `bin/phpunit` n'est pas exécutable) ; ne jamais lancer deux suites en parallèle (base `app_test` partagée)
 
@@ -99,15 +102,13 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Points ouverts
 
-- Audit lot 8 (2026-12-10) à corriger : **M1** 301 des slugs (`CatalogueController.php:50-54`) recopie `_locale`/`_fragment` de la requête → 500 sur `?_locale=xx` ; **B1** `access_control` en liste fermée de routes (`security.yaml:52`) → préfixes + test parcourant le routeur ; **B3** sélecteur de langue et `hreflang` recopient toute la chaîne de requête (`AlternateUrlGenerator.php:46-47`) ; **B2** motif de passerelle utilisé comme clé ICU (`PaymentProcessor.php:47`) → avec Stripe (M3) ; **I5** test de `_target_path` externe à la connexion.
-- Base de dev : l'auditeur n'a pas pu se connecter avec `client@instruments.test` / `password` après le rechargement des fixtures du lot 6 — à vérifier.
+- Écarts ADR 0006 ↔ code (2026-12-10, non corrigés) : `access_control` par préfixes (ADR à mettre à jour) ; `app_logout` sans restriction à POST ; `PriceFormatter` passe un `int` à `number_format` (float implicite, exact ici) ; `translations/admin/` dans le domaine `validators`.
+- Audit lot 8 (2026-12-10) : M1, B1, B3 corrigés et I5 testé (2026-12-10 19:21). Reste **B2** : motif de passerelle utilisé comme clé ICU (`PaymentProcessor.php:47`) → liste blanche de clés, avec Stripe (M3).
 - Traductions du catalogue de démo à relire par l'utilisateur : slugs (`violin`/`violin`/`viool`, `violonchelo`…), vocabulaire (nl « kam », « stekel »), « Écaille » → tortoiseshell / carey / schildpad (matériau CITES).
-- Pas de test automatisé du nombre de requêtes (N+1) : à ajouter éventuellement au lot 7.
 
 - Agents : ne jamais utiliser `git stash` (un stash a régénéré le cache de traduction de test avec le catalogue de `HEAD`) ; en cas de résultat incohérent, `cache:clear --env=test` d'abord.
 - EasyAdmin n'affiche pas les `FormError` de niveau formulaire dans le corps du formulaire (seul le flash `danger`) : comportement antérieur, à garder en tête.
 
-- `UserCrudTest::testLeBoutonSupprimer…` instable (dépend de l'ordre des lignes) : stabiliser par un tri dans le test — agent `testeur`.
 
 - Le conteneur php n'a pas `ps` : pour savoir si une suite PHPUnit tourne, utiliser `docker compose top php` depuis l'hôte.
 

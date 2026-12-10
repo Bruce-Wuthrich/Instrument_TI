@@ -6,7 +6,7 @@
         <title>{% block title %}Maison Lutherie{% endblock %} — {{ 'common.title_suffix'|trans }}</title>
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎻</text></svg>">
         {% for l in supported_locales() %}
-            <link rel="alternate" hreflang="{{ l }}" href="{{ absolute_url(locale_switch_url(l)) }}">
+            <link rel="alternate" hreflang="{{ l }}" href="{{ absolute_url(locale_switch_url(l, false)) }}">
         {% endfor %}
         <link rel="alternate" hreflang="x-default" href="{{ absolute_url(path('app_root')) }}">
         {% block stylesheets %}{% endblock %}

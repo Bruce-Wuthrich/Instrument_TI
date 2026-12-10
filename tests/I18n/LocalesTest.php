@@ -67,4 +67,38 @@ final class LocalesTest extends KernelTestCase
         }
         self::addToAssertionCount(1);
     }
+
+    /** Un fichier de traduction par langue et par domaine public, ni plus ni moins (et aucune langue orpheline). */
+    public function testLesFichiersDeTraductionCorrespondentAuxLangues(): void
+    {
+        $dossier = \dirname(__DIR__, 2).'/translations';
+        foreach (['messages', 'validators'] as $domaine) {
+            $trouvees = [];
+            foreach (glob(sprintf('%s/%s+intl-icu.*.yaml', $dossier, $domaine)) ?: [] as $fichier) {
+                $trouvees[] = explode('.', basename($fichier))[1];
+            }
+            sort($trouvees);
+            $attendues = Locales::SUPPORTED;
+            sort($attendues);
+            self::assertSame($attendues, $trouvees, sprintf('Le domaine %s doit exister dans les 4 langues, sans langue en trop.', $domaine));
+        }
+    }
+
+    /** `Order` et `OrderFactory` acceptent exactement les langues prises en charge. */
+    public function testOrderEtOrderFactoryAcceptentExactementLesLanguesSupportees(): void
+    {
+        $adresse = \App\Factory\PostalAddressFactory::createOne();
+        $client = new \App\Entity\User('a@b.test', 'Ada', 'Lovelace');
+        foreach (Locales::SUPPORTED as $langue) {
+            self::assertSame($langue, (new \App\Entity\Order($client, $adresse, $adresse, $langue))->getLocale());
+        }
+        foreach (['de', 'FR', '', 'fr_FR'] as $refusee) {
+            try {
+                new \App\Entity\Order($client, $adresse, $adresse, $refusee);
+                self::fail(sprintf('La langue « %s » doit être refusée.', $refusee));
+            } catch (\InvalidArgumentException) {
+                self::addToAssertionCount(1);
+            }
+        }
+    }
 }

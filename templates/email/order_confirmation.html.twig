@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ locale }}">
 <body style="font-family: sans-serif; color: #222;">
     <h1>{{ 'email.confirmation.heading'|trans({first_name: firstName}) }}</h1>
     <p>{{ 'email.confirmation.payment_received'|trans }} {{ 'email.confirmation.order_reference'|trans }} <strong>{{ orderReference }}</strong>{% if paymentReference %}{{ 'email.confirmation.payment_reference'|trans({reference: paymentReference}) }}{% endif %}.</p>
