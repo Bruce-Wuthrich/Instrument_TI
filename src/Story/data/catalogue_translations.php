@@ -31,7 +31,7 @@ return [
         'violons' => [
             'en' => ['name' => 'Violins', 'slug' => 'violins', 'description' => 'From the student instrument to the antique Cremonese violin.'],
             'es' => ['name' => 'Violines', 'slug' => 'violines', 'description' => 'Del instrumento de estudio al violín antiguo cremonés.'],
-            'nl' => ['name' => 'Violen', 'slug' => 'violen', 'description' => 'Van het studie-instrument tot de antieke Cremoneese viool.'],
+            'nl' => ['name' => 'Violen', 'slug' => 'violen', 'description' => 'Van het studie-instrument tot de antieke Cremonese viool.'],
         ],
         'archets-violon' => [
             'en' => ['name' => 'Violin bows', 'slug' => 'violin-bows', 'description' => 'Carbon fibre and pernambuco bows, including period pieces.'],
@@ -51,7 +51,7 @@ return [
         'accessoires-violon' => [
             'en' => ['name' => 'Violin accessories', 'slug' => 'violin-accessories', 'description' => 'Chinrests, shoulder rests, mutes and bridges.'],
             'es' => ['name' => 'Accesorios para violín', 'slug' => 'accesorios-para-violin', 'description' => 'Mentoneras, hombreras, sordinas y puentes.'],
-            'nl' => ['name' => 'Vioolaccessoires', 'slug' => 'vioolaccessoires', 'description' => 'Kinhouders, schouderrusten, dempers en kammen.'],
+            'nl' => ['name' => 'Vioolaccessoires', 'slug' => 'vioolaccessoires', 'description' => 'Kinhouders, schoudersteunen, dempers en kammen.'],
         ],
         'violoncelle' => [
             'en' => ['name' => 'Cello', 'slug' => 'cello', 'description' => 'Cellos, bows, strings, cases and accessories for the cellist.'],
@@ -84,8 +84,8 @@ return [
             'nl' => ['name' => 'Celloaccessoires', 'slug' => 'celloaccessoires', 'description' => 'Stekels, stekelhouders, kammen en dempers.'],
         ],
         'entretien-divers' => [
-            'en' => ['name' => 'Care and miscellaneous', 'slug' => 'care-and-miscellaneous', 'description' => 'Rosin, care products, tuners and metronomes.'],
-            'es' => ['name' => 'Mantenimiento y varios', 'slug' => 'mantenimiento-y-varios', 'description' => 'Colofonia, productos de mantenimiento, afinadores y metrónomos.'],
+            'en' => ['name' => 'Instrument care and accessories', 'slug' => 'instrument-care-and-accessories', 'description' => 'Rosin, care products, tuners and metronomes.'],
+            'es' => ['name' => 'Mantenimiento y accesorios', 'slug' => 'mantenimiento-y-accesorios', 'description' => 'Colofonia, productos de mantenimiento, afinadores y metrónomos.'],
             'nl' => ['name' => 'Onderhoud en diversen', 'slug' => 'onderhoud-en-diversen', 'description' => 'Hars, onderhoudsproducten, stemapparaten en metronomen.'],
         ],
         'colophanes' => [
@@ -115,39 +115,39 @@ return [
         'Violon d\'orchestre « Cantabile »' => [
             'en' => ['name' => '“Cantabile” orchestral violin', 'description' => 'Higher-grade instrument with an oil varnish, a round tone and carefully balanced projection.', 'provenance' => $mirecourt['en']],
             'es' => ['name' => 'Violín de orquesta «Cantabile»', 'description' => 'Instrumento de gama superior, con barniz al aceite, sonoridad redonda y proyección cuidada.', 'provenance' => $mirecourt['es']],
-            'nl' => ['name' => 'Orkestviool "Cantabile"', 'description' => 'Instrument van een hogere klasse met oliehoudend vernis, een ronde klank en verzorgde projectie.', 'provenance' => $mirecourt['nl']],
+            'nl' => ['name' => 'Orkestviool "Cantabile"', 'description' => 'Instrument van een hogere klasse met olievernis, een ronde klank en verzorgde projectie.', 'provenance' => $mirecourt['nl']],
         ],
         'Violon de concert Matteo Ruggeri' => [
             'en' => ['name' => 'Matteo Ruggeri concert violin', 'description' => 'Handmade violin by a master luthier, with a mountain spruce top and an amber varnish in the old style.', 'provenance' => $cremone['en']],
             'es' => ['name' => 'Violín de concierto Matteo Ruggeri', 'description' => 'Violín de luthier hecho a mano, tapa de abeto de montaña y barniz ámbar a la antigua usanza.', 'provenance' => $cremone['es']],
-            'nl' => ['name' => 'Concertviool Matteo Ruggeri', 'description' => 'Handgemaakte vioolbouwersviool met een bovenblad van sparrenhout uit de bergen en een ambergekleurd vernis in oude stijl.', 'provenance' => $cremone['nl']],
+            'nl' => ['name' => 'Concertviool Matteo Ruggeri', 'description' => 'Handgemaakte viool van een meestervioolbouwer, met een bovenblad van bergsparrenhout en amberkleurige olievernis.', 'provenance' => $cremone['nl']],
         ],
         'Violon ancien école crémonaise, 1742' => [
             'en' => ['name' => 'Antique violin, Cremonese school, 1742', 'description' => 'Rare 18th-century violin, with its original varnish partly preserved, appraised and supplied with its certificate of authenticity.', 'provenance' => $cremone['en']],
             'es' => ['name' => 'Violín antiguo de la escuela cremonesa, 1742', 'description' => 'Violín raro del siglo XVIII, con el barniz original parcialmente conservado, peritado y acompañado de su certificado de autenticidad.', 'provenance' => $cremone['es']],
-            'nl' => ['name' => 'Antieke viool, Cremoneese school, 1742', 'description' => 'Zeldzame viool uit de 18e eeuw, met gedeeltelijk bewaard origineel vernis, getaxeerd en geleverd met certificaat van echtheid.', 'provenance' => $cremone['nl']],
+            'nl' => ['name' => 'Antieke viool, Cremonese school, 1742', 'description' => 'Zeldzame viool uit de 18e eeuw, met gedeeltelijk bewaard origineel vernis, getaxeerd en geleverd met certificaat van echtheid.', 'provenance' => $cremone['nl']],
         ],
 
         // --- Archets de violon ---
         'Archet de violon en fibre de carbone' => [
             'en' => ['name' => 'Carbon fibre violin bow', 'description' => 'Sturdy, stable bow with white horsehair, ideal for students.', 'provenance' => $partenaire['en']],
             'es' => ['name' => 'Arco de violín de fibra de carbono', 'description' => 'Arco robusto y estable, con cerdas de caballo blancas, ideal para alumnos.', 'provenance' => $partenaire['es']],
-            'nl' => ['name' => 'Vioolstrijkstok van koolstofvezel', 'description' => 'Robuuste en stabiele strijkstok met witte paardenhaar, ideaal voor leerlingen.', 'provenance' => $partenaire['nl']],
+            'nl' => ['name' => 'Vioolstrijkstok van koolstofvezel', 'description' => 'Robuuste en stabiele strijkstok met wit paardenhaar, ideaal voor leerlingen.', 'provenance' => $partenaire['nl']],
         ],
         'Archet de violon pernambouc' => [
             'en' => ['name' => 'Pernambuco violin bow', 'description' => 'Octagonal pernambuco stick, with an ebony and nickel silver frog.', 'provenance' => $mirecourt['en']],
             'es' => ['name' => 'Arco de violín de pernambuco', 'description' => 'Caña octogonal de pernambuco, talón de ébano y alpaca.', 'provenance' => $mirecourt['es']],
-            'nl' => ['name' => 'Vioolstrijkstok van pernambuco', 'description' => 'Achthoekige stok van pernambuco, met een frog van ebbenhout en nieuwzilver.', 'provenance' => $mirecourt['nl']],
+            'nl' => ['name' => 'Vioolstrijkstok van pernambuco', 'description' => 'Achthoekige stok van pernambuco, met een ebbenhouten slof en nieuwzilveren beslag.', 'provenance' => $mirecourt['nl']],
         ],
-        'Archet de violon argent et écaille' => [
-            'en' => ['name' => 'Silver and tortoiseshell violin bow', 'description' => 'Soloist\'s bow with a silver-mounted frog and a remarkable balance.', 'provenance' => $markneukirchen['en']],
-            'es' => ['name' => 'Arco de violín de plata y carey', 'description' => 'Arco de solista, talón montado en plata, equilibrio notable.', 'provenance' => $markneukirchen['es']],
-            'nl' => ['name' => 'Vioolstrijkstok van zilver en schildpad', 'description' => 'Solistenstok met zilverbeslag op de frog en een opmerkelijke balans.', 'provenance' => $markneukirchen['nl']],
+        'Archet de violon argent et imitation écaille' => [
+            'en' => ['name' => 'Violin bow with silver-mounted imitation-tortoiseshell frog', 'description' => 'Soloist\'s bow with a silver-mounted imitation-tortoiseshell frog and remarkable balance.', 'provenance' => $markneukirchen['en']],
+            'es' => ['name' => 'Arco de violín con nuez de imitación de carey montada en plata', 'description' => 'Arco de solista con nuez de imitación de carey montada en plata y equilibrio notable.', 'provenance' => $markneukirchen['es']],
+            'nl' => ['name' => 'Vioolstrijkstok met zilver gemonteerde schildpadimitatieslof', 'description' => 'Solistenstok met een zilver gemonteerde schildpadimitatieslof en een opmerkelijke balans.', 'provenance' => $markneukirchen['nl']],
         ],
         'Archet de violon d\'époque, vers 1880' => [
             'en' => ['name' => 'Period violin bow, c. 1880', 'description' => 'French bow of the Mirecourt school, in beautifully flamed pernambuco, with an expert\'s certificate.', 'provenance' => $mirecourt['en']],
             'es' => ['name' => 'Arco de violín de época, hacia 1880', 'description' => 'Arco francés de la escuela de Mirecourt, de pernambuco de hermosa veta, con certificado de experto.', 'provenance' => $mirecourt['es']],
-            'nl' => ['name' => 'Vioolstrijkstok uit vroegere tijd, omstreeks 1880', 'description' => 'Franse strijkstok van de school van Mirecourt, van pernambuco met een mooie vlam, met expertisecertificaat.', 'provenance' => $mirecourt['nl']],
+            'nl' => ['name' => 'Antieke vioolstrijkstok, omstreeks 1880', 'description' => 'Franse strijkstok van de school van Mirecourt, van pernambuco met een mooie vlam, met expertisecertificaat.', 'provenance' => $mirecourt['nl']],
         ],
 
         // --- Cordes de violon ---
@@ -203,7 +203,7 @@ return [
         'Cale-épaule réglable' => [
             'en' => ['name' => 'Adjustable shoulder rest', 'description' => 'Ergonomic shoulder rest with adjustable height.'],
             'es' => ['name' => 'Hombrera regulable', 'description' => 'Hombrera ergonómica de altura ajustable.'],
-            'nl' => ['name' => 'Verstelbare schouderrust', 'description' => 'Ergonomische schouderrust met instelbare hoogte.'],
+            'nl' => ['name' => 'Verstelbare schoudersteun', 'description' => 'Ergonomische schoudersteun met instelbare hoogte.'],
         ],
         'Sourdine en caoutchouc' => [
             'en' => ['name' => 'Rubber mute', 'description' => 'Practice mute for quiet playing.'],
@@ -218,9 +218,9 @@ return [
 
         // --- Violoncelles ---
         'Violoncelle d\'étude 4/4' => [
-            'en' => ['name' => '4/4 student cello', 'description' => 'Student cello in maple and spruce, supplied with a set-up bridge.', 'provenance' => $mirecourt['en']],
+            'en' => ['name' => '4/4 student cello', 'description' => 'Student cello in maple and spruce, supplied with a properly fitted bridge.', 'provenance' => $mirecourt['en']],
             'es' => ['name' => 'Violonchelo de estudio 4/4', 'description' => 'Violonchelo de estudio de arce y abeto, con el puente ya ajustado.', 'provenance' => $mirecourt['es']],
-            'nl' => ['name' => 'Studiocello 4/4', 'description' => 'Studiecello van esdoorn en vurenhout, geleverd met een afgestelde kam.', 'provenance' => $mirecourt['nl']],
+            'nl' => ['name' => 'Studiocello 4/4', 'description' => 'Studiecello van esdoorn en vurenhout, geleverd met een passend gemaakte kam.', 'provenance' => $mirecourt['nl']],
         ],
         'Violoncelle d\'orchestre « Grave »' => [
             'en' => ['name' => '“Grave” orchestral cello', 'description' => 'Higher-grade instrument with a dark, warm voice.', 'provenance' => $markneukirchen['en']],
@@ -228,14 +228,14 @@ return [
             'nl' => ['name' => 'Orkestcello "Grave"', 'description' => 'Instrument van een hogere klasse met een donkere, warme stem.', 'provenance' => $markneukirchen['nl']],
         ],
         'Violoncelle de luthier Élise Hartmann' => [
-            'en' => ['name' => 'Élise Hartmann luthier cello', 'description' => 'Handmade cello with an oil varnish and a great depth of tone.', 'provenance' => $mittenwald['en']],
+            'en' => ['name' => 'Cello by luthier Élise Hartmann', 'description' => 'Handmade cello with an oil varnish and a great depth of tone.', 'provenance' => $mittenwald['en']],
             'es' => ['name' => 'Violonchelo de luthier Élise Hartmann', 'description' => 'Violonchelo hecho a mano, barniz al aceite, gran profundidad de timbre.', 'provenance' => $mittenwald['es']],
-            'nl' => ['name' => 'Cello van vioolbouwster Élise Hartmann', 'description' => 'Handgemaakte cello met oliehoudend vernis en een grote diepte van klank.', 'provenance' => $mittenwald['nl']],
+            'nl' => ['name' => 'Cello van vioolbouwster Élise Hartmann', 'description' => 'Handgemaakte cello met olievernis en een grote diepte van klank.', 'provenance' => $mittenwald['nl']],
         ],
         'Violoncelle ancien, école de Venise, vers 1760' => [
             'en' => ['name' => 'Antique cello, Venetian school, c. 1760', 'description' => 'A collector\'s piece of great rarity with a documented history, certificate and appraisal included.', 'provenance' => $venise['en']],
             'es' => ['name' => 'Violonchelo antiguo, escuela de Venecia, hacia 1760', 'description' => 'Pieza de colección de gran rareza, con historia documentada; certificado y peritaje incluidos.', 'provenance' => $venise['es']],
-            'nl' => ['name' => 'Antieke cello, Venetiaanse school, omstreeks 1760', 'description' => 'Verzamelstuk van grote zeldzaamheid met een gedocumenteerde geschiedenis; certificaat en expertise inbegrepen.', 'provenance' => $venise['nl']],
+            'nl' => ['name' => 'Antieke cello, Venetiaanse school, omstreeks 1760', 'description' => 'Verzamelstuk van grote zeldzaamheid met een gedocumenteerde geschiedenis; certificaat en taxatierapport inbegrepen.', 'provenance' => $venise['nl']],
         ],
 
         // --- Archets de violoncelle ---
@@ -247,12 +247,12 @@ return [
         'Archet de violoncelle pernambouc' => [
             'en' => ['name' => 'Pernambuco cello bow', 'description' => 'Round pernambuco stick with an ebony frog.', 'provenance' => $mirecourt['en']],
             'es' => ['name' => 'Arco de violonchelo de pernambuco', 'description' => 'Caña redonda de pernambuco, talón de ébano.', 'provenance' => $mirecourt['es']],
-            'nl' => ['name' => 'Cellostrijkstok van pernambuco', 'description' => 'Ronde stok van pernambuco, frog van ebbenhout.', 'provenance' => $mirecourt['nl']],
+            'nl' => ['name' => 'Cellostrijkstok van pernambuco', 'description' => 'Ronde stok van pernambuco, met een ebbenhouten slof.', 'provenance' => $mirecourt['nl']],
         ],
         'Archet de violoncelle de maître' => [
             'en' => ['name' => 'Master cello bow', 'description' => 'Soloist\'s bow with a precise balance and a silver-mounted frog.', 'provenance' => $markneukirchen['en']],
             'es' => ['name' => 'Arco de violonchelo de maestro', 'description' => 'Arco de solista, equilibrio preciso, talón montado en plata.', 'provenance' => $markneukirchen['es']],
-            'nl' => ['name' => 'Meesterstrijkstok voor cello', 'description' => 'Solistenstok met een nauwkeurige balans en zilverbeslag op de frog.', 'provenance' => $markneukirchen['nl']],
+            'nl' => ['name' => 'Meesterstrijkstok voor cello', 'description' => 'Solistenstok met een nauwkeurige balans en zilverbeslag op de slof.', 'provenance' => $markneukirchen['nl']],
         ],
         'Archet de violoncelle, vers 1900' => [
             'en' => ['name' => 'Cello bow, c. 1900', 'description' => 'Antique French bow in top-quality pernambuco, with an expert\'s certificate.', 'provenance' => $paris['en']],
@@ -308,7 +308,7 @@ return [
         'Pique de violoncelle en carbone' => [
             'en' => ['name' => 'Carbon cello endpin', 'description' => 'Adjustable endpin with a hardened steel tip.'],
             'es' => ['name' => 'Pica de violonchelo de carbono', 'description' => 'Pica regulable, punta de acero templado.'],
-            'nl' => ['name' => 'Cellostekel van carbon', 'description' => 'Verstelbare stekel met een punt van gehard staal.'],
+            'nl' => ['name' => 'Cellostekel van koolstofvezel', 'description' => 'Verstelbare stekel met een punt van gehard staal.'],
         ],
         'Support de pique antidérapant' => [
             'en' => ['name' => 'Non-slip endpin stop', 'description' => 'Non-slip rest suitable for all floors.'],
@@ -328,9 +328,9 @@ return [
 
         // --- Colophanes ---
         'Colophane claire pour violon' => [
-            'en' => ['name' => 'Light rosin for violin', 'description' => 'Pure resin rosin with a supple grip.'],
-            'es' => ['name' => 'Colofonia clara para violín', 'description' => 'Colofonia de resina pura, adherencia suave.'],
-            'nl' => ['name' => 'Lichte hars voor viool', 'description' => 'Hars van zuivere hars, soepele grip.'],
+            'en' => ['name' => 'Light rosin for violin', 'description' => 'Pure rosin with a smooth grip.'],
+            'es' => ['name' => 'Colofonia clara para violín', 'description' => 'Colofonia pura de adherencia suave.'],
+            'nl' => ['name' => 'Lichte hars voor viool', 'description' => 'Zuivere vioolhars met soepele grip.'],
         ],
         'Colophane sombre pour violoncelle' => [
             'en' => ['name' => 'Dark rosin for cello', 'description' => 'Soft rosin for the low strings.'],

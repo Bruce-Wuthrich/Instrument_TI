@@ -30,7 +30,7 @@ nav:
 
 home:
     title: "Inicio"
-    hero_title: "El arte de la lutería, al alcance de su mano"
+    hero_title: "El arte de la lutería, a su alcance"
     hero_text: "Violines, violonchelos, arcos y piezas de colección para apasionados de la música y coleccionistas."
     hero_cta: "Descubrir el catálogo"
     universes: "Nuestros universos"
@@ -57,7 +57,7 @@ catalogue:
 product:
     in_stock: "En stock"
     collector_piece: "Pieza de colección"
-    maker: "Luthier"
+    maker: "Lutier"
     year: "Año"
     provenance: "Procedencia"
     certificate: "Certificado"
@@ -84,8 +84,8 @@ cart:
         out_of_stock: "Sin existencias"
         view_cart: "Ver el carrito"
         unavailable: "Este producto ya no está disponible."
-        all_in_cart: "Ya ha añadido todas las existencias disponibles de este producto."
-        added_limited: '{count, plural, one {# ejemplar añadido: se alcanzó el stock disponible.} other {# ejemplares añadidos: se alcanzó el stock disponible.}}'
+        all_in_cart: "Ya ha añadido al carrito todas las unidades disponibles de este producto."
+        added_limited: '{count, plural, one {# ejemplar añadido: se ha alcanzado el máximo disponible.} other {# ejemplares añadidos: se ha alcanzado el máximo disponible.}}'
         added: '{count, plural, one {# ejemplar añadido al carrito.} other {# ejemplares añadidos al carrito.}}'
     notice:
         unavailable: "«{name}» ya no está disponible: se ha retirado de su carrito."
@@ -128,7 +128,7 @@ order:
         total_too_high: "El total del pedido no puede superar {max}. Reduzca las cantidades o divida su pedido."
         product_missing: "«{name}» ya no existe en el catálogo."
         product_unpublished: "«{name}» ya no está disponible para la venta."
-        out_of_stock: "Stock insuficiente para «{name}» ({requested} solicitados, {available} disponibles)."
+        out_of_stock: "Stock insuficiente para «{name}» (cantidad solicitada: {requested}; disponible: {available})."
 
 payment:
     title: "Pago seguro (simulación)"
@@ -172,7 +172,7 @@ registration:
     title: "Registro"
     submit: "Crear mi cuenta"
     has_account: "¿Ya tiene una cuenta? {link_start}Inicie sesión{link_end}."
-    welcome: "¡Bienvenido, {name}! Su cuenta se ha creado correctamente."
+    welcome: "Le damos la bienvenida, {name}. Su cuenta se ha creado correctamente."
     email_taken: "Ya existe una cuenta con este correo electrónico."
     too_many:
         title: "Demasiados intentos"

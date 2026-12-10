@@ -28,7 +28,7 @@ validation:
     phone_too_long: "The phone number cannot exceed {limit} characters."
     cart_fingerprint_expired: 'The summary has expired: please reload the page.'
     page_positive: "The page must be a positive integer."
-    order_lines_required: "An order must contain at least one line."
+    order_lines_required: "An order must contain at least one line item."
     order_total_negative: "The total cannot be negative."
     order_item_price_positive: "The unit price must be strictly positive."
     order_item_quantity_positive: "The quantity must be strictly positive."

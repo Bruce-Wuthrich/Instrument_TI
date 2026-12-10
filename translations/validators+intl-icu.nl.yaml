@@ -13,7 +13,7 @@ validation:
     password_too_short: "Het wachtwoord moet minstens {limit} tekens bevatten."
     password_weak: 'Dit wachtwoord is te zwak: voeg verschillende soorten tekens toe of maak het langer.'
     password_compromised: 'Dit wachtwoord komt voor in een bekend datalek: kies een ander wachtwoord.'
-    password_mismatch: "De twee wachtwoorden zijn niet identiek."
+    password_mismatch: "De twee wachtwoorden komen niet overeen."
     company_too_long: "De bedrijfsnaam mag niet langer zijn dan {limit} tekens."
     street_required: "De straat is verplicht."
     street_too_long: "De straat mag niet langer zijn dan {limit} tekens."
@@ -24,11 +24,11 @@ validation:
     city_too_long: "De plaats mag niet langer zijn dan {limit} tekens."
     country_required: "Het land is verplicht."
     country_invalid: "De landcode “{value}” is niet geldig."
-    country_not_shipped: "Wij leveren niet in dit land."
+    country_not_shipped: "Wij leveren niet naar dit land."
     phone_too_long: "Het telefoonnummer mag niet langer zijn dan {limit} tekens."
     cart_fingerprint_expired: 'Het overzicht is verlopen: laad de pagina opnieuw.'
     page_positive: "De pagina moet een positief geheel getal zijn."
-    order_lines_required: "Een bestelling moet minstens één regel bevatten."
+    order_lines_required: "Een bestelling moet minstens één bestelregel bevatten."
     order_total_negative: "Het totaal mag niet negatief zijn."
     order_item_price_positive: "De stuksprijs moet strikt positief zijn."
     order_item_quantity_positive: "Het aantal moet strikt positief zijn."

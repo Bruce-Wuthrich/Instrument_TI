@@ -28,7 +28,7 @@ validation:
     phone_too_long: "El teléfono no puede superar {limit} caracteres."
     cart_fingerprint_expired: 'El resumen ha caducado: recargue la página.'
     page_positive: "La página debe ser un entero positivo."
-    order_lines_required: "Un pedido debe contener al menos una línea."
+    order_lines_required: "Un pedido debe contener al menos una línea de pedido."
     order_total_negative: "El total no puede ser negativo."
     order_item_price_positive: "El precio unitario debe ser estrictamente positivo."
     order_item_quantity_positive: "La cantidad debe ser estrictamente positiva."

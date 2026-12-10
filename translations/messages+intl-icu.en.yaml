@@ -33,7 +33,7 @@ home:
     hero_title: "The art of lutherie, within reach"
     hero_text: "Violins, cellos, bows and collector's pieces for music lovers and collectors."
     hero_cta: "Explore the catalogue"
-    universes: "Our worlds"
+    universes: "Our collections"
     rare_pieces: "Rare pieces"
     see_all_rare: "See all rare pieces"
     latest: "Latest additions"
@@ -57,7 +57,7 @@ catalogue:
 product:
     in_stock: "In stock"
     collector_piece: "Collector's piece"
-    maker: "Maker"
+    maker: "Luthier"
     year: "Year"
     provenance: "Provenance"
     certificate: "Certificate"
@@ -106,8 +106,8 @@ checkout:
     cart_changed: "Your cart has changed since the summary was displayed: please review it before confirming."
 
 order:
-    title: "Order of {date}"
-    heading: "Order of {date} at {time}"
+    title: "Order from {date}"
+    heading: "Order from {date} at {time}"
     status_label: 'Status:'
     items: "Items"
     shipping: "Shipping"
