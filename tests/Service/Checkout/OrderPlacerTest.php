@@ -213,6 +213,7 @@ final class OrderPlacerTest extends KernelTestCase
             $this->em,
             self::getContainer()->get(ValidatorInterface::class),
             $workflowDefaillant,
+            self::getContainer()->get(\App\Workflow\BlockerMessageFactory::class),
         );
         $data = $this->donnees();
 
@@ -274,7 +275,7 @@ final class OrderPlacerTest extends KernelTestCase
             self::fail('CartChangedException attendue.');
         } catch (CartChangedException $e) {
             self::assertNotEmpty($e->notices, 'Une notice de correction doit être fournie.');
-            self::assertStringContainsString('Violon rare', $e->notices[0]);
+            self::assertStringContainsString('Violon rare', $e->notices[0]->trans(self::getContainer()->get('translator')));
             self::assertSame(0, $this->nombreDeCommandes());
             self::assertSame(2, $this->cart->getTotalQuantity(), 'Le panier est corrigé mais conservé.');
         }

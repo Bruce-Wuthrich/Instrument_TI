@@ -131,7 +131,7 @@ final class PaymentProcessorLimitesTest extends KernelTestCase
         $r = $this->processeur()->process($order, 'succes');
 
         self::assertFalse($r->applied);
-        self::assertStringContainsString('Violon retiré', $r->messages[0], 'Le message doit citer le nom figé du snapshot.');
+        self::assertStringContainsString('Violon retiré', $r->messages[0]->trans(self::getContainer()->get('translator')), 'Le message doit citer le nom figé du snapshot.');
         self::assertSame('pending_payment', $this->statutEnBase($order));
         self::assertNull($em->getConnection()->fetchOne('SELECT payment_reference FROM orders WHERE id = ?', [$order->getId()->toBinary()]), 'Aucune référence de paiement ne doit être enregistrée.');
         self::assertEmailCount(0);

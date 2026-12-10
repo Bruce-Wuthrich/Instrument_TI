@@ -1,0 +1,216 @@
+# Interface catalogue, English. ICU format: named parameters {name}, plurals {n, plural, ...}.
+# ICU caution: an apostrophe followed by "{" or "}" opens a quoted section; never write "the '{name}".
+common:
+    title_suffix: "Violins and cellos"
+    home: "Home"
+    catalogue: "Catalogue"
+    breadcrumb: "Breadcrumb"
+    back_to_home: "Back to home"
+    rare_piece: "Rare piece"
+    sold_out: "Sold out"
+    article: "Item"
+    unit_price: "Unit price"
+    quantity: "Quantity"
+    subtotal: "Subtotal"
+    total_incl_tax: 'Total incl. tax:'
+    no_image: "No image available"
+
+nav:
+    language: "Language"
+    categories: "Categories"
+    all_catalogue: "Full catalogue"
+    account: "My account"
+    logout: "Log out"
+    login: "Log in"
+    register: "Sign up"
+    cart: "Cart"
+    cart_count_aria: '{count, plural, one {# item in your cart} other {# items in your cart}}'
+    footer_tagline: "Maison Lutherie — violins, cellos and collector's pieces."
+    footer_demo: 'Demonstration shop: no real payment is taken.'
+
+home:
+    title: "Home"
+    hero_title: "The art of lutherie, within reach"
+    hero_text: "Violins, cellos, bows and collector's pieces for music lovers and collectors."
+    hero_cta: "Explore the catalogue"
+    universes: "Our collections"
+    rare_pieces: "Rare pieces"
+    see_all_rare: "See all rare pieces"
+    latest: "Latest additions"
+    no_products: "No products at the moment."
+
+catalogue:
+    sort_label: "Sort by"
+    rare_only: "Rare pieces only"
+    apply: "Apply"
+    product_count: '{count, plural, one {# product} other {# products}}'
+    empty: "No product matches your selection."
+    pagination: "Pagination"
+    previous: "« Previous"
+    next: "Next »"
+    page_of: "Page {page} of {count}"
+    sort:
+        newest: "Newest"
+        price_asc: "Price: low to high"
+        price_desc: "Price: high to low"
+
+product:
+    in_stock: "In stock"
+    collector_piece: "Collector's piece"
+    maker: "Luthier"
+    year: "Year"
+    provenance: "Provenance"
+    certificate: "Certificate"
+    certificate_provided: "Certificate of authenticity included"
+    rarity: "Rarity"
+    image_alt: "Photo: {name}"
+
+cart:
+    title: "My cart"
+    empty: "Your cart is empty."
+    browse: "Browse the catalogue"
+    image: "Image"
+    actions: "Actions"
+    decrease: "Decrease quantity"
+    increase: "Increase quantity"
+    quantity_of: "Quantity of {name}"
+    remove: "Remove"
+    total: 'Total:'
+    clear: "Empty the cart"
+    checkout: "Check out"
+    login_required: "You will be asked to log in to confirm your order; your cart is kept."
+    add:
+        button: "Add to cart"
+        out_of_stock: "Out of stock"
+        view_cart: "View cart"
+        unavailable: "This product is no longer available."
+        all_in_cart: "You have already added all the available stock of this product."
+        added_limited: '{count, plural, one {# item added: available stock reached.} other {# items added: available stock reached.}}'
+        added: '{count, plural, one {# item added to your cart.} other {# items added to your cart.}}'
+    notice:
+        unavailable: "“{name}” is no longer available: it has been removed from your cart."
+        sold_out: "“{name}” is sold out: it has been removed from your cart."
+        quantity_reduced: "The quantity of “{name}” has been reduced to {quantity} (available stock)."
+        deleted: '{count, plural, one {An item no longer exists: it has been removed from your cart.} other {# items no longer exist: they have been removed from your cart.}}'
+        reduced_to_stock: "Quantity reduced to the available stock."
+        max_stock: "Maximum stock reached for this item."
+
+checkout:
+    title: "Place your order"
+    summary: "Summary"
+    edit_cart: "Edit cart"
+    shipping_address: "Shipping address"
+    billing: "Billing"
+    submit: "Confirm order"
+    empty_cart: "Your cart is empty."
+    cart_changed: "Your cart has changed since the summary was displayed: please review it before confirming."
+
+order:
+    title: "Order from {date}"
+    heading: "Order from {date} at {time}"
+    status_label: 'Status:'
+    items: "Items"
+    shipping: "Shipping"
+    billing: "Billing"
+    pay: "Pay"
+    payment_unavailable: "Online payment is not available at the moment."
+    back_to_account: "Back to my account"
+    status:
+        cart: "Cart"
+        pending_payment: "Awaiting payment"
+        paid: "Paid"
+        shipped: "Shipped"
+        cancelled: "Cancelled"
+        refunded: "Refunded"
+    guard:
+        empty: "The order contains no items."
+        total_invalid: "The order total must be strictly positive."
+        total_too_high: "The order total cannot exceed {max}. Reduce the quantities or split your order."
+        product_missing: "“{name}” is no longer in the catalogue."
+        product_unpublished: "“{name}” is no longer available for sale."
+        out_of_stock: "Insufficient stock for “{name}” ({requested} requested, {available} available)."
+
+payment:
+    title: "Secure payment (simulation)"
+    heading: 'Fake Bank: secure payment'
+    demo_notice: "Demonstration environment: no real money is charged."
+    order_reference: "Order reference"
+    amount_due: "Amount due"
+    simulate_heading: "Simulate the payment outcome"
+    simulate_success: "Simulate success"
+    simulate_failure: "Simulate failure (insufficient funds)"
+    simulate_cancel: "Simulate abandonment"
+    back_to_order: "Back to the order"
+    declined: 'Payment declined: insufficient funds.'
+    declined_generic: "Payment declined."
+    flash:
+        invalid_token: "Invalid security token, please try again."
+        not_pending: "This order is no longer awaiting payment."
+        accepted: 'Payment accepted: thank you for your order. A confirmation email has been sent to you.'
+        cancelled: 'Payment abandoned: the order has been cancelled.'
+
+account:
+    title: "My account"
+    orders: "My orders"
+    no_orders: "You have not placed any orders yet."
+    date: "Date"
+    status: "Status"
+    total: "Total"
+    detail: "Details"
+    view: "View"
+
+security:
+    login:
+        title: "Log in"
+        too_many_attempts: "Too many login attempts. Please try again in a few minutes."
+        invalid_credentials: "Invalid credentials."
+        submit: "Log in"
+        no_account: "No account yet? {link_start}Sign up{link_end}."
+    logout_refused: "Logout was refused (invalid security token). Please try again."
+
+registration:
+    title: "Sign up"
+    submit: "Create my account"
+    has_account: "Already have an account? {link_start}Log in{link_end}."
+    welcome: "Welcome, {name}! Your account has been created."
+    email_taken: "An account already exists with this email."
+    too_many:
+        title: "Too many attempts"
+        message: "Too many sign-up attempts from your connection. Please try again later."
+
+form:
+    first_name: "First name"
+    last_name: "Last name"
+    email: "Email"
+    password: "Password"
+    password_confirm: "Confirm password"
+    company: "Company (optional)"
+    street: "Street and number"
+    street_complement: "Address line 2 (optional)"
+    postal_code: "Postal code"
+    city: "City"
+    country: "Country"
+    phone: "Phone (optional)"
+    billing_same_as_shipping: "Billing address same as shipping"
+
+email:
+    sender_name: "Instrument shop"
+    confirmation:
+        subject: "Confirmation of your order"
+        heading: "Thank you for your order, {first_name}"
+        payment_received: "Your payment has been received."
+        order_reference: 'Order reference:'
+        payment_reference: ' (payment {reference})'
+        shipping_soon: "We are preparing your order for shipment."
+
+rate_limit:
+    title: "Too many requests"
+    message: "You have made too many requests in a short time. Please wait a moment and try again."
+
+error:
+    title_403: "Access denied"
+    message_403: "You are not allowed to access this page."
+    title_404: "Page not found"
+    message_404: "The requested page does not exist or no longer exists."
+    title_generic: "An error occurred"
+    message_generic: "An error occurred. Please try again later."

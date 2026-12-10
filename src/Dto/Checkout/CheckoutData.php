@@ -19,7 +19,7 @@ final class CheckoutData
     public AddressData $billing;
 
     /** Empreinte du panier affiché ; la commande est refusée si le panier a changé depuis. */
-    #[Assert\NotBlank(message: 'Le récapitulatif a expiré : rechargez la page.')]
+    #[Assert\NotBlank(message: 'validation.cart_fingerprint_expired')]
     public string $cartFingerprint = '';
 
     public function __construct()

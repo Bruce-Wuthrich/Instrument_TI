@@ -134,15 +134,20 @@ class ProductRepository extends ServiceEntityRepository
             $qb->andWhere('p.isRare = true');
         }
 
-        return $qb->getQuery()->getResult();
+        // Paginator : la limite porte sur les produits, pas sur les lignes SQL issues des jointures de collections.
+        return array_values(iterator_to_array(new Paginator($qb->getQuery(), true), false));
     }
 
     private function publishedQuery(): QueryBuilder
     {
         return $this->createQueryBuilder('p')
-            ->addSelect('cat', 'img')
+            // Traductions chargées par jointure : sans cela, `fetch: 'EAGER'` déclenche une requête par produit
+            // et par catégorie (N+1, ADR 0006 § 5).
+            ->addSelect('cat', 'img', 'tr', 'catTr')
             ->join('p.category', 'cat')
             ->leftJoin('p.images', 'img')
+            ->leftJoin('p.translations', 'tr')
+            ->leftJoin('cat.translations', 'catTr')
             ->where('p.isPublished = true');
     }
 }

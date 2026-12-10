@@ -1,0 +1,216 @@
+# Interfacecatalogus, Nederlands. ICU-formaat: benoemde parameters {naam}, meervouden {n, plural, ...}.
+# ICU-let op: een apostrof gevolgd door « { » of « } » opent een citaat; schrijf nooit « l'{naam} ».
+common:
+    title_suffix: "Violen en cello's"
+    home: "Home"
+    catalogue: "Catalogus"
+    breadcrumb: "Kruimelpad"
+    back_to_home: "Terug naar home"
+    rare_piece: "Zeldzaam stuk"
+    sold_out: "Uitverkocht"
+    article: "Artikel"
+    unit_price: "Stuksprijs"
+    quantity: "Aantal"
+    subtotal: "Subtotaal"
+    total_incl_tax: 'Totaal incl. btw:'
+    no_image: "Geen afbeelding beschikbaar"
+
+nav:
+    language: "Taal"
+    categories: "Categorieën"
+    all_catalogue: "De hele catalogus"
+    account: "Mijn account"
+    logout: "Uitloggen"
+    login: "Inloggen"
+    register: "Registreren"
+    cart: "Winkelwagen"
+    cart_count_aria: '{count, plural, one {# artikel in de winkelwagen} other {# artikelen in de winkelwagen}}'
+    footer_tagline: "Maison Lutherie — violen, cello's en verzamelstukken."
+    footer_demo: 'Demonstratiewinkel: er wordt geen echte betaling uitgevoerd.'
+
+home:
+    title: "Home"
+    hero_title: "De kunst van de vioolbouw, binnen handbereik"
+    hero_text: "Violen, cello's, strijkstokken en verzamelstukken voor muziekliefhebbers en verzamelaars."
+    hero_cta: "Ontdek de catalogus"
+    universes: "Onze collecties"
+    rare_pieces: "Zeldzame stukken"
+    see_all_rare: "Alle zeldzame stukken bekijken"
+    latest: "Nieuw toegevoegd"
+    no_products: "Momenteel geen producten."
+
+catalogue:
+    sort_label: "Sorteren"
+    rare_only: "Alleen zeldzame stukken"
+    apply: "Toepassen"
+    product_count: '{count, plural, one {# product} other {# producten}}'
+    empty: "Geen enkel product komt overeen met uw selectie."
+    pagination: "Paginering"
+    previous: "« Vorige"
+    next: "Volgende »"
+    page_of: "Pagina {page} van {count}"
+    sort:
+        newest: "Nieuwste"
+        price_asc: "Prijs oplopend"
+        price_desc: "Prijs aflopend"
+
+product:
+    in_stock: "Op voorraad"
+    collector_piece: "Verzamelstuk"
+    maker: "Vioolbouwer"
+    year: "Jaar"
+    provenance: "Herkomst"
+    certificate: "Certificaat"
+    certificate_provided: "Echtheidscertificaat inbegrepen"
+    rarity: "Zeldzaamheid"
+    image_alt: "Foto: {name}"
+
+cart:
+    title: "Mijn winkelwagen"
+    empty: "Uw winkelwagen is leeg."
+    browse: "De catalogus bekijken"
+    image: "Afbeelding"
+    actions: "Acties"
+    decrease: "Aantal verlagen"
+    increase: "Aantal verhogen"
+    quantity_of: "Aantal van {name}"
+    remove: "Verwijderen"
+    total: 'Totaal:'
+    clear: "Winkelwagen legen"
+    checkout: "Bestellen"
+    login_required: "U moet inloggen om uw bestelling te bevestigen; uw winkelwagen blijft bewaard."
+    add:
+        button: "In winkelwagen"
+        out_of_stock: "Niet op voorraad"
+        view_cart: "Winkelwagen bekijken"
+        unavailable: "Dit product is niet meer beschikbaar."
+        all_in_cart: "U hebt alle beschikbare exemplaren van dit product al aan uw winkelwagen toegevoegd."
+        added_limited: '{count, plural, one {# exemplaar toegevoegd: beschikbare voorraad bereikt.} other {# exemplaren toegevoegd: beschikbare voorraad bereikt.}}'
+        added: '{count, plural, one {# exemplaar aan uw winkelwagen toegevoegd.} other {# exemplaren aan uw winkelwagen toegevoegd.}}'
+    notice:
+        unavailable: "“{name}” is niet meer beschikbaar: het is uit uw winkelwagen verwijderd."
+        sold_out: "“{name}” is uitverkocht: het is uit uw winkelwagen verwijderd."
+        quantity_reduced: "Het aantal exemplaren van “{name}” is verlaagd naar {quantity} (beschikbare voorraad)."
+        deleted: '{count, plural, one {Een artikel bestaat niet meer: het is uit uw winkelwagen verwijderd.} other {# artikelen bestaan niet meer: ze zijn uit uw winkelwagen verwijderd.}}'
+        reduced_to_stock: "Aantal verlaagd tot de beschikbare voorraad."
+        max_stock: "Maximale voorraad bereikt voor dit artikel."
+
+checkout:
+    title: "Bestelling plaatsen"
+    summary: "Overzicht"
+    edit_cart: "Winkelwagen wijzigen"
+    shipping_address: "Verzendadres"
+    billing: "Facturering"
+    submit: "Bestelling bevestigen"
+    empty_cart: "Uw winkelwagen is leeg."
+    cart_changed: "Uw winkelwagen is gewijzigd sinds het overzicht werd getoond: controleer hem voordat u bevestigt."
+
+order:
+    title: "Bestelling van {date}"
+    heading: "Bestelling van {date} om {time}"
+    status_label: 'Status:'
+    items: "Artikelen"
+    shipping: "Levering"
+    billing: "Facturering"
+    pay: "Betalen"
+    payment_unavailable: "Online betalen is momenteel niet beschikbaar."
+    back_to_account: "Terug naar mijn account"
+    status:
+        cart: "Winkelwagen"
+        pending_payment: "In afwachting van betaling"
+        paid: "Betaald"
+        shipped: "Verzonden"
+        cancelled: "Geannuleerd"
+        refunded: "Terugbetaald"
+    guard:
+        empty: "De bestelling bevat geen artikelen."
+        total_invalid: "Het totaal van de bestelling moet strikt positief zijn."
+        total_too_high: "Het totaal van de bestelling mag niet hoger zijn dan {max}. Verlaag de aantallen of splits uw bestelling op."
+        product_missing: "“{name}” bestaat niet meer in de catalogus."
+        product_unpublished: "“{name}” is niet meer te koop."
+        out_of_stock: "Onvoldoende voorraad voor “{name}” ({requested} gewenst, {available} beschikbaar)."
+
+payment:
+    title: "Veilig betalen (simulatie)"
+    heading: 'Fictieve bank: veilig betalen'
+    demo_notice: "Demonstratieomgeving: er wordt geen echt bedrag afgeschreven."
+    order_reference: "Bestelreferentie"
+    amount_due: "Te betalen bedrag"
+    simulate_heading: "De uitkomst van de betaling simuleren"
+    simulate_success: "Succes simuleren"
+    simulate_failure: "Mislukking simuleren (onvoldoende saldo)"
+    simulate_cancel: "Afbreken simuleren"
+    back_to_order: "Terug naar de bestelling"
+    declined: 'Betaling geweigerd: onvoldoende saldo.'
+    declined_generic: "Betaling geweigerd."
+    flash:
+        invalid_token: "Ongeldig beveiligingstoken, probeer het opnieuw."
+        not_pending: "Deze bestelling wacht niet meer op betaling."
+        accepted: 'Betaling geaccepteerd: bedankt voor uw bestelling. Er is een bevestigingsmail aan u verzonden.'
+        cancelled: 'Betaling afgebroken: de bestelling is geannuleerd.'
+
+account:
+    title: "Mijn account"
+    orders: "Mijn bestellingen"
+    no_orders: "U hebt nog geen bestelling geplaatst."
+    date: "Datum"
+    status: "Status"
+    total: "Totaal"
+    detail: "Details"
+    view: "Bekijken"
+
+security:
+    login:
+        title: "Inloggen"
+        too_many_attempts: "Te veel inlogpogingen. Probeer het over enkele minuten opnieuw."
+        invalid_credentials: "Onjuiste inloggegevens."
+        submit: "Inloggen"
+        no_account: "Nog geen account? {link_start}Registreer u{link_end}."
+    logout_refused: "Het uitloggen is geweigerd (ongeldig beveiligingstoken). Probeer het opnieuw."
+
+registration:
+    title: "Registreren"
+    submit: "Mijn account aanmaken"
+    has_account: "Hebt u al een account? {link_start}Log in{link_end}."
+    welcome: "Welkom, {name}! Uw account is aangemaakt."
+    email_taken: "Er bestaat al een account met dit e-mailadres."
+    too_many:
+        title: "Te veel pogingen"
+        message: "Te veel registratiepogingen vanaf uw verbinding. Probeer het later opnieuw."
+
+form:
+    first_name: "Voornaam"
+    last_name: "Achternaam"
+    email: "E-mailadres"
+    password: "Wachtwoord"
+    password_confirm: "Wachtwoord bevestigen"
+    company: "Bedrijf (optioneel)"
+    street: "Straat en huisnummer"
+    street_complement: "Adresaanvulling (optioneel)"
+    postal_code: "Postcode"
+    city: "Plaats"
+    country: "Land"
+    phone: "Telefoon (optioneel)"
+    billing_same_as_shipping: "Het factuuradres is hetzelfde als het verzendadres"
+
+email:
+    sender_name: "Muziekinstrumentenwinkel"
+    confirmation:
+        subject: "Bevestiging van uw bestelling"
+        heading: "Bedankt voor uw bestelling, {first_name}"
+        payment_received: "Uw betaling is ontvangen."
+        order_reference: 'Bestelreferentie:'
+        payment_reference: ' (betaling {reference})'
+        shipping_soon: "Wij bereiden de verzending van uw bestelling voor."
+
+rate_limit:
+    title: "Te veel verzoeken"
+    message: "U hebt in korte tijd te veel verzoeken gedaan. Wacht even en probeer het opnieuw."
+
+error:
+    title_403: "Toegang geweigerd"
+    message_403: "U hebt geen toestemming om deze pagina te bekijken."
+    title_404: "Pagina niet gevonden"
+    message_404: "De gevraagde pagina bestaat niet of bestaat niet meer."
+    title_generic: "Er is een fout opgetreden"
+    message_generic: "Er is een fout opgetreden. Probeer het later opnieuw."

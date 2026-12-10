@@ -1,5 +1,9 @@
 framework:
     default_locale: fr
+    enabled_locales: ['fr', 'en', 'es', 'nl']
     translator:
         default_path: '%kernel.project_dir%/translations'
+        # Repli sur le français, langue de référence.
+        fallbacks:
+            - fr
         providers:

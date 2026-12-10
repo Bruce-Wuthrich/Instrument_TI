@@ -35,7 +35,7 @@ final class OrderConfirmationMailerTest extends KernelTestCase
         });
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('error')->with(self::stringContains('Échec'), self::arrayHasKey('order'));
-        $mailer = new OrderConfirmationMailer($transport, new PriceFormatter(), $logger, 'boutique@test.local');
+        $mailer = new OrderConfirmationMailer($transport, new PriceFormatter(), $logger, self::getContainer()->get('translator'), 'boutique@test.local');
         $mailer->remember($a);
         $mailer->remember($b);
 
@@ -74,5 +74,24 @@ final class OrderConfirmationMailerTest extends KernelTestCase
         $mailer->sendPending();
 
         self::assertEmailCount(1, message: 'Un second sendPending ne doit pas renvoyer l\'email.');
+    }
+
+    public function testLEmailEstRenduDansLaLangueDeLaCommande(): void
+    {
+        self::bootKernel();
+        $p = ProductFactory::createOne(['name' => 'Violon', 'priceInCents' => 123456, 'stock' => 5, 'isPublished' => true]);
+        $order = OrderFactory::createOne(['lines' => [[$p, 1]], 'locale' => 'nl']);
+        $mailer = self::getContainer()->get(OrderConfirmationMailer::class);
+
+        $mailer->remember($order);
+        $mailer->sendPending();
+
+        self::assertEmailCount(1);
+        $message = self::getMailerMessage();
+        self::assertInstanceOf(\Symfony\Bridge\Twig\Mime\TemplatedEmail::class, $message);
+        self::assertSame('nl', $message->getLocale());
+        self::assertSame('Bevestiging van uw bestelling', $message->getSubject());
+        self::assertStringContainsString(self::getContainer()->get(PriceFormatter::class)->format(123456, 'nl'), (string) $message->getHtmlBody());
+        self::assertStringContainsString('<html lang="nl">', (string) $message->getHtmlBody(), 'L\'attribut lang doit suivre la langue de la commande.');
     }
 }

@@ -6,9 +6,11 @@ namespace App\Service;
 
 use App\Dto\CartLine;
 use App\Entity\Product;
+use App\I18n\CurrentLocale;
 use App\Repository\ProductRepository;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -21,12 +23,13 @@ class CartService
 {
     public const SESSION_KEY = 'cart';
 
-    /** @var list<string> Messages produits lors des corrections automatiques (retraits, quantités réduites). */
+    /** @var list<TranslatableMessage> Messages (clés de traduction) produits lors des corrections automatiques (retraits, quantités réduites). */
     private array $notices = [];
 
     public function __construct(
         private readonly RequestStack $requestStack,
         private readonly ProductRepository $products,
+        private readonly CurrentLocale $currentLocale,
     ) {
     }
 
@@ -122,30 +125,28 @@ class CartService
             $product = $found[$key] ?? null;
             if (null === $product) {
                 // Non publié (nom connu via une requête de repli) ou supprimé (message groupé).
-                $name = $this->products->find(Uuid::fromString($key))?->getName();
+                $name = $this->products->find(Uuid::fromString($key))?->getLocalizedName($this->currentLocale->get());
                 if (null !== $name) {
-                    $this->notices[] = sprintf('« %s » n\'est plus disponible : il a été retiré de votre panier.', $name);
+                    $this->notices[] = new TranslatableMessage('cart.notice.unavailable', ['name' => $name]);
                 } else {
                     ++$deleted;
                 }
                 continue;
             }
             if ($product->getStock() <= 0) {
-                $this->notices[] = sprintf('« %s » est épuisé : il a été retiré de votre panier.', $product->getName());
+                $this->notices[] = new TranslatableMessage('cart.notice.sold_out', ['name' => $product->getLocalizedName($this->currentLocale->get())]);
                 continue;
             }
             if ($quantity > $product->getStock()) {
                 $quantity = $product->getStock();
-                $this->notices[] = sprintf('La quantité de « %s » a été réduite à %d (stock disponible).', $product->getName(), $quantity);
+                $this->notices[] = new TranslatableMessage('cart.notice.quantity_reduced', ['name' => $product->getLocalizedName($this->currentLocale->get()), 'quantity' => $quantity]);
             }
             $clean[$key] = $quantity;
             $lines[] = new CartLine($product, $quantity);
         }
 
         if ($deleted > 0) {
-            $this->notices[] = 1 === $deleted
-                ? 'Un article n\'existe plus : il a été retiré de votre panier.'
-                : sprintf('%d articles n\'existent plus : ils ont été retirés de votre panier.', $deleted);
+            $this->notices[] = new TranslatableMessage('cart.notice.deleted', ['count' => $deleted]);
         }
 
         if ($clean !== $cart) {
@@ -185,9 +186,9 @@ class CartService
     }
 
     /**
-     * Retourne puis vide les messages de correction accumulés.
+     * Retourne puis vide les messages de correction accumulés (à traduire à l'affichage).
      *
-     * @return list<string>
+     * @return list<TranslatableMessage>
      */
     public function consumeNotices(): array
     {

@@ -31,7 +31,7 @@ final class ProductStory extends Story
             'archets-violon' => [
                 ['Archet de violon en fibre de carbone', 'Archet robuste et stable, crins de cheval blancs, idéal pour les élèves.', 8_900, 25, null, 2022, 'Atelier partenaire, Allemagne', false, false],
                 ['Archet de violon pernambouc', 'Baguette en pernambouc octogonale, hausse en ébène et maillechort.', 46_000, 9, 'Antoine Delcourt', 2018, 'Mirecourt, France', false, false],
-                ['Archet de violon argent et écaille', 'Archet de soliste, hausse montée argent, équilibre remarquable.', 215_000, 3, 'Heinrich Vogler', 2010, 'Markneukirchen, Allemagne', true, false],
+                ['Archet de violon argent et imitation écaille', 'Archet de soliste, hausse en imitation écaille montée argent, équilibre remarquable.', 215_000, 3, 'Heinrich Vogler', 2010, 'Markneukirchen, Allemagne', true, false],
                 ['Archet de violon d\'époque, vers 1880', 'Archet français de l\'école de Mirecourt, pernambouc à la belle flamme, certificat d\'expert.', 680_000, 1, 'Jean-Baptiste Maréchal', 1880, 'Mirecourt, France', true, true],
             ],
             'cordes-violon' => [
@@ -107,6 +107,11 @@ final class ProductStory extends Story
     {
         CategoryStory::load();
 
+        // Traductions de démo (en, es, nl), indexées par nom français : voir `data/catalogue_translations.php` (ADR 0006 § 9).
+        /** @var array{products: array<string, array<string, array{name: string, description: string, provenance?: string}>>} $data */
+        $data = require __DIR__.'/data/catalogue_translations.php';
+        $translations = $data['products'];
+
         foreach (self::catalogue() as $slug => $rows) {
             foreach ($rows as $index => [$name, $description, $price, $stock, $maker, $year, $provenance, $certificate, $rare]) {
                 $product = ProductFactory::createOne([
@@ -122,6 +127,7 @@ final class ProductStory extends Story
                     'isRare' => $rare,
                     'imagesCount' => 1 + ($index % 3),
                     'imageSlug' => $slug,
+                    'translations' => $translations[$name] ?? [],
                 ]);
                 $this->addToPool('products', $product);
             }

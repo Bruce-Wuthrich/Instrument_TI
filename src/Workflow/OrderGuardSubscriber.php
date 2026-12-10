@@ -12,11 +12,16 @@ use Symfony\Component\Workflow\TransitionBlocker;
 
 /**
  * Gardes et effets de bord légers du workflow `order_process` (ADR 0005).
- * La décrémentation du stock et l'email relèvent de `completed.pay` (étape 10), pas d'ici.
+ * Les messages des blocages sont des clés de traduction (domaine `messages`) avec leurs paramètres,
+ * traduites à l'affichage. La décrémentation du stock et l'email relèvent de `completed.pay` (étape 10), pas d'ici.
  */
 final class OrderGuardSubscriber
 {
-    /** Total maximal d'une commande : 20 000 000 € (colonne INT, l'INSERT échouerait au-delà). */
+    /**
+     * Total maximal d'une commande, en centimes (colonne INT, l'INSERT échouerait au-delà). Source de vérité unique :
+     * le blocage `order.guard.total_too_high` porte ce plafond en centimes (paramètre `max`, entier) ;
+     * il est formaté par `PriceFormatter` à l'affichage, dans la langue courante (voir `BlockerMessageFactory`).
+     */
     public const MAX_ORDER_TOTAL_IN_CENTS = 2_000_000_000;
 
     /** Passage en caisse : au moins une ligne et un total strictement positif. */
@@ -29,13 +34,13 @@ final class OrderGuardSubscriber
         }
 
         if ($order->getItems()->isEmpty()) {
-            $event->addTransitionBlocker(new TransitionBlocker('La commande ne contient aucun article.', 'order_empty'));
+            $event->addTransitionBlocker(new TransitionBlocker('order.guard.empty', 'order_empty'));
         }
         if ($order->getTotalInCents() <= 0) {
-            $event->addTransitionBlocker(new TransitionBlocker('Le total de la commande doit être strictement positif.', 'order_total_invalid'));
+            $event->addTransitionBlocker(new TransitionBlocker('order.guard.total_invalid', 'order_total_invalid'));
         }
         if ($order->getTotalInCents() > self::MAX_ORDER_TOTAL_IN_CENTS) {
-            $event->addTransitionBlocker(new TransitionBlocker('Le total de la commande ne peut pas dépasser 20 000 000 €. Réduisez les quantités ou scindez votre commande.', 'order_total_too_high'));
+            $event->addTransitionBlocker(new TransitionBlocker('order.guard.total_too_high', 'order_total_too_high', ['max' => self::MAX_ORDER_TOTAL_IN_CENTS]));
         }
     }
 
@@ -53,13 +58,14 @@ final class OrderGuardSubscriber
             $name = $item->getProductName();
 
             if (null === $product) {
-                $event->addTransitionBlocker(new TransitionBlocker(sprintf('« %s » n\'existe plus au catalogue.', $name), 'product_missing'));
+                $event->addTransitionBlocker(new TransitionBlocker('order.guard.product_missing', 'product_missing', ['name' => $name]));
             } elseif (!$product->isPublished()) {
-                $event->addTransitionBlocker(new TransitionBlocker(sprintf('« %s » n\'est plus disponible à la vente.', $name), 'product_unpublished'));
+                $event->addTransitionBlocker(new TransitionBlocker('order.guard.product_unpublished', 'product_unpublished', ['name' => $name]));
             } elseif ($product->getStock() < $item->getQuantity()) {
                 $event->addTransitionBlocker(new TransitionBlocker(
-                    sprintf('Stock insuffisant pour « %s » (%d demandé, %d disponible).', $name, $item->getQuantity(), $product->getStock()),
+                    'order.guard.out_of_stock',
                     'product_out_of_stock',
+                    ['name' => $name, 'requested' => $item->getQuantity(), 'available' => $product->getStock()],
                 ));
             }
         }

@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ locale }}">
 <body style="font-family: sans-serif; color: #222;">
-    <h1>Merci pour votre commande, {{ firstName }}</h1>
-    <p>Votre paiement a bien été reçu. Référence de commande : <strong>{{ orderReference }}</strong>{% if paymentReference %} (paiement {{ paymentReference }}){% endif %}.</p>
+    <h1>{{ 'email.confirmation.heading'|trans({first_name: firstName}) }}</h1>
+    <p>{{ 'email.confirmation.payment_received'|trans }} {{ 'email.confirmation.order_reference'|trans }} <strong>{{ orderReference }}</strong>{% if paymentReference %}{{ 'email.confirmation.payment_reference'|trans({reference: paymentReference}) }}{% endif %}.</p>
     <table style="border-collapse: collapse; width: 100%;">
         <thead>
             <tr>
-                <th align="left">Article</th>
-                <th align="right">Prix unitaire</th>
-                <th align="right">Quantité</th>
-                <th align="right">Sous-total</th>
+                <th align="left">{{ 'common.article'|trans }}</th>
+                <th align="right">{{ 'common.unit_price'|trans }}</th>
+                <th align="right">{{ 'common.quantity'|trans }}</th>
+                <th align="right">{{ 'common.subtotal'|trans }}</th>
             </tr>
         </thead>
         <tbody>
@@ -23,7 +23,7 @@
             {% endfor %}
         </tbody>
     </table>
-    <p><strong>Total TTC : {{ total }}</strong></p>
-    <p>Nous préparons l'expédition de votre commande.</p>
+    <p><strong>{{ 'common.total_incl_tax'|trans }} {{ total }}</strong></p>
+    <p>{{ 'email.confirmation.shipping_soon'|trans }}</p>
 </body>
 </html>

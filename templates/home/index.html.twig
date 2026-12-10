@@ -1,24 +1,24 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Accueil{% endblock %}
+{% block title %}{{ 'home.title'|trans }}{% endblock %}
 
 {% block body %}
     <section class="hero">
-        <h1>L'art de la lutherie, à portée de main</h1>
-        <p>Violons, violoncelles, archets et pièces de collection pour les passionnés et les collectionneurs.</p>
-        <a class="button" href="{{ path('app_catalogue') }}">Découvrir le catalogue</a>
+        <h1>{{ 'home.hero_title'|trans }}</h1>
+        <p>{{ 'home.hero_text'|trans }}</p>
+        <a class="button" href="{{ path('app_catalogue') }}">{{ 'home.hero_cta'|trans }}</a>
     </section>
 
     <section>
-        <h2>Nos univers</h2>
+        <h2>{{ 'home.universes'|trans }}</h2>
         <div class="grid grid-3">
             {% for root in roots %}
                 <div class="panel">
-                    <h3><a href="{{ path('app_catalogue_category', {slug: root.slug}) }}">{{ root.name }}</a></h3>
-                    {% if root.description %}<p class="muted">{{ root.description }}</p>{% endif %}
+                    <h3><a href="{{ path('app_catalogue_category', {slug: root|localized_slug}) }}">{{ root|localized_name }}</a></h3>
+                    {% if root|localized_description %}<p class="muted">{{ root|localized_description }}</p>{% endif %}
                     <ul>
                         {% for child in root.children %}
-                            <li><a href="{{ path('app_catalogue_category', {slug: child.slug}) }}">{{ child.name }}</a></li>
+                            <li><a href="{{ path('app_catalogue_category', {slug: child|localized_slug}) }}">{{ child|localized_name }}</a></li>
                         {% endfor %}
                     </ul>
                 </div>
@@ -28,22 +28,22 @@
 
     {% if rareProducts|length > 0 %}
         <section>
-            <h2>Pièces rares</h2>
+            <h2>{{ 'home.rare_pieces'|trans }}</h2>
             <div class="grid grid-4">
                 {% for product in rareProducts %}{% include '_partials/product_card.html.twig' %}{% endfor %}
             </div>
-            <p><a href="{{ path('app_catalogue', {rare: 1}) }}">Voir toutes les pièces rares</a></p>
+            <p><a href="{{ path('app_catalogue', {rare: 1}) }}">{{ 'home.see_all_rare'|trans }}</a></p>
         </section>
     {% endif %}
 
     <section>
-        <h2>Derniers ajouts</h2>
+        <h2>{{ 'home.latest'|trans }}</h2>
         {% if latestProducts|length > 0 %}
             <div class="grid grid-4">
                 {% for product in latestProducts %}{% include '_partials/product_card.html.twig' %}{% endfor %}
             </div>
         {% else %}
-            <p class="muted">Aucun produit pour le moment.</p>
+            <p class="muted">{{ 'home.no_products'|trans }}</p>
         {% endif %}
     </section>
 {% endblock %}

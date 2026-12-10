@@ -8,6 +8,7 @@ use App\Entity\Order;
 use App\Entity\OrderItem;
 use App\Entity\Product;
 use App\Enum\OrderStatus;
+use App\I18n\Locales;
 use App\Service\Checkout\OrderImageArchiver;
 use App\Service\Payment\OrderConfirmationMailer;
 use Symfony\Component\Workflow\WorkflowInterface;
@@ -102,6 +103,7 @@ final class OrderFactory extends PersistentObjectFactory
             'billingAddress' => null,
             'lines' => lazy(static fn () => [[ProductFactory::createOne(['stock' => 10, 'isPublished' => true]), 1]]),
             'status' => OrderStatus::PendingPayment,
+            'locale' => Locales::DEFAULT,
         ];
     }
 
@@ -109,7 +111,10 @@ final class OrderFactory extends PersistentObjectFactory
     {
         return $this->instantiateWith(function (array $a): Order {
             // Adresse de facturation = copie de la livraison si non précisée (ADR 0004).
-            $order = new Order($a['customer'], $a['shippingAddress'], $a['billingAddress'] ?? $a['shippingAddress']);
+            if (!\in_array($a['locale'], Locales::SUPPORTED, true)) {
+                throw new \InvalidArgumentException(sprintf('Langue de commande « %s » non prise en charge (attendu : %s).', \is_string($a['locale']) ? $a['locale'] : get_debug_type($a['locale']), implode(', ', Locales::SUPPORTED)));
+            }
+            $order = new Order($a['customer'], $a['shippingAddress'], $a['billingAddress'] ?? $a['shippingAddress'], $a['locale']);
             foreach ($a['lines'] as [$product, $quantity]) {
                 OrderItem::snapshotOf($order, $product, $quantity, $this->imageArchiver->archiveMainImage($product));
             }

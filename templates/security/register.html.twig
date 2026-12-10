@@ -1,16 +1,16 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Inscription{% endblock %}
+{% block title %}{{ 'registration.title'|trans }}{% endblock %}
 
 {% block body %}
     <section class="auth-card panel">
-        <h1>Inscription</h1>
+        <h1>{{ 'registration.title'|trans }}</h1>
 
         {{ form_start(form) }}
             {{ form_widget(form) }}
-            <button type="submit" class="button">Créer mon compte</button>
+            <button type="submit" class="button">{{ 'registration.submit'|trans }}</button>
         {{ form_end(form) }}
 
-        <p class="muted">Déjà un compte ? <a href="{{ path('app_login') }}">Connectez-vous</a>.</p>
+        <p class="muted">{{ 'registration.has_account'|trans({link_start: '<a href="' ~ path('app_login')|e('html_attr') ~ '">', link_end: '</a>'})|raw }}</p>
     </section>
 {% endblock %}

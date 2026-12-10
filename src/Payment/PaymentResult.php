@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Payment;
 
-/** Résultat typé renvoyé par une passerelle : succès (avec référence), échec (avec motif) ou abandon. */
+/** Résultat typé renvoyé par une passerelle : succès (avec référence), échec (avec motif) ou abandon.
+ * Le motif est une clé de traduction (domaine `messages`), affichée telle quelle si elle est inconnue (message d'une passerelle externe). */
 final readonly class PaymentResult
 {
     private function __construct(

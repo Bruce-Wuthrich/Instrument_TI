@@ -59,15 +59,15 @@ final class LimitesPaiementTest extends WebTestCase
         $this->client->loginUser($user);
         $id = $order->getId()->toRfc4122();
 
-        $this->client->request('GET', '/paiement/'.$id);
+        $this->client->request('GET', '/fr/paiement/'.$id);
         self::assertResponseStatusCodeSame(404);
 
-        $this->client->request('POST', '/paiement/'.$id.'/succes', ['_token' => 'x']);
+        $this->client->request('POST', '/fr/paiement/'.$id.'/succes', ['_token' => 'x']);
         self::assertResponseStatusCodeSame(404);
         self::assertSame('pending_payment', $this->statut($order));
 
         // Le récapitulatif n'envoie plus vers la passerelle : message clair à la place du bouton « Payer ».
-        $crawler = $this->client->request('GET', '/commande/'.$id);
+        $crawler = $this->client->request('GET', '/fr/commande/'.$id);
         self::assertResponseIsSuccessful();
         self::assertCount(0, $crawler->filter('a.button:contains("Payer")'));
         self::assertSelectorTextContains('body', 'Le paiement en ligne n\'est pas disponible');
@@ -80,7 +80,7 @@ final class LimitesPaiementTest extends WebTestCase
         $order = $this->commande($user);
         $this->client->loginUser($user);
 
-        $this->client->request('GET', '/paiement/'.$order->getId()->toRfc4122());
+        $this->client->request('GET', '/fr/paiement/'.$order->getId()->toRfc4122());
         self::assertResponseIsSuccessful();
     }
 
@@ -93,15 +93,15 @@ final class LimitesPaiementTest extends WebTestCase
         $this->client->loginUser($user);
         $id = $order->getId()->toRfc4122();
 
-        $crawler = $this->client->request('GET', '/paiement/'.$id);
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$id);
         $jeton = $crawler->selectButton('Simuler succès')->form()->get('_token')->getValue();
 
         for ($i = 0; $i < 10; ++$i) {
-            $this->client->request('POST', '/paiement/'.$id.'/succes', ['_token' => 'invalide']);
+            $this->client->request('POST', '/fr/paiement/'.$id.'/succes', ['_token' => 'invalide']);
             self::assertResponseRedirects();
         }
 
-        $this->client->request('POST', '/paiement/'.$id.'/succes', ['_token' => $jeton]);
+        $this->client->request('POST', '/fr/paiement/'.$id.'/succes', ['_token' => $jeton]);
         self::assertResponseStatusCodeSame(429);
         self::assertTrue($this->client->getResponse()->headers->has('Retry-After'));
         self::assertSame('pending_payment', $this->statut($order), 'Une requête limitée ne doit rien payer.');
@@ -110,9 +110,9 @@ final class LimitesPaiementTest extends WebTestCase
         // Un autre utilisateur, même IP, n'est pas affecté.
         $autreCommande = $this->commande($autre);
         $this->client->loginUser($autre);
-        $crawler = $this->client->request('GET', '/paiement/'.$autreCommande->getId()->toRfc4122());
+        $crawler = $this->client->request('GET', '/fr/paiement/'.$autreCommande->getId()->toRfc4122());
         $jetonAutre = $crawler->selectButton('Simuler succès')->form()->get('_token')->getValue();
-        $this->client->request('POST', '/paiement/'.$autreCommande->getId()->toRfc4122().'/succes', ['_token' => $jetonAutre]);
+        $this->client->request('POST', '/fr/paiement/'.$autreCommande->getId()->toRfc4122().'/succes', ['_token' => $jetonAutre]);
         self::assertResponseRedirects();
         self::assertSame('paid', $this->statut($autreCommande));
     }
@@ -124,24 +124,24 @@ final class LimitesPaiementTest extends WebTestCase
         $this->client->loginUser($user);
         $this->ajouterAuPanier(ProductFactory::createOne(['stock' => 10, 'isPublished' => true, 'priceInCents' => 1999]));
 
-        $crawler = $this->client->request('GET', '/commande');
+        $crawler = $this->client->request('GET', '/fr/commande');
         $empreinte = $crawler->filter('input[name="checkout[cartFingerprint]"]')->attr('value');
         $adresse = ['firstName' => 'Ada', 'lastName' => 'Lovelace', 'company' => '', 'street' => '1 rue du Violon', 'streetComplement' => '', 'postalCode' => '75001', 'city' => 'Paris', 'countryCode' => 'FR', 'phone' => ''];
 
         // Dix soumissions invalides (jeton CSRF faux) consomment le quota sans créer de commande.
         for ($i = 0; $i < 10; ++$i) {
-            $this->client->request('POST', '/commande', ['checkout' => ['_token' => 'faux', 'shipping' => $adresse, 'billingSameAsShipping' => '1', 'billing' => $adresse, 'cartFingerprint' => $empreinte]]);
+            $this->client->request('POST', '/fr/commande', ['checkout' => ['_token' => 'faux', 'shipping' => $adresse, 'billingSameAsShipping' => '1', 'billing' => $adresse, 'cartFingerprint' => $empreinte]]);
             self::assertResponseStatusCodeSame(422);
         }
 
-        $this->client->request('POST', '/commande', ['checkout' => ['_token' => 'csrf-token', 'shipping' => $adresse, 'billingSameAsShipping' => '1', 'billing' => $adresse, 'cartFingerprint' => $empreinte]]);
+        $this->client->request('POST', '/fr/commande', ['checkout' => ['_token' => 'csrf-token', 'shipping' => $adresse, 'billingSameAsShipping' => '1', 'billing' => $adresse, 'cartFingerprint' => $empreinte]]);
         self::assertResponseStatusCodeSame(429);
         $em = self::getContainer()->get('doctrine')->getManager();
         self::assertSame(0, $em->getRepository(Order::class)->count([]));
 
         // Un autre utilisateur depuis la même IP peut toujours consulter son formulaire (GET non limité).
         $this->client->loginUser(UserFactory::createOne());
-        $this->client->request('GET', '/commande');
+        $this->client->request('GET', '/fr/commande');
         self::assertResponseIsSuccessful();
     }
 }

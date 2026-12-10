@@ -1,11 +1,29 @@
 # yaml-language-server: $schema=../vendor/symfony/routing/Loader/schema/routing.schema.json
 
-# This file is the entry point to configure the routes of your app.
-# Methods with the #[Route] attribute are automatically imported.
-# See also https://symfony.com/doc/current/routing.html
+# Routage localisé (ADR 0006) : trois imports distincts.
+# Chaque #[Route] public déclare ses chemins par langue ; le préfixe ci-dessous s'ajoute à chacun.
+# Les clés du préfixe doivent rester identiques à App\I18n\Locales::SUPPORTED (un test le vérifie).
 
-# To list all registered routes, run the following command:
-#   bin/console debug:router
+# Contrôleurs publics : préfixe par langue (/fr, /en, /es, /nl).
+controllers_public:
+    resource: ../src/Controller/
+    type: attribute
+    exclude:
+        - ../src/Controller/Admin/
+        - ../src/Controller/LocaleRootController.php
+    prefix:
+        fr: /fr
+        en: /en
+        es: /es
+        nl: /nl
+    trailing_slash_on_root: false
 
-controllers:
-    resource: routing.controllers
+# Administration (EasyAdmin) : sans préfixe, en français.
+controllers_admin:
+    resource: ../src/Controller/Admin/
+    type: attribute
+
+# Racine « / » : redirection selon Accept-Language, sans préfixe.
+controller_root:
+    resource: ../src/Controller/LocaleRootController.php
+    type: attribute

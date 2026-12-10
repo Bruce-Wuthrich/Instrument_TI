@@ -39,21 +39,21 @@ class ProductImage
         maxWidth: 6000,
         maxHeight: 6000,
         detectCorrupted: true,
-        maxSizeMessage: 'L\'image est trop volumineuse ({{ size }} {{ suffix }}). Maximum : {{ limit }} {{ suffix }}.',
-        mimeTypesMessage: 'Format d\'image non autorisé : JPEG, PNG ou WebP uniquement.',
-        maxWidthMessage: 'L\'image est trop large ({{ width }} px). Maximum : {{ max_width }} px.',
-        maxHeightMessage: 'L\'image est trop haute ({{ height }} px). Maximum : {{ max_height }} px.',
-        corruptedMessage: 'Le fichier image est corrompu ou illisible.',
+        maxSizeMessage: 'validation.admin.image_too_heavy',
+        mimeTypesMessage: 'validation.admin.image_mime_type',
+        maxWidthMessage: 'validation.admin.image_too_wide',
+        maxHeightMessage: 'validation.admin.image_too_tall',
+        corruptedMessage: 'validation.admin.image_corrupted',
     )]
     private ?File $imageFile = null;
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
-    #[Assert\Length(max: 255, maxMessage: 'Le texte alternatif ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\Length(max: 255, maxMessage: 'validation.admin.alt_text_too_long')]
     private ?string $altText = null;
 
     #[ORM\Column(type: Types::SMALLINT, options: ['default' => 0])]
-    #[Assert\PositiveOrZero(message: 'La position doit être positive ou nulle.')]
-    #[Assert\LessThanOrEqual(value: 32767, message: 'La position ne peut pas dépasser {{ compared_value }}.')]
+    #[Assert\PositiveOrZero(message: 'validation.admin.position_not_negative')]
+    #[Assert\LessThanOrEqual(value: 32767, message: 'validation.admin.position_too_high')]
     private int $position = 0;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
@@ -73,7 +73,7 @@ class ProductImage
     public function validateFilePresence(ExecutionContextInterface $context): void
     {
         if (null === $this->imageFile && null === $this->imageFilename) {
-            $context->buildViolation('Une image est obligatoire.')
+            $context->buildViolation('validation.admin.image_required')
                 ->atPath('imageFile')
                 ->addViolation();
         }

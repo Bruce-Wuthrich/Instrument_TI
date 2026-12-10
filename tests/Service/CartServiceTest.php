@@ -210,7 +210,7 @@ final class CartServiceTest extends KernelTestCase
         self::assertSame([], $this->cart->getItems());
         $notices = $this->cart->consumeNotices();
         self::assertCount(1, $notices);
-        self::assertStringContainsString('épuisé', $notices[0]);
+        self::assertStringContainsString('épuisé', $notices[0]->trans(self::getContainer()->get('translator')));
     }
 
     public function testQuantiteReduiteAuStockApresAjout(): void
@@ -267,7 +267,7 @@ final class CartServiceTest extends KernelTestCase
         $request->setSession($session);
         $stack = new RequestStack();
         $stack->push($request);
-        $cart = new CartService($stack, self::getContainer()->get(\App\Repository\ProductRepository::class));
+        $cart = new CartService($stack, self::getContainer()->get(\App\Repository\ProductRepository::class), new \App\I18n\CurrentLocale($stack));
 
         self::assertSame([], $cart->getItems());
         self::assertSame(0, $cart->getTotalQuantity());
@@ -332,5 +332,41 @@ final class CartServiceTest extends KernelTestCase
         $this->modifier($p, static fn (Product $x) => $x->setPriceInCents(2000));
 
         self::assertNotSame($avant, $this->cart->fingerprint(), 'Un prix différent (même d\'un centime) doit changer l\'empreinte.');
+    }
+
+    /** Produit publié avec une traduction espagnole, mis au panier puis dépublié pour provoquer un message de correction. */
+    private function nomDansLeMessageApresDepublication(?string $langueRequete): string
+    {
+        $produit = ProductFactory::createOne(['name' => 'Violon baroque', 'stock' => 5, 'isPublished' => true]);
+        $produit->addTranslation(new \App\Entity\ProductTranslation($produit, 'es', 'Violín barroco', 'Descripción'));
+        $em = self::getContainer()->get('doctrine')->getManager();
+        $em->flush();
+        $this->cart->add($produit, 1);
+        $produit->setIsPublished(false);
+        $em->flush();
+
+        if (null !== $langueRequete) {
+            self::getContainer()->get(RequestStack::class)->getCurrentRequest()->setLocale($langueRequete);
+        }
+        $this->cart->getItems();
+        $messages = $this->cart->consumeNotices();
+        self::assertCount(1, $messages);
+
+        return $messages[0]->getParameters()['name'];
+    }
+
+    public function testLesMessagesDuPanierUtilisentLaLangueDeLaRequete(): void
+    {
+        self::assertSame('Violín barroco', $this->nomDansLeMessageApresDepublication('es'));
+    }
+
+    public function testLangueInconnueDeLaRequeteRetombeSurLeFrancais(): void
+    {
+        self::assertSame('Violon baroque', $this->nomDansLeMessageApresDepublication('de'));
+    }
+
+    public function testRequeteSansLangueExpliciteUtiliseLeFrancais(): void
+    {
+        self::assertSame('Violon baroque', $this->nomDansLeMessageApresDepublication(null));
     }
 }

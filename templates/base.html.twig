@@ -1,10 +1,14 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ app.request.locale }}">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{% block title %}Maison Lutherie{% endblock %} — Violons et violoncelles</title>
+        <title>{% block title %}Maison Lutherie{% endblock %} — {{ 'common.title_suffix'|trans }}</title>
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎻</text></svg>">
+        {% for l in supported_locales() %}
+            <link rel="alternate" hreflang="{{ l }}" href="{{ absolute_url(locale_switch_url(l, false)) }}">
+        {% endfor %}
+        <link rel="alternate" hreflang="x-default" href="{{ absolute_url(path('app_root')) }}">
         {% block stylesheets %}{% endblock %}
         {% block javascripts %}
             {% block importmap %}{{ importmap('app') }}{% endblock %}
@@ -15,31 +19,37 @@
             <div class="container header-top">
                 <a class="brand" href="{{ path('app_home') }}">Maison Lutherie</a>
                 <div class="header-actions">
+                    {# Sélecteur de langue : liens simples, sans JavaScript. #}
+                    <nav class="lang-switcher" aria-label="{{ 'nav.language'|trans }}">
+                        {% for l in supported_locales() %}
+                            <a href="{{ locale_switch_url(l) }}" lang="{{ l }}" hreflang="{{ l }}"{% if l == app.request.locale %} aria-current="true"{% endif %}>{{ locale_name(l) }}</a>
+                        {% endfor %}
+                    </nav>
                     {# Lien compte et compteur du panier (composant Live). #}
                     <span class="slot slot-account" data-slot="account">
                         {% if is_granted('ROLE_USER') %}
-                            <a href="{{ path('app_account') }}">Mon compte</a>
+                            <a href="{{ path('app_account') }}">{{ 'nav.account'|trans }}</a>
                             <form method="post" action="{{ path('app_logout') }}" class="inline-form">
                                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
-                                <button type="submit" class="link-button">Déconnexion</button>
+                                <button type="submit" class="link-button">{{ 'nav.logout'|trans }}</button>
                             </form>
                         {% else %}
-                            <a href="{{ path('app_login') }}">Connexion</a>
-                            <a href="{{ path('app_register') }}">Inscription</a>
+                            <a href="{{ path('app_login') }}">{{ 'nav.login'|trans }}</a>
+                            <a href="{{ path('app_register') }}">{{ 'nav.register'|trans }}</a>
                         {% endif %}
                     </span>
                     <span class="slot slot-cart" data-slot="cart">{{ component('CartCounterComponent') }}</span>
                 </div>
             </div>
-            <nav class="container main-nav" aria-label="Catégories">
-                <a href="{{ path('app_catalogue') }}">Tout le catalogue</a>
+            <nav class="container main-nav" aria-label="{{ 'nav.categories'|trans }}">
+                <a href="{{ path('app_catalogue') }}">{{ 'nav.all_catalogue'|trans }}</a>
                 {% for root in nav_categories() %}
                     <div class="nav-item">
-                        <a href="{{ path('app_catalogue_category', {slug: root.slug}) }}">{{ root.name }}</a>
+                        <a href="{{ path('app_catalogue_category', {slug: root|localized_slug}) }}">{{ root|localized_name }}</a>
                         {% if root.children|length > 0 %}
                             <ul class="nav-sub">
                                 {% for child in root.children %}
-                                    <li><a href="{{ path('app_catalogue_category', {slug: child.slug}) }}">{{ child.name }}</a></li>
+                                    <li><a href="{{ path('app_catalogue_category', {slug: child|localized_slug}) }}">{{ child|localized_name }}</a></li>
                                 {% endfor %}
                             </ul>
                         {% endif %}
@@ -60,8 +70,8 @@
 
         <footer class="site-footer">
             <div class="container">
-                <p>Maison Lutherie — violons, violoncelles et pièces de collection.</p>
-                <p class="muted">Boutique de démonstration : aucun paiement réel.</p>
+                <p>{{ 'nav.footer_tagline'|trans }}</p>
+                <p class="muted">{{ 'nav.footer_demo'|trans }}</p>
             </div>
         </footer>
     </body>

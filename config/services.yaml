@@ -11,6 +11,8 @@ parameters:
     app.shipping_countries: [AT, BE, BG, HR, CY, CZ, DK, EE, FI, FR, DE, GR, HU, IE, IT, LV, LT, LU, MT, NL, PL, PT, RO, SK, SI, ES, SE, CH, GB]
     # Durée de validité d'une commande en attente de paiement (intervalle ISO 8601) ; l'expiration automatique reste à implémenter.
     # Expéditeur des emails transactionnels.
+    # Expression régulière des langues (route Live) ; synchronisée avec App\I18n\Locales::SUPPORTED (test).
+    app.locale_requirement: 'fr|en|es|nl'
     app.mailer_from: 'boutique@instruments.test'
     app.order_payment_ttl: 'PT24H'
     # Interrupteur du paiement factice (APP_FAKE_PAYMENT_ENABLED, 1 par défaut) : à 0, les routes /paiement/* répondent 404
@@ -30,8 +32,11 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/'
-        # Purger de fixtures : déclaré à part, uniquement en dev / test (voir when@dev / when@test)
-        exclude: '../src/DataFixtures/FkSafePurger*.php'
+        exclude:
+            # Purger de fixtures : déclaré à part, uniquement en dev / test (voir when@dev / when@test)
+            - '../src/DataFixtures/FkSafePurger*.php'
+            # Données de démo (tableaux PHP, pas des classes)
+            - '../src/Story/data/'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

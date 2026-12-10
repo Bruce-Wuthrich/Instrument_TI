@@ -25,7 +25,7 @@ final class CheckoutType extends AbstractType
     {
         $builder
             ->add('shipping', PostalAddressType::class, ['allowed_countries' => $this->shippingCountries])
-            ->add('billingSameAsShipping', CheckboxType::class, ['label' => 'Adresse de facturation identique à la livraison', 'required' => false])
+            ->add('billingSameAsShipping', CheckboxType::class, ['label' => 'form.billing_same_as_shipping', 'required' => false])
             ->add('billing', PostalAddressType::class)
             ->add('cartFingerprint', HiddenType::class);
     }

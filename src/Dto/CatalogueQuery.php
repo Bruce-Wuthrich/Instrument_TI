@@ -11,7 +11,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class CatalogueQuery
 {
     public function __construct(
-        #[Assert\Positive(message: 'La page doit être un entier positif.')]
+        #[Assert\Positive(message: 'validation.page_positive')]
         public int $page = 1,
         public ProductSort $sort = ProductSort::Newest,
         public bool $rare = false,

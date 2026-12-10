@@ -12,5 +12,5 @@ use Symfony\Component\Validator\Constraint;
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::TARGET_METHOD)]
 class LeafCategory extends Constraint
 {
-    public string $message = 'La catégorie « {{ category }} » contient des sous-catégories : choisissez une sous-catégorie.';
+    public string $message = 'validation.admin.category_has_children';
 }

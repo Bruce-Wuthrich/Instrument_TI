@@ -7,6 +7,8 @@ namespace App\Tests\Workflow;
 use App\Entity\Order;
 use App\Factory\OrderFactory;
 use App\Factory\ProductFactory;
+use App\Service\PriceFormatter;
+use App\Workflow\BlockerMessageFactory;
 use App\Workflow\OrderGuardSubscriber;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Workflow\Event\GuardEvent;
@@ -81,6 +83,33 @@ final class OrderGuardSubscriberTest extends KernelTestCase
         self::assertContains('product_out_of_stock', $codes);
     }
 
+    public function testMessageDePlafondRecoitLeMontantEnParametreEtLeFormateSelonLaLangue(): void
+    {
+        $produit = ProductFactory::createOne(['priceInCents' => 2_000_000_001, 'stock' => 5, 'isPublished' => true]);
+        $order = OrderFactory::new()->inCart()->create(['lines' => [[$produit, 1]]]);
+
+        $blocage = null;
+        foreach ($this->workflow->buildTransitionBlockerList($order, 'checkout') as $b) {
+            if ('order_total_too_high' === $b->getCode()) {
+                $blocage = $b;
+            }
+        }
+        self::assertNotNull($blocage);
+        // Le plafond vient de la constante, en centimes (entier), jamais d'un texte en dur.
+        self::assertSame(['max' => OrderGuardSubscriber::MAX_ORDER_TOTAL_IN_CENTS], $blocage->getParameters());
+
+        $translator = self::getContainer()->get('translator');
+        $formatter = self::getContainer()->get(PriceFormatter::class);
+        $message = self::getContainer()->get(BlockerMessageFactory::class)->create($blocage);
+
+        foreach (['fr', 'en', 'es', 'nl'] as $langue) {
+            $attendu = $formatter->format(OrderGuardSubscriber::MAX_ORDER_TOTAL_IN_CENTS, $langue);
+            $texte = $message->trans($translator, $langue);
+            self::assertStringContainsString($attendu, $texte, $langue);
+            self::assertStringNotContainsString('{max}', $texte, $langue);
+        }
+    }
+
     public function testMessageDeStockInsuffisantIndiqueLesQuantites(): void
     {
         $p = ProductFactory::createOne(['name' => 'Archet rare', 'stock' => 5, 'isPublished' => true]);
@@ -88,7 +117,9 @@ final class OrderGuardSubscriberTest extends KernelTestCase
         $p->setStock(1);
         self::getContainer()->get('doctrine')->getManager()->flush();
 
-        $messages = array_map(static fn ($b) => $b->getMessage(), iterator_to_array($this->workflow->buildTransitionBlockerList($order, 'pay')));
+        // Les blocages portent une clé et des paramètres, traduits à l'affichage.
+        $translator = self::getContainer()->get('translator');
+        $messages = array_map(static fn ($b) => $translator->trans($b->getMessage(), $b->getParameters()), iterator_to_array($this->workflow->buildTransitionBlockerList($order, 'pay')));
 
         self::assertStringContainsString('Archet rare', $messages[0]);
         self::assertStringContainsString('4 demandé', $messages[0]);

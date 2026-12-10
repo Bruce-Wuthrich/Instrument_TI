@@ -1,52 +1,52 @@
 {% extends 'base.html.twig' %}
 
 {% set routeName = category ? 'app_catalogue_category' : 'app_catalogue' %}
-{% set routeParams = category ? {slug: category.slug} : {} %}
-{% set heading = category ? category.name : 'Catalogue' %}
+{% set routeParams = category ? {slug: category|localized_slug} : {} %}
+{% set heading = category ? category|localized_name : 'common.catalogue'|trans %}
 
 {% block title %}{{ heading }}{% endblock %}
 
 {% block body %}
-    <nav class="breadcrumb" aria-label="Fil d'Ariane">
-        <a href="{{ path('app_home') }}">Accueil</a> /
-        <a href="{{ path('app_catalogue') }}">Catalogue</a>
-        {% if category and category.parent %}/ <a href="{{ path('app_catalogue_category', {slug: category.parent.slug}) }}">{{ category.parent.name }}</a>{% endif %}
-        {% if category %}/ {{ category.name }}{% endif %}
+    <nav class="breadcrumb" aria-label="{{ 'common.breadcrumb'|trans }}">
+        <a href="{{ path('app_home') }}">{{ 'common.home'|trans }}</a> /
+        <a href="{{ path('app_catalogue') }}">{{ 'common.catalogue'|trans }}</a>
+        {% if category and category.parent %}/ <a href="{{ path('app_catalogue_category', {slug: category.parent|localized_slug}) }}">{{ category.parent|localized_name }}</a>{% endif %}
+        {% if category %}/ {{ category|localized_name }}{% endif %}
     </nav>
 
     <h1>{{ heading }}</h1>
-    {% if category and category.description %}<p class="muted">{{ category.description }}</p>{% endif %}
+    {% if category and category|localized_description %}<p class="muted">{{ category|localized_description }}</p>{% endif %}
 
     <form class="filters" method="get" action="{{ path(routeName, routeParams) }}">
-        <label>Tri
+        <label>{{ 'catalogue.sort_label'|trans }}
             <select name="sort">
                 {% for option in enum_cases('App\\Enum\\ProductSort') %}
-                    <option value="{{ option.value }}"{{ option == query.sort ? ' selected' }}>{{ option.label }}</option>
+                    <option value="{{ option.value }}"{{ option == query.sort ? ' selected' }}>{{ option|trans }}</option>
                 {% endfor %}
             </select>
         </label>
-        <label class="checkbox"><input type="checkbox" name="rare" value="1"{{ query.rare ? ' checked' }}> Pièces rares uniquement</label>
-        <button type="submit" class="button">Appliquer</button>
+        <label class="checkbox"><input type="checkbox" name="rare" value="1"{{ query.rare ? ' checked' }}> {{ 'catalogue.rare_only'|trans }}</label>
+        <button type="submit" class="button">{{ 'catalogue.apply'|trans }}</button>
     </form>
 
-    <p class="muted">{{ result.total }} produit{{ result.total > 1 ? 's' }}</p>
+    <p class="muted">{{ 'catalogue.product_count'|trans({count: result.total}) }}</p>
 
     {% if result.items|length > 0 %}
         <div class="grid grid-4">
             {% for product in result.items %}{% include '_partials/product_card.html.twig' %}{% endfor %}
         </div>
     {% else %}
-        <p>Aucun produit ne correspond à votre sélection.</p>
+        <p>{{ 'catalogue.empty'|trans }}</p>
     {% endif %}
 
     {% if result.pageCount > 1 %}
-        <nav class="pagination" aria-label="Pagination">
+        <nav class="pagination" aria-label="{{ 'catalogue.pagination'|trans }}">
             {% if result.page > 1 %}
-                <a href="{{ path(routeName, routeParams|merge(query.toParams)|merge({page: result.page - 1})) }}" rel="prev">&laquo; Précédent</a>
+                <a href="{{ path(routeName, routeParams|merge(query.toParams)|merge({page: result.page - 1})) }}" rel="prev">{{ 'catalogue.previous'|trans }}</a>
             {% endif %}
-            <span>Page {{ result.page }} sur {{ result.pageCount }}</span>
+            <span>{{ 'catalogue.page_of'|trans({page: result.page, count: result.pageCount}) }}</span>
             {% if result.page < result.pageCount %}
-                <a href="{{ path(routeName, routeParams|merge(query.toParams)|merge({page: result.page + 1})) }}" rel="next">Suivant &raquo;</a>
+                <a href="{{ path(routeName, routeParams|merge(query.toParams)|merge({page: result.page + 1})) }}" rel="next">{{ 'catalogue.next'|trans }}</a>
             {% endif %}
         </nav>
     {% endif %}

@@ -100,7 +100,7 @@ final class CartServiceLimitesTest extends KernelTestCase
         self::assertSame([], $this->cart->getItems());
         $notices = $this->cart->consumeNotices();
         self::assertCount(1, $notices, 'Un seul message groupé est attendu.');
-        self::assertStringContainsString('2 articles n\'existent plus', $notices[0]);
+        self::assertStringContainsString('2 articles n\'existent plus', $notices[0]->trans(self::getContainer()->get('translator')));
     }
 
     public function testNoticeNommeLeProduitDepublie(): void
@@ -113,8 +113,8 @@ final class CartServiceLimitesTest extends KernelTestCase
         $this->cart->getItems();
         $notices = $this->cart->consumeNotices();
 
-        self::assertStringContainsString('Violon Stradivari', $notices[0]);
-        self::assertStringContainsString('n\'est plus disponible', $notices[0]);
+        self::assertStringContainsString('Violon Stradivari', $notices[0]->trans(self::getContainer()->get('translator')));
+        self::assertStringContainsString('n\'est plus disponible', $notices[0]->trans(self::getContainer()->get('translator')));
     }
 
     public function testLaCorrectionDeSessionNeRepeteJamaisLaNotice(): void

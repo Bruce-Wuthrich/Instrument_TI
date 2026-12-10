@@ -37,7 +37,8 @@ final class FakePaymentGatewayTest extends TestCase
         $r = $this->passerelle()->confirm($this->commande(), 'echec');
 
         self::assertSame(PaymentStatus::Failed, $r->status);
-        self::assertSame('Paiement refusé : fonds insuffisants.', $r->reason);
+        // Le motif est désormais une clé de traduction (catalogue `messages`).
+        self::assertSame('payment.declined', $r->reason);
         self::assertNull($r->reference);
     }
 

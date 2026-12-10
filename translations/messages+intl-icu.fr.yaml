@@ -1,0 +1,216 @@
+# Catalogue d'interface, langue de référence (fr). Format ICU : paramètres nommés {nom}, pluriels {n, plural, ...}.
+# Attention ICU : une apostrophe suivie de « { » ou « } » ouvre une citation ; ne jamais écrire « l'{nom} ».
+common:
+    title_suffix: "Violons et violoncelles"
+    home: "Accueil"
+    catalogue: "Catalogue"
+    breadcrumb: "Fil d'Ariane"
+    back_to_home: "Retour à l'accueil"
+    rare_piece: "Pièce rare"
+    sold_out: "Épuisé"
+    article: "Article"
+    unit_price: "Prix unitaire"
+    quantity: "Quantité"
+    subtotal: "Sous-total"
+    total_incl_tax: 'Total TTC :'
+    no_image: "Aucune image disponible"
+
+nav:
+    language: "Langue"
+    categories: "Catégories"
+    all_catalogue: "Tout le catalogue"
+    account: "Mon compte"
+    logout: "Déconnexion"
+    login: "Connexion"
+    register: "Inscription"
+    cart: "Panier"
+    cart_count_aria: '{count} article(s) dans le panier'
+    footer_tagline: "Maison Lutherie — violons, violoncelles et pièces de collection."
+    footer_demo: 'Boutique de démonstration : aucun paiement réel.'
+
+home:
+    title: "Accueil"
+    hero_title: "L'art de la lutherie, à portée de main"
+    hero_text: "Violons, violoncelles, archets et pièces de collection pour les passionnés et les collectionneurs."
+    hero_cta: "Découvrir le catalogue"
+    universes: "Nos univers"
+    rare_pieces: "Pièces rares"
+    see_all_rare: "Voir toutes les pièces rares"
+    latest: "Derniers ajouts"
+    no_products: "Aucun produit pour le moment."
+
+catalogue:
+    sort_label: "Tri"
+    rare_only: "Pièces rares uniquement"
+    apply: "Appliquer"
+    product_count: '{count, plural, one {# produit} other {# produits}}'
+    empty: "Aucun produit ne correspond à votre sélection."
+    pagination: "Pagination"
+    previous: "« Précédent"
+    next: "Suivant »"
+    page_of: "Page {page} sur {count}"
+    sort:
+        newest: "Nouveautés"
+        price_asc: "Prix croissant"
+        price_desc: "Prix décroissant"
+
+product:
+    in_stock: "En stock"
+    collector_piece: "Pièce de collection"
+    maker: "Luthier"
+    year: "Année"
+    provenance: "Provenance"
+    certificate: "Certificat"
+    certificate_provided: "Certificat d'authenticité fourni"
+    rarity: "Rareté"
+    image_alt: "Photo : {name}"
+
+cart:
+    title: "Mon panier"
+    empty: "Votre panier est vide."
+    browse: "Parcourir le catalogue"
+    image: "Image"
+    actions: "Actions"
+    decrease: "Diminuer la quantité"
+    increase: "Augmenter la quantité"
+    quantity_of: "Quantité de {name}"
+    remove: "Supprimer"
+    total: 'Total :'
+    clear: "Vider le panier"
+    checkout: "Commander"
+    login_required: "Une connexion est demandée pour valider votre commande ; votre panier est conservé."
+    add:
+        button: "Ajouter au panier"
+        out_of_stock: "Rupture de stock"
+        view_cart: "Voir le panier"
+        unavailable: "Ce produit n'est plus disponible."
+        all_in_cart: "Vous avez déjà ajouté tout le stock disponible de ce produit."
+        added_limited: '{count} exemplaire(s) ajouté(s) : stock disponible atteint.'
+        added: '{count} exemplaire(s) ajouté(s) au panier.'
+    notice:
+        unavailable: "« {name} » n'est plus disponible : il a été retiré de votre panier."
+        sold_out: "« {name} » est épuisé : il a été retiré de votre panier."
+        quantity_reduced: "La quantité de « {name} » a été réduite à {quantity} (stock disponible)."
+        deleted: '{count, plural, one {Un article n''existe plus : il a été retiré de votre panier.} other {# articles n''existent plus : ils ont été retirés de votre panier.}}'
+        reduced_to_stock: "Quantité réduite au stock disponible."
+        max_stock: "Stock maximal atteint pour cet article."
+
+checkout:
+    title: "Passer la commande"
+    summary: "Récapitulatif"
+    edit_cart: "Modifier le panier"
+    shipping_address: "Adresse de livraison"
+    billing: "Facturation"
+    submit: "Valider la commande"
+    empty_cart: "Votre panier est vide."
+    cart_changed: "Votre panier a été modifié depuis l'affichage du récapitulatif : vérifiez-le avant de valider."
+
+order:
+    title: "Commande du {date}"
+    heading: "Commande du {date} à {time}"
+    status_label: 'Statut :'
+    items: "Articles"
+    shipping: "Livraison"
+    billing: "Facturation"
+    pay: "Payer"
+    payment_unavailable: "Le paiement en ligne n'est pas disponible pour le moment."
+    back_to_account: "Retour à mon compte"
+    status:
+        cart: "Panier"
+        pending_payment: "En attente de paiement"
+        paid: "Payée"
+        shipped: "Expédiée"
+        cancelled: "Annulée"
+        refunded: "Remboursée"
+    guard:
+        empty: "La commande ne contient aucun article."
+        total_invalid: "Le total de la commande doit être strictement positif."
+        total_too_high: "Le total de la commande ne peut pas dépasser {max}. Réduisez les quantités ou scindez votre commande."
+        product_missing: "« {name} » n'existe plus au catalogue."
+        product_unpublished: "« {name} » n'est plus disponible à la vente."
+        out_of_stock: "Stock insuffisant pour « {name} » ({requested} demandé, {available} disponible)."
+
+payment:
+    title: "Paiement sécurisé (simulation)"
+    heading: 'Banque Factice : paiement sécurisé'
+    demo_notice: "Environnement de démonstration : aucune somme réelle n'est débitée."
+    order_reference: "Référence de commande"
+    amount_due: "Montant à régler"
+    simulate_heading: "Simuler l'issue du paiement"
+    simulate_success: "Simuler succès"
+    simulate_failure: "Simuler échec (fonds insuffisants)"
+    simulate_cancel: "Simuler abandon"
+    back_to_order: "Retour à la commande"
+    declined: 'Paiement refusé : fonds insuffisants.'
+    declined_generic: "Paiement refusé."
+    flash:
+        invalid_token: "Jeton de sécurité invalide, veuillez réessayer."
+        not_pending: "Cette commande n'est plus en attente de paiement."
+        accepted: 'Paiement accepté : merci pour votre commande. Un email de confirmation vous a été envoyé.'
+        cancelled: 'Paiement abandonné : la commande a été annulée.'
+
+account:
+    title: "Mon compte"
+    orders: "Mes commandes"
+    no_orders: "Vous n'avez pas encore passé de commande."
+    date: "Date"
+    status: "Statut"
+    total: "Total"
+    detail: "Détail"
+    view: "Voir"
+
+security:
+    login:
+        title: "Connexion"
+        too_many_attempts: "Trop de tentatives de connexion. Réessayez dans quelques minutes."
+        invalid_credentials: "Identifiants incorrects."
+        submit: "Se connecter"
+        no_account: "Pas encore de compte ? {link_start}Inscrivez-vous{link_end}."
+    logout_refused: "La déconnexion a été refusée (jeton de sécurité invalide). Réessayez."
+
+registration:
+    title: "Inscription"
+    submit: "Créer mon compte"
+    has_account: "Déjà un compte ? {link_start}Connectez-vous{link_end}."
+    welcome: "Bienvenue, {name} ! Votre compte a bien été créé."
+    email_taken: "Un compte existe déjà avec cet email."
+    too_many:
+        title: "Trop de tentatives"
+        message: "Trop de tentatives d'inscription depuis votre connexion. Réessayez plus tard."
+
+form:
+    first_name: "Prénom"
+    last_name: "Nom"
+    email: "Email"
+    password: "Mot de passe"
+    password_confirm: "Confirmer le mot de passe"
+    company: "Société (facultatif)"
+    street: "Rue et numéro"
+    street_complement: "Complément d'adresse (facultatif)"
+    postal_code: "Code postal"
+    city: "Ville"
+    country: "Pays"
+    phone: "Téléphone (facultatif)"
+    billing_same_as_shipping: "Adresse de facturation identique à la livraison"
+
+email:
+    sender_name: "Boutique d'instruments"
+    confirmation:
+        subject: "Confirmation de votre commande"
+        heading: "Merci pour votre commande, {first_name}"
+        payment_received: "Votre paiement a bien été reçu."
+        order_reference: 'Référence de commande :'
+        payment_reference: ' (paiement {reference})'
+        shipping_soon: "Nous préparons l'expédition de votre commande."
+
+rate_limit:
+    title: "Trop de requêtes"
+    message: "Vous avez effectué trop de demandes en peu de temps. Patientez un instant puis réessayez."
+
+error:
+    title_403: "Accès refusé"
+    message_403: "Vous n'avez pas l'autorisation d'accéder à cette page."
+    title_404: "Page introuvable"
+    message_404: "La page demandée n'existe pas ou n'existe plus."
+    title_generic: "Une erreur est survenue"
+    message_generic: "Une erreur est survenue. Veuillez réessayer plus tard."

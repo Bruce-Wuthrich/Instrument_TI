@@ -7,6 +7,7 @@ namespace App\Twig\Components;
 use App\Entity\Product;
 use App\Repository\ProductRepository;
 use App\Service\CartService;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\UX\LiveComponent\Attribute\AsLiveComponent;
 use Symfony\UX\LiveComponent\Attribute\LiveAction;
 use Symfony\UX\LiveComponent\Attribute\LiveProp;
@@ -28,6 +29,7 @@ final class AddToCartButtonComponent
     #[LiveProp(writable: true)]
     public int $quantity = 1;
 
+    /** Message déjà traduit (dans la langue de la requête) : une chaîne suffit dans la `LiveProp`. */
     #[LiveProp]
     public string $message = '';
 
@@ -37,6 +39,7 @@ final class AddToCartButtonComponent
     public function __construct(
         private readonly ProductRepository $products,
         private readonly CartService $cart,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
@@ -58,7 +61,7 @@ final class AddToCartButtonComponent
         $this->success = false;
 
         if (null === $product || $product->getStock() <= 0) {
-            $this->message = 'Ce produit n\'est plus disponible.';
+            $this->message = $this->translator->trans('cart.add.unavailable');
 
             return;
         }
@@ -68,15 +71,15 @@ final class AddToCartButtonComponent
         $this->quantity = 1;
 
         if (0 === $added) {
-            $this->message = 'Vous avez déjà ajouté tout le stock disponible de ce produit.';
+            $this->message = $this->translator->trans('cart.add.all_in_cart');
 
             return;
         }
 
         $this->success = true;
         $this->message = $added < $requested
-            ? sprintf('%d exemplaire(s) ajouté(s) : stock disponible atteint.', $added)
-            : sprintf('%d exemplaire(s) ajouté(s) au panier.', $added);
+            ? $this->translator->trans('cart.add.added_limited', ['count' => $added])
+            : $this->translator->trans('cart.add.added', ['count' => $added]);
 
         $this->emit('cart:updated');
     }

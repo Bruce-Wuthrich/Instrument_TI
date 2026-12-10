@@ -14,16 +14,18 @@ use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class RegistrationController extends AbstractController
 {
     public function __construct(
         private readonly UserRegistration $registration,
         private readonly Security $security,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
-    #[Route('/inscription', name: 'app_register', methods: ['GET', 'POST'])]
+    #[Route(path: ['fr' => '/inscription', 'en' => '/register', 'es' => '/registro', 'nl' => '/registreren'], name: 'app_register', methods: ['GET', 'POST'])]
     public function register(Request $request): Response
     {
         if (null !== $this->getUser()) {
@@ -37,12 +39,12 @@ final class RegistrationController extends AbstractController
             try {
                 $user = $this->registration->register($form->getData());
             } catch (EmailAlreadyUsedException $e) {
-                $form->get('email')->addError(new FormError($e->getMessage()));
+                $form->get('email')->addError(new FormError($this->translator->trans('registration.email_taken')));
 
                 return $this->render('security/register.html.twig', ['form' => $form], new Response(status: Response::HTTP_UNPROCESSABLE_ENTITY));
             }
             $this->security->login($user, 'security.authenticator.form_login.main', 'main');
-            $this->addFlash('success', sprintf('Bienvenue, %s ! Votre compte a bien été créé.', $user->getFirstName()));
+            $this->addFlash('success', $this->translator->trans('registration.welcome', ['name' => $user->getFirstName()]));
 
             return $this->redirectToRoute('app_account');
         }

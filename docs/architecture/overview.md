@@ -1,70 +1,76 @@
 # Vue d'ensemble de l'architecture
 
-> Document de référence (étape 12 de `PLAN.md`). Il décrit le code tel qu'il existe ; les choix détaillés sont dans les ADR, le schéma de données dans [`database-schema.md`](database-schema.md), l'environnement Docker dans [`../devops/docker-setup.md`](../devops/docker-setup.md).
+> Document de référence (étape 12 de `PLAN.md`, internationalisation de l'ADR 0006 ajoutée). Il décrit le code tel qu'il existe ; les choix détaillés sont dans les ADR, le schéma de données dans [`database-schema.md`](database-schema.md), l'environnement Docker dans [`../devops/docker-setup.md`](../devops/docker-setup.md).
 
 ## 1. Objet
 
-Plateforme e-commerce **factice** (démonstrateur) de vente de violons et violoncelles (instruments, archets, cordes, étuis, accessoires, entretien) destinée aux passionnés et aux collectionneurs. Les processus externes (paiement, expédition, e-mails) sont simulés.
+Plateforme e-commerce **factice** (démonstrateur) de vente de violons et violoncelles (instruments, archets, cordes, étuis, accessoires, entretien) destinée aux passionnés et aux collectionneurs. Les processus externes (paiement, expédition, e-mails) sont simulés. Le site est disponible en français (langue de référence), en anglais, en espagnol et en néerlandais.
 
 ## 2. Stack
 
 | Brique | Version / précision | Rôle |
 |--------|---------------------|------|
 | Symfony | 7.4 LTS (`--webapp`) | Framework, routing, sécurité, formulaires, workflow, mailer |
-| PHP | 8.5 (image `php:8.5-fpm`) | `declare(strict_types=1)` dans tous les fichiers |
+| PHP | 8.5 (image `php:8.5-fpm`) | `declare(strict_types=1)` dans tous les fichiers ; extension `intl` |
 | Doctrine ORM | 3.x (DBAL 4.6) | Persistance, migrations (`doctrine/doctrine-migrations-bundle`) |
 | MariaDB | 11.4 | Base relationnelle (mode SQL strict) |
 | Twig + AssetMapper | pas de Node.js ni Webpack | Gabarits et assets (`importmap.php`) |
 | Symfony UX | `ux-twig-component`, `ux-live-component`, `ux-turbo` | Panier réactif sans JavaScript écrit à la main |
+| Symfony Translation | catalogues YAML au format ICU (`translations/`), `twig/intl-extra` | Interface et contenu du catalogue en fr, en, es, nl (ADR 0006) |
 | VichUploaderBundle | 3.x | Téléversement des images produit (`product_image`) |
 | LiipImagineBundle | driver `gd` | Miniatures (`product_thumb`, `product_large`) |
-| EasyAdminBundle | 5 | Back-office `/admin` |
+| EasyAdminBundle | 5 | Back-office `/admin` (français seul) |
 | symfony/workflow | `state_machine` | Cycle de vie de la commande (`order_process`) |
 | Foundry + DoctrineFixturesBundle | `--dev` | Factories et story de démonstration |
 | Mailpit | conteneur `mailer` | Capture des e-mails en dev |
 
-Configuration : `config/packages/*.yaml` (notamment `workflow.yaml`, `security.yaml`, `vich_uploader.yaml`, `rate_limiter.yaml`, `liip_imagine.yaml`) et `config/services.yaml` (paramètres `app.*`).
+Configuration : `config/packages/*.yaml` (notamment `translation.yaml`, `workflow.yaml`, `security.yaml`, `vich_uploader.yaml`, `rate_limiter.yaml`, `liip_imagine.yaml`) et `config/services.yaml` (paramètres `app.*`, dont `app.locale_requirement`).
 
 ## 3. Découpage de `src/`
 
 | Dossier | Contenu | Règle |
 |---------|---------|-------|
-| `Controller/` | Contrôleurs publics (`HomeController`, `CatalogueController`, `ProductController`, `CartController`, `CheckoutController`, `FakePaymentController`, `AccountController`, `SecurityController`, `RegistrationController`) | Contrôleurs maigres : délèguent aux services |
-| `Controller/Admin/` | `DashboardController` et CRUD EasyAdmin (`Product`, `Category`, `Order`, `User`) ; `OrderTransitionController` (POST des transitions) | `#[IsGranted('ROLE_ADMIN')]` sur chaque contrôleur |
+| `Controller/` | Contrôleurs publics (`HomeController`, `CatalogueController`, `ProductController`, `CartController`, `CheckoutController`, `FakePaymentController`, `AccountController`, `SecurityController`, `RegistrationController`) ; `LocaleRootController` (`/`, redirection par langue) | Contrôleurs maigres : délèguent aux services |
+| `Controller/Admin/` | `DashboardController` et CRUD EasyAdmin (`Product`, `Category`, `Order`, `User`) ; `OrderTransitionController` (POST des transitions) ; `TranslationTabsErrorMappingTrait` (erreurs rattachées aux onglets de langue) | `#[IsGranted('ROLE_ADMIN')]` sur chaque contrôleur |
+| `I18n/` | `Locales` (source unique des langues), `AlternateUrlGenerator` (sélecteur de langue), `CurrentLocale`, `TranslatablePrice` | Langues et URL localisées (section 9) |
+| `Catalogue/` | `CategorySlugResolver`, `CategorySlugMatch` (résolution des slugs de catégorie traduits) | Appelé par `CatalogueController::category()` |
+| `EventListener/` | `LocaleFromPathListener` (langue du préfixe, pages d'erreur), `LoginTimingListener`, `LogoutRefusedListener`, `RegistrationRateLimitListener`, `PaymentRateLimitListener`, `FakePaymentSwitchListener` | Sécurité, limitation, langue |
 | `Twig/Components/` | `CartCounterComponent`, `CartLiveComponent`, `AddToCartButtonComponent` (`#[AsLiveComponent]`) | Pas de `fetch()` manuel (CLAUDE.md §4.2) |
-| `Twig/` | Extensions Twig (`NavigationExtension`, `PriceExtension`, `CountryExtension`) | Formatage des prix en centimes → euros |
-| `Service/` | `CartService` (session), `Checkout/` (`OrderPlacer`, `CheckoutSession`, exceptions), `Payment/` (`PaymentProcessor`, `OrderConfirmationMailer`), `Admin/OrderTransitionHandler`, `UserRegistration`, `PriceFormatter` | Logique métier |
+| `Twig/` | Extensions Twig : `NavigationExtension`, `PriceExtension`, `CountryExtension`, `CatalogueTranslationExtension` (`localized_*`, `product_image_alt`), `LocaleSwitchExtension` (`locale_switch_url`, `supported_locales`, `locale_name`) | Formatage et contenu localisés |
+| `Service/` | `CartService` (session), `Checkout/` (`OrderPlacer`, `CheckoutSession`, exceptions), `Payment/` (`PaymentProcessor`, `OrderConfirmationMailer`), `Admin/OrderTransitionHandler`, `Admin/CatalogueTranslationSynchronizer`, `UserRegistration`, `PriceFormatter` | Logique métier |
 | `Payment/` | `PaymentGatewayInterface`, `FakePaymentGateway`, `PaymentResult`, `PaymentStatus` | Passerelle isolée des contrôleurs |
-| `Workflow/` | `OrderStatusMarkingStore`, `OrderGuardSubscriber` (gardes `checkout`, `pay` ; `touch()` à chaque transition) | Machine à états (ADR 0005) |
+| `Workflow/` | `OrderStatusMarkingStore`, `OrderGuardSubscriber` (gardes `checkout`, `pay` ; `touch()` à chaque transition), `BlockerMessageFactory` | Machine à états (ADR 0005) |
 | `EventSubscriber/` | `OrderPaidSubscriber` (`workflow.order_process.completed.pay`) | Stock, date de paiement |
-| `EventListener/` | `LoginTimingListener`, `LogoutRefusedListener`, `RegistrationRateLimitListener` | Sécurité d'authentification |
 | `Security/Voter/` | `OrderVoter` (`ORDER_VIEW`, `ORDER_PAY`) | Propriété de la commande |
-| `Entity/` | `User`, `Category`, `Product`, `ProductImage`, `Order`, `OrderItem`, `Embeddable/PostalAddress` | Modèle (voir `database-schema.md`) |
-| `Enum/` | `OrderStatus` (BackedEnum des états), `ProductSort` | — |
+| `Entity/` | `User`, `Category`, `CategoryTranslation`, `Product`, `ProductTranslation`, `ProductImage`, `Order`, `OrderItem`, `Embeddable/PostalAddress` | Modèle (voir `database-schema.md`) |
+| `Enum/` | `OrderStatus` (BackedEnum des états), `ProductSort` (`TranslatableInterface`) | — |
 | `Repository/` | Repositories Doctrine | Requêtes complexes hors contrôleurs |
 | `Dto/` | `CartLine`, `CatalogueQuery`, `ProductPage`, `RegistrationData`, `Checkout/CheckoutData`, `Checkout/AddressData` | Entrées validées |
-| `Form/` | `CheckoutType`, `PostalAddressType`, `RegistrationFormType`, `Admin/ProductImageType` | Formulaires |
-| `Validator/` | `CategoryDepth`, `LeafCategory` (contraintes de catégorie) | — |
-| `Factory/`, `Story/`, `DataFixtures/` | Données de démonstration (DEV uniquement) | Voir section 10 |
+| `Form/` | `CheckoutType`, `PostalAddressType`, `RegistrationFormType`, `Admin/ProductImageType`, `Admin/ProductTranslationFormType`, `Admin/CategoryTranslationFormType`, `Admin/Model/` (objets de saisie des onglets) | Formulaires |
+| `Service/Admin/` | `OrderTransitionHandler`, `CatalogueTranslationSynchronizer` | Back-office |
+| `Validator/` | `CategoryDepth`, `LeafCategory` (contraintes de catégorie), `UniqueLocalizedSlug` (unicité des slugs français et traduits) | — |
+| `Factory/`, `Story/`, `DataFixtures/` | Données de démonstration (DEV uniquement) | Voir section 11 |
 
 ## 4. Modèle de données (résumé)
 
-- Entités : `User`, `Category` (arbre à 2 niveaux, ADR 0001), `Product` (champs « collection » optionnels), `ProductImage` (plusieurs images par produit, ADR 0003), `Order`, `OrderItem` (snapshot immuable), embeddable `PostalAddress` (adresses copiées dans la commande, ADR 0004).
+- Entités : `User`, `Category` (arbre à 2 niveaux, ADR 0001), `Product` (champs « collection » optionnels), `ProductImage` (plusieurs images par produit, ADR 0003), `Order` (avec sa langue), `OrderItem` (snapshot immuable), embeddable `PostalAddress` (adresses copiées dans la commande, ADR 0004), `CategoryTranslation` et `ProductTranslation` (contenu en en, es, nl, ADR 0006).
 - Identifiants UUIDv7 ; montants `int` en centimes (aucun `float`) ; images stockées sous forme de nom de fichier (`VARCHAR(255)`).
 - Verrou optimiste : `Product.version` (`#[ORM\Version]`, migration `Version20261208104722`).
 - Le panier actif n'est **pas** en base : il vit en session.
 
-Détail : [`database-schema.md`](database-schema.md) ; décisions : [ADR 0001 à 0005](decisions/).
+Détail : [`database-schema.md`](database-schema.md) ; décisions : [ADR 0001 à 0006](decisions/).
 
 ## 5. Parcours client
 
+Les URL ci-dessous sont celles du français ; chaque parcours existe dans les autres langues avec son préfixe et ses chemins (section 9).
+
 ```mermaid
 flowchart LR
-    A[Catalogue<br/>/catalogue, /catalogue/slug] --> B[Fiche produit<br/>/produit/uuid]
-    B -->|AddToCartButtonComponent| C[Panier Live<br/>/panier, session]
-    C -->|connexion exigée| D[Passage en caisse<br/>/commande]
-    D -->|OrderPlacer : transaction| E[Commande pending_payment<br/>/commande/uuid]
-    E --> F[Paiement factice<br/>/paiement/uuid]
+    A[Catalogue<br/>/fr/catalogue, /fr/catalogue/slug] --> B[Fiche produit<br/>/fr/produit/uuid]
+    B -->|AddToCartButtonComponent| C[Panier Live<br/>/fr/panier, session]
+    C -->|connexion exigée| D[Passage en caisse<br/>/fr/commande]
+    D -->|OrderPlacer : transaction| E[Commande pending_payment<br/>/fr/commande/uuid]
+    E --> F[Paiement factice<br/>/fr/paiement/uuid]
     F -->|Succès : pay| G[Commande paid<br/>stock décrémenté]
     G -->|après commit| H[E-mail de confirmation<br/>Mailpit]
     F -->|Échec : flash, reste payable| F
@@ -74,6 +80,7 @@ flowchart LR
 - Le panier est ouvert aux visiteurs anonymes ; la connexion n'est exigée qu'au moment de commander (décision du 2026-12-03).
 - Le compte est obligatoire pour commander (pas de commande invité, Q1).
 - `CheckoutController::checkout` compare l'empreinte du panier (`CartService::fingerprint()`) à celle soumise : un panier modifié entre-temps est refusé, et une double soumission renvoie vers la commande déjà créée (`CheckoutSession`).
+- La langue du panier n'est jamais enregistrée : changer de langue en cours d'achat ne perd rien. La langue de la commande est celle de la requête de passage en caisse (section 9.6).
 
 ## 6. Workflow `order_process`
 
@@ -106,13 +113,14 @@ Points notables :
 - Pas de transition `fail` : un paiement refusé laisse la commande en `pending_payment`.
 - Pas de réservation de stock au passage en caisse ; le stock est contrôlé par la garde `pay` puis décrémenté sous verrou.
 - Tout passage dans une place met à jour `updatedAt` (listener `workflow.order_process.entered`).
+- Les messages des gardes sont des clés de traduction, traduites à l'affichage (section 9.5).
 - Le contrôle du graphe : `docker compose exec php php bin/console workflow:dump order_process`.
 
 ## 7. Paiement factice
 
 - `PaymentGatewayInterface` : `initiate(Order): string` (URL de paiement) et `confirm(Order, string $issue): PaymentResult`. Les contrôleurs ne dépendent que de l'interface, pour basculer plus tard vers une passerelle réelle (Stripe, prévu « plus tard » dans `PLAN.md`).
-- `FakePaymentGateway` (alias de l'interface) : trois issues `succes`, `echec`, `abandon` ; la référence de paiement (`FAKE-…`) est générée côté serveur.
-- `FakePaymentController` : `GET /paiement/{id}` (page imitant une passerelle) ; `POST /paiement/{id}/{issue}` protégé par un jeton CSRF propre à (commande, issue). `OrderVoter::PAY` exige une commande en `pending_payment` appartenant à l'utilisateur connecté ; sinon, redirection vers la commande avec un message flash (« n'est plus en attente de paiement »). `ORDER_VIEW` refuse en 404 à tout autre que le propriétaire ou un administrateur.
+- `FakePaymentGateway` (alias de l'interface) : trois issues `succes`, `echec`, `abandon` (valeurs techniques, non traduites) ; la référence de paiement (`FAKE-…`) est générée côté serveur.
+- `FakePaymentController` : `GET /{langue}/paiement/{id}` (page imitant une passerelle, chemin `/payment/`, `/pago/`, `/betaling/` selon la langue) ; `POST` sur `…/{issue}` protégé par un jeton CSRF propre à (commande, issue). `OrderVoter::PAY` exige une commande en `pending_payment` appartenant à l'utilisateur connecté ; sinon, redirection vers la commande avec un message flash. `ORDER_VIEW` refuse en 404 à tout autre que le propriétaire ou un administrateur.
 - `PaymentProcessor::process()` :
   - **succès** : transaction ; verrou pessimiste (`PESSIMISTIC_WRITE`) sur la commande puis sur ses produits (ordre d'UUID croissant, contre les interblocages) ; relecture du statut (idempotence) ; `can('pay')` ; `setPaymentReference()` ; `apply('pay')`. En cas d'exception, la file d'e-mails est réinitialisée ;
   - **après commit uniquement** : `OrderConfirmationMailer::sendPending()` envoie l'e-mail de confirmation (visible dans Mailpit) ;
@@ -122,22 +130,120 @@ Points notables :
 
 ## 8. Back-office (`/admin`)
 
+- Le back-office est **en français seul** et reste sur `/admin`, sans préfixe de langue.
 - `DashboardController` : `#[AdminDashboard(routePath: '/admin')]` et `#[IsGranted('ROLE_ADMIN')]`, plus `access_control ^/admin → ROLE_ADMIN`. La page d'accueil redirige vers la liste des commandes.
-- **Produits** (`ProductCrudController`) : CRUD complet, images via `ProductImageType` (Vich). Verrou optimiste : un champ caché `version` (non mappé) est comparé à `Product.version` à la soumission ; un écart refuse l'enregistrement avec un message d'obsolescence.
-- **Catégories** : suppression affichée seulement si la catégorie est vide (ni enfants ni produits).
+- **Produits** (`ProductCrudController`) : CRUD complet, images via `ProductImageType` (Vich). Onglets : « Fiche (français) » (champs de base), puis « Anglais », « Espagnol », « Néerlandais » (section 9.10). Verrou optimiste : un champ caché `version` (non mappé) est comparé à `Product.version` à la soumission ; un écart refuse l'enregistrement avec un message d'obsolescence.
+- **Catégories** (`CategoryCrudController`) : onglets « Français (référence) » puis les trois langues. Suppression affichée seulement si la catégorie est vide (ni enfants ni produits).
 - **Utilisateurs** : création désactivée ; suppression affichée seulement si le compte n'a aucune commande (Q7 ; `RESTRICT` en base).
-- **Commandes** (`OrderCrudController`) : lecture seule (création, édition, suppression et suppression par lot désactivées). Les transitions `ship`, `refund`, `cancel` passent par `OrderTransitionController` : POST, jeton CSRF propre à (commande, transition), puis `OrderTransitionHandler`, qui relit la commande sous verrou et applique la transition via le workflow. `pay` et `checkout` ne sont pas accessibles depuis le back-office.
+- **Commandes** (`OrderCrudController`) : lecture seule (création, édition, suppression et suppression par lot désactivées), avec la langue de la commande affichée. Les transitions `ship`, `refund`, `cancel` passent par `OrderTransitionController` : POST, jeton CSRF propre à (commande, transition), puis `OrderTransitionHandler`, qui relit la commande sous verrou et applique la transition via le workflow. `pay` et `checkout` ne sont pas accessibles depuis le back-office.
 
-## 9. Sécurité (résumé des mesures en place)
+## 9. Internationalisation (ADR 0006)
+
+### 9.1 Langues
+
+- `App\I18n\Locales` est la **source unique** : `DEFAULT = 'fr'`, `SUPPORTED = ['fr', 'en', 'es', 'nl']`, `TRANSLATED = ['en', 'es', 'nl']`, libellés français du back-office (`BACK_OFFICE_LABELS`), `normalize()` (repli sur `fr`).
+- Configuration cohérente avec la classe : `framework.enabled_locales` et `default_locale: fr` (`config/packages/translation.yaml`), `translator.fallbacks: [fr]`, paramètre `app.locale_requirement: 'fr|en|es|nl'` (`config/services.yaml`, pour la route Live).
+- Le français est la langue de référence : il reste dans les colonnes des entités (`Product`, `Category`) ; les langues étrangères sont dans des tables de traduction (9.7).
+
+### 9.2 Routage : préfixe et chemins par langue
+
+`config/routes.yaml` importe trois ensembles :
+
+| Import | Contenu | Préfixe |
+|--------|---------|---------|
+| `controllers_public` | `src/Controller/` (sans `Admin/` ni `LocaleRootController`) | `/fr`, `/en`, `/es`, `/nl` |
+| `controllers_admin` | `src/Controller/Admin/` | aucun (`/admin`, en français) |
+| `controller_root` | `LocaleRootController` | aucun (`/`) |
+
+- Chaque `#[Route]` public déclare ses chemins par langue : `#[Route(path: ['fr' => '/panier', 'en' => '/cart', 'es' => '/carrito', 'nl' => '/winkelwagen'], name: 'app_cart', methods: ['GET'])]`. La route de l'accueil n'a pas de chemin propre : elle reçoit uniquement le préfixe.
+- Symfony crée une route par langue (`app_cart.fr`, `app_cart.en`…) ; à l'exécution, `_route` vaut le **nom canonique** `app_cart`, et `_locale` est fixé par la route. Conséquences : les écouteurs (`_route`), `form_login`/`logout` et `redirectToRoute('app_cart')` ne changent pas ; la langue vient du contexte.
+- `debug:router` affiche les noms suffixés. Table des chemins (extrait ; la liste complète est dans l'ADR 0006 § 2) :
+
+| Route canonique | fr | en | es | nl |
+|-----------------|----|----|----|----|
+| `app_home` | `/fr` | `/en` | `/es` | `/nl` |
+| `app_catalogue` | `/fr/catalogue` | `/en/catalogue` | `/es/catalogo` | `/nl/catalogus` |
+| `app_product_show` | `/fr/produit/{id}` | `/en/product/{id}` | `/es/producto/{id}` | `/nl/product/{id}` |
+| `app_cart` | `/fr/panier` | `/en/cart` | `/es/carrito` | `/nl/winkelwagen` |
+| `app_checkout` | `/fr/commande` | `/en/checkout` | `/es/pedido` | `/nl/bestellen` |
+| `app_login` | `/fr/connexion` | `/en/login` | `/es/iniciar-sesion` | `/nl/inloggen` |
+| `app_register` | `/fr/inscription` | `/en/register` | `/es/registro` | `/nl/registreren` |
+| `app_account` | `/fr/compte` | `/en/account` | `/es/cuenta` | `/nl/account` |
+
+- Les paramètres de requête (`sort`, `page`, `rare`) et les valeurs de `{issue}` ne sont pas traduits.
+- **Racine `/`** : `LocaleRootController` répond **302** vers l'accueil de la langue préférée du navigateur (`Request::getPreferredLanguage()`, `fr` par défaut), avec `Vary: Accept-Language`.
+- **Anciennes URL sans préfixe** (`/catalogue`, `/panier`…) : **404**, sans redirection.
+- **Pages d'erreur** : `LocaleFromPathListener` applique la langue du premier segment du chemin avant le routeur ; une 404 sur `/en/…` s'affiche en anglais.
+- **Composants Live** : une seule route `/{_locale}/_components/…` (chemin technique non traduit) ; l'URL est générée dans la langue de la page.
+
+### 9.3 Sécurité par route
+
+- `security.yaml` : `^/admin` → `ROLE_ADMIN` (par chemin, inchangé) ; les pages protégées (compte, commande, paiement) → `ROLE_USER` par **nom de route** : `route: '^app_(account|checkout|order_|fake_payment)'`, valable dans toutes les langues.
+- `form_login` (`app_login`), `logout` (`app_logout`) et `default_target_path` (`app_home`) désignent les noms canoniques.
+- Les `#[IsGranted]` des contrôleurs restent la seconde barrière.
+
+### 9.4 Sélecteur de langue et `hreflang`
+
+- Fonction Twig `locale_switch_url(locale, withQuery)` : `App\I18n\AlternateUrlGenerator` reprend la route et les paramètres de la page courante, dans la langue cible. Les filtres du catalogue (`sort`, `page`, `rare`) sont conservés. Pour une route POST, une page d'erreur ou une route absente dans la langue cible : accueil de cette langue.
+- Le contrôleur peut fournir des paramètres propres à chaque langue via l'attribut `_alternate_route_params` (utilisé pour le slug de catégorie).
+- `base.html.twig` : `<html lang="{{ app.request.locale }}">`, un `<link rel="alternate" hreflang>` par langue (mêmes pages) et `x-default` vers `/`, et quatre liens dans l'en-tête (nom de la langue dans sa propre langue, `aria-current` sur la langue active). Sans JavaScript.
+- Le panier (session) et l'empreinte de commande ne dépendent pas de la langue.
+
+### 9.5 Traduction de l'interface
+
+- **Fichiers** : `translations/messages+intl-icu.{fr,en,es,nl}.yaml` et `translations/validators+intl-icu.{fr,en,es,nl}.yaml`. Format ICU (pluriels, paramètres nommés `{name}`). Clés abstraites en `snake_case`, par écran ou fonction : `common.*`, `nav.*`, `home.*`, `catalogue.*`, `product.*`, `cart.*`, `checkout.*`, `order.*`, `payment.*`, `account.*`, `security.*`, `registration.*`, `form.*`, `email.*`, `error.*`, `rate_limit.*`.
+- **Domaines** : `messages` (interface publique), `validators` (contraintes et messages de formulaire publics).
+- **Back-office** : `translations/admin/validators+intl-icu.fr.yaml`, **français seul** (clés `validation.admin.*`, domaine `validators`). Il est exclu du test de parité ; les langues étrangères n'ont donc pas ces clés, et `debug:translation --only-missing` les signale comme manquantes.
+- **Messages produits par le code** : les services et exceptions destinés au client portent des clés (`TranslatableMessage`) ; `OrderGuardSubscriber` crée ses `TransitionBlocker` avec une clé et des paramètres ; `OrderStatus`, `ProductSort` et `TranslatablePrice` sont `TranslatableInterface`. Les contrôleurs traduisent au moment de l'ajout des messages flash.
+- **Tests** : `tests/I18n/TranslationParityTest` vérifie que `en`, `es` et `nl` ont exactement les clés de `fr` (`messages` et `validators`). `tests/I18n/LocalesTest` vérifie la concordance entre `Locales`, `enabled_locales`, `app.locale_requirement` et `config/routes.yaml`.
+
+### 9.6 Commande : langue enregistrée
+
+- `Order::$locale` (`VARCHAR(5)`, défaut `fr`) est fixée au constructeur, sans setter. `CheckoutController` transmet `$request->getLocale()` à `OrderPlacer::place()`.
+- `OrderItem::snapshotOf()` archive le nom du produit dans la langue de la commande (`Product::getLocalizedName()`) ; « Ma commande » et l'e-mail affichent ce nom tel qu'archivé.
+- **E-mail de confirmation** : `TemplatedEmail::locale()` prend la langue de la commande ; sujet, expéditeur, montants (`PriceFormatter`) et attribut `lang` du gabarit sont dans cette langue.
+
+### 9.7 Contenu du catalogue
+
+- Les colonnes françaises restent sur `Product` (`name`, `description`, `provenance`) et `Category` (`name`, `slug`, `description`). Les traductions sont dans `ProductTranslation` et `CategoryTranslation`, pour `en`, `es`, `nl` seulement (schéma : [`database-schema.md`](database-schema.md) §3.8 et §3.9).
+- **Une traduction est complète ou absente** : nom et description pour un produit ; nom et slug pour une catégorie. Repli sur le français : `getLocalizedName($locale)`, `getLocalizedDescription()`, `getLocalizedProvenance()`, `getLocalizedSlug()`.
+- Filtres Twig (`CatalogueTranslationExtension`), dans la langue de `LocaleSwitcher` (page, requête Live ou e-mail) : `localized_name`, `localized_description`, `localized_provenance`, `localized_slug`. Fonction `product_image_alt()` : texte alternatif en français si saisi, sinon construit à partir du nom traduit (clé `product.image_alt`).
+- Les collections de traductions sont chargées en `fetch: EAGER` (chargement par lots de Doctrine), ce qui évite en principe une requête par fiche dans les listes et le menu ; ne jamais filtrer ces collections par jointure (elles seraient considérées comme complètes).
+- **Produits** : pas de slug (URL `/{langue}/produit/{uuid}`). `makerName`, `yearMade` et `altText` ne sont pas traduits.
+
+### 9.8 Slugs de catégorie traduits
+
+- `App\Catalogue\CategorySlugResolver::resolve($slug, $locale)` :
+  1. slug traduit dans la langue de la page → page affichée (URL canonique) ;
+  2. slug français, la catégorie a une traduction dans cette langue → **301** vers le slug traduit (la chaîne de requête est conservée) ;
+  3. slug français, pas de traduction → page affichée (repli) ;
+  4. sinon → **404** (un slug d'une autre langue ne redirige pas).
+- Unicité : `category_translation` a des index uniques `(category_id, locale)` et `(locale, slug)` ; `App\Validator\UniqueLocalizedSlug` (contrainte de classe sur `Category`) refuse qu'un slug traduit reprenne le slug français d'une autre catégorie, et inversement.
+
+### 9.9 Prix
+
+- `App\Service\PriceFormatter::format(int $cents, ?string $locale)` : formatage par table (séparateurs, position du symbole ; l'euro partout). Exemples : fr `4 850 000,00 €`, en `€4,850,000.00`, es `4.850.000,00 €`, nl `€ 4.850.000,00`.
+- Les montants restent des `int` en centimes ; le plafond de commande est formaté à l'affichage, jamais écrit en dur dans un message.
+
+### 9.10 Back-office à onglets par langue
+
+- Produit : onglet « Fiche (français) », puis « Anglais », « Espagnol », « Néerlandais » ; catégorie : « Français (référence) », puis les trois mêmes onglets. Les onglets sont toujours présents.
+- Chaque onglet de langue est un champ **non mappé** dont l'objet de saisie est `App\Form\Admin\Model\ProductTranslationInput` ou `CategoryTranslationInput` (mutable, distinct du DTO de requête).
+- **Tout ou rien** : onglet entièrement vide → traduction retirée ; complet → créée ou mise à jour ; partiel → erreur sur l'onglet, rien n'est appliqué.
+- `CatalogueTranslationSynchronizer` applique les onglets sur `POST_SUBMIT`, avant la validation de l'entité. Tout changement appelle `Product::touch()`, pour que le verrou optimiste `version` vérifie aussi une modification qui ne touche que les traductions.
+- **Erreurs** : `TranslationTabsErrorMappingTrait` rattache les violations `translations[<langue>].<champ>` au champ de l'onglet correspondant. Le haut du formulaire ne reçoit que les erreurs globales.
+- Colonne « Traductions » dans les listes (ex. `EN ES —`), pour repérer les fiches incomplètes.
+
+## 10. Sécurité (résumé des mesures en place)
 
 | Domaine | Mesure | Où |
 |---------|--------|----|
 | Rôles | `ROLE_USER`, `ROLE_ADMIN` (hiérarchie : admin ⊃ user) | `security.yaml` |
-| Contrôle d'accès | `access_control` sur `/admin`, `/compte`, `/commande`, `/paiement` ; `#[IsGranted]` sur les contrôleurs admin ; `OrderVoter` | `security.yaml`, contrôleurs |
+| Contrôle d'accès | `access_control` sur `/admin` (chemin) et sur les pages protégées (nom de route, toutes langues) ; `#[IsGranted]` sur les contrôleurs admin ; `OrderVoter` | `security.yaml`, contrôleurs |
 | Mots de passe | Hachage `auto` ; ≥ 10 caractères, `PasswordStrength` (MEDIUM), `NotCompromisedPassword` | `security.yaml`, `RegistrationData` |
 | Énumération | `LoginTimingListener` (temps de réponse égalisé) ; `UniqueEntity` conservé à l'inscription (risque accepté, pas de vérification d'e-mail) | `EventListener/` |
 | Anti force brute | `login_throttling` : 5 échecs par minute et par IP + identifiant | `security.yaml` |
-| Limitation | Inscription : 5 par heure et par IP (`sliding_window`) | `rate_limiter.yaml`, `RegistrationRateLimitListener` |
+| Limitation | Inscription : 5 par heure et par IP (`sliding_window`) ; paiement factice et `POST /commande` (10 par minute) | `rate_limiter.yaml`, `EventListener/` |
 | CSRF | Connexion, déconnexion (`LogoutRefusedListener` pour le refus), formulaires Symfony, paiement factice et transitions admin (jetons par action) | contrôleurs, `security.yaml` |
 | Identifiants | UUID dans les URL publiques (`Requirement::UUID_V7` sur les commandes et le paiement) | routes |
 | Uploads | `Assert\Image` : 2 Mo max, JPEG/PNG/WebP ; nom régénéré (`SmartUniqueNamer`) ; fichiers dans `public/uploads/products/` servis par nginx | `ProductImage`, `vich_uploader.yaml` |
@@ -145,24 +251,30 @@ Points notables :
 | En-têtes HTTP | `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, CSP (appliquée, sans `script-src` strict) et CSP en Report-Only | `docker/nginx/default.conf` |
 | Secrets | `APP_SECRET` et identifiants hors dépôt (`.env.local` ignoré par Git) | `.gitignore` |
 
-Points ouverts avant préproduction (voir `.claude/MEMORY.md`) : `trusted_proxies`, `cookie_secure`, CSP avec nonces, HSTS, passerelle factice à restreindre aux environnements de démo, limitation de débit sur `/paiement/*` et `POST /commande`.
+Points ouverts avant préproduction (voir `.claude/MEMORY.md`) : CSP avec nonces, certificat d'authenticité, annulation automatique des commandes `pending_payment`, passerelle Stripe (M3).
 
-## 10. Données de démonstration (DEV uniquement)
+## 11. Données de démonstration (DEV uniquement)
 
 - `doctrine:fixtures:load -n` appelle `AppFixtures`, qui vide `public/uploads/products/` puis lance `App\Story\AppStory` (catégories, produits, comptes, commandes).
+- Les traductions de démo sont dans `src/Story/data/catalogue_translations.php` : 16 catégories (nom, slug, description en en, es, nl) et 52 produits (nom, description, provenance), lues par `CategoryStory` et `ProductStory`. Les factories acceptent un attribut `translations` ; par défaut, aucune traduction.
 - Comptes : `admin@instruments.test` (`ROLE_ADMIN`) et `client@instruments.test` (`ROLE_USER`), mot de passe `password`. Ne jamais charger ces données hors développement.
-- Les commandes de démo sont en `pending_payment`, `paid`, `shipped` ou `cancelled` (jamais en `cart`).
+- Les commandes de démo sont en `pending_payment`, `paid`, `shipped` ou `cancelled` (jamais en `cart`), dans des langues variées (`fr`, `en`, `es`, `nl`).
 
-## 11. Tests
+## 12. Tests
 
 - Framework : PHPUnit (`phpunit.dist.xml`, échec sur deprecation, notice et warning), avec `zenstruck/foundry` (extension PHPUnit ; réinitialisation de la base par les tests qui en ont besoin).
 - `tests/bootstrap.php` force `APP_ENV=test` : le conteneur `php` définit `APP_ENV=dev` et Foundry viderait sinon la base de développement.
 - Base de test : `app_test` (suffixe `_test` ajouté par `when@test` dans `doctrine.yaml`). Sa création est aujourd'hui manuelle (voir `docker-setup.md`).
-- Organisation : `tests/Admin/` (CRUD et transitions EasyAdmin), `tests/Controller/` (tests fonctionnels : panier, catalogue, commande, paiement, sécurité), `tests/Entity/`, `tests/Payment/` (passerelle, `PaymentProcessor`, verrou de version), `tests/Service/` (`CartService`, `OrderPlacer`, prix), `tests/Workflow/` (marking store, parcours du workflow), `tests/Security/` (`OrderVoter`), `tests/Validator/`, `tests/Dto/`, `tests/Story/` (données de démo), `tests/Support/` (`ActionLiveTrait`).
+- Organisation : `tests/Admin/` (CRUD et transitions EasyAdmin), `tests/Controller/` (tests fonctionnels : panier, catalogue, slugs traduits, commande, paiement, sécurité, pages et routes par langue), `tests/Entity/`, `tests/I18n/` (langues, parité des catalogues, locale courante), `tests/Payment/` (passerelle, `PaymentProcessor`, verrou de version), `tests/Service/` (`CartService`, `OrderPlacer`, prix), `tests/Workflow/` (marking store, parcours du workflow), `tests/Security/` (`OrderVoter`), `tests/Validator/`, `tests/Dto/`, `tests/Story/` (données de démo), `tests/Support/` (`ActionLiveTrait`).
 - Commande : `docker compose exec php php bin/phpunit` ; un seul fichier : `docker compose exec php php bin/phpunit tests/Workflow/OrderWorkflowTest.php`.
 - Ne jamais lancer deux suites en parallèle : la base `app_test` est partagée.
 
-## 12. Décisions et points ouverts
+## 13. Décisions et points ouverts
 
-- Décisions : [ADR 0001 (catégories)](decisions/0001-structure-des-categories.md), [0002 (conventions)](decisions/0002-conventions-du-modele-de-donnees.md), [0003 (images)](decisions/0003-images-multiples-par-produit.md), [0004 (adresses)](decisions/0004-adresses-snapshot-dans-la-commande.md), [0005 (workflow et caisse)](decisions/0005-workflow-order-process-et-passage-en-caisse.md).
-- Points ouverts : certificat d'authenticité (booléen retenu, document joint à confirmer) ; annulation automatique des commandes `pending_payment` après 24 h (`app.order_payment_ttl`, commande console non encore écrite) ; intégration Stripe (interface prête, passerelle non implémentée) ; traduction (anglais, espagnol, néerlandais) à venir.
+- Décisions : [ADR 0001 (catégories)](decisions/0001-structure-des-categories.md), [0002 (conventions)](decisions/0002-conventions-du-modele-de-donnees.md), [0003 (images)](decisions/0003-images-multiples-par-produit.md), [0004 (adresses)](decisions/0004-adresses-snapshot-dans-la-commande.md), [0005 (workflow et caisse)](decisions/0005-workflow-order-process-et-passage-en-caisse.md), [0006 (internationalisation)](decisions/0006-internationalisation.md).
+- Points ouverts :
+  - traductions en, es et nl rédigées par Claude, à relire par l'utilisateur (vouvoiement, vocabulaire, slugs de démo) ;
+  - slugs de produit : non prévus (URL par UUID) ; langue préférée sur `User` reportée ;
+  - certificat d'authenticité (booléen retenu, document joint à confirmer) ;
+  - annulation automatique des commandes `pending_payment` après 24 h (`app.order_payment_ttl`, commande console non encore écrite) ;
+  - intégration Stripe (interface prête, passerelle non implémentée).

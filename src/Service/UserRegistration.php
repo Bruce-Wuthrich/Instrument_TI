@@ -34,7 +34,7 @@ final class UserRegistration
         try {
             $this->entityManager->flush();
         } catch (UniqueConstraintViolationException $e) {
-            throw new EmailAlreadyUsedException('Un compte existe déjà avec cet email.', 0, $e);
+            throw new EmailAlreadyUsedException('registration.email_taken', 0, $e);
         }
 
         return $user;

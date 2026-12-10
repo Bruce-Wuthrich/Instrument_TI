@@ -39,11 +39,11 @@ class OrderItem
     private readonly ?string $productImage;
 
     #[ORM\Column(type: Types::INTEGER)]
-    #[Assert\Positive(message: 'Le prix unitaire doit être strictement positif.')]
+    #[Assert\Positive(message: 'validation.order_item_price_positive')]
     private readonly int $unitPriceInCents;
 
     #[ORM\Column(type: Types::INTEGER)]
-    #[Assert\Positive(message: 'La quantité doit être strictement positive.')]
+    #[Assert\Positive(message: 'validation.order_item_quantity_positive')]
     private readonly int $quantity;
 
     public function __construct(
@@ -64,7 +64,7 @@ class OrderItem
     }
 
     /**
-     * Crée la ligne en copiant nom et prix du produit, puis l'ajoute à la commande.
+     * Crée la ligne en copiant le nom (dans la langue de la commande) et le prix du produit, puis l'ajoute à la commande.
      *
      * `$productImage` est le nom de la copie archivée de l'image principale (dossier des commandes,
      * voir `OrderImageArchiver`), null si le produit n'a pas d'image : jamais le fichier du catalogue.
@@ -74,7 +74,7 @@ class OrderItem
         $item = new self(
             $order,
             $product,
-            $product->getName(),
+            $product->getLocalizedName($order->getLocale()),
             $productImage,
             $product->getPriceInCents(),
             $quantity,

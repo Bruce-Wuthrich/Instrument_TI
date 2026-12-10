@@ -6,9 +6,13 @@ namespace App\Controller\Admin;
 
 use App\Entity\Category;
 use App\Entity\Product;
+use App\Form\Admin\Model\ProductTranslationInput;
 use App\Form\Admin\ProductImageType;
+use App\Form\Admin\ProductTranslationFormType;
+use App\I18n\Locales;
 use App\Repository\ProductRepository;
 use App\Service\Admin\AdminAuditLogger;
+use App\Service\Admin\CatalogueTranslationSynchronizer;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
 use Doctrine\ORM\QueryBuilder;
@@ -26,6 +30,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
+use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\MoneyField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
@@ -38,6 +43,7 @@ use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * CRUD des produits.
@@ -52,6 +58,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_ADMIN')]
 class ProductCrudController extends AbstractCrudController
 {
+    use TranslationTabsErrorMappingTrait;
+
     private const VERSION_FIELD = 'expectedVersion';
 
     private const CONFLICT_MESSAGE = 'Ce produit a été modifié entre-temps (par exemple par un paiement), rechargez la page.';
@@ -59,6 +67,7 @@ class ProductCrudController extends AbstractCrudController
     public function __construct(
         private readonly ProductRepository $products,
         private readonly AdminAuditLogger $auditLogger,
+        private readonly CatalogueTranslationSynchronizer $translationSynchronizer,
     ) {
     }
 
@@ -98,6 +107,11 @@ class ProductCrudController extends AbstractCrudController
 
     public function configureFields(string $pageName): iterable
     {
+        $withTabs = \in_array($pageName, [Crud::PAGE_NEW, Crud::PAGE_EDIT], true);
+        if ($withTabs) {
+            yield FormField::addTab('Fiche (français)');
+        }
+
         yield TextField::new('name', 'Nom');
         yield TextareaField::new('description', 'Description')->hideOnIndex();
         // Montant stocké en centimes (int) ; le formulaire convertit en euros et reconvertit en int.
@@ -130,8 +144,61 @@ class ProductCrudController extends AbstractCrudController
         yield Field::new('images', 'Images')
             ->setTemplatePath('admin/product/_images.html.twig')
             ->onlyOnDetail();
+        yield Field::new('translationsSummary', 'Traductions')
+            ->setVirtual(true)
+            ->setSortable(false)
+            ->setTemplatePath('admin/_translation_summary.html.twig')
+            ->onlyOnIndex();
+        yield Field::new('translationsDetail', 'Traductions')
+            ->setVirtual(true)
+            ->setTemplatePath('admin/product/_translations.html.twig')
+            ->onlyOnDetail();
         yield DateTimeField::new('createdAt', 'Créé le')->onlyOnDetail();
         yield DateTimeField::new('updatedAt', 'Modifié le')->onlyOnDetail();
+
+        // Onglets de langue : toujours présents, un champ composé non mappé par langue (ADR 0006 § 8).
+        if ($withTabs) {
+            $product = $this->getContext()?->getEntity()->getInstance();
+            foreach (Locales::TRANSLATED as $locale) {
+                yield FormField::addTab(Locales::BACK_OFFICE_LABELS[$locale]);
+                yield Field::new(CatalogueTranslationSynchronizer::FIELD_PREFIX.$locale, false)
+                    ->setVirtual(true)
+                    ->setFormType(ProductTranslationFormType::class)
+                    ->setFormTypeOptions([
+                        'mapped' => false,
+                        'locale' => $locale,
+                        'data' => ProductTranslationInput::fromTranslation($product instanceof Product ? $product->getTranslation($locale) : null),
+                        'constraints' => [new Assert\Valid()],
+                    ])
+                    ->onlyOnForms();
+            }
+        }
+    }
+
+    /**
+     * @return FormBuilderInterface<mixed>
+     */
+    public function createNewFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
+    {
+        return $this->withTranslationSynchronization(parent::createNewFormBuilder($entityDto, $this->withTranslationErrorMapping($formOptions, ProductTranslationInput::class), $context));
+    }
+
+    /**
+     * Priorité supérieure à celle du `ValidationListener` (0) : la validation de l'entité porte sur l'état final.
+     *
+     * @param FormBuilderInterface<mixed> $builder
+     *
+     * @return FormBuilderInterface<mixed>
+     */
+    private function withTranslationSynchronization(FormBuilderInterface $builder): FormBuilderInterface
+    {
+        $builder->addEventListener(
+            FormEvents::POST_SUBMIT,
+            fn (FormEvent $event) => $this->translationSynchronizer->synchronizeForm($event->getForm()),
+            10,
+        );
+
+        return $builder;
     }
 
     public function createEntity(string $entityFqcn): Product
@@ -146,7 +213,7 @@ class ProductCrudController extends AbstractCrudController
      */
     public function createEditFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
     {
-        $builder = parent::createEditFormBuilder($entityDto, $formOptions, $context);
+        $builder = $this->withTranslationSynchronization(parent::createEditFormBuilder($entityDto, $this->withTranslationErrorMapping($formOptions, ProductTranslationInput::class), $context));
         $product = $entityDto->getInstance();
 
         if ($product instanceof Product) {

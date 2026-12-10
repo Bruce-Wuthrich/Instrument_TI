@@ -3,7 +3,10 @@
 
 ### Accès locaux
 
-- Site Symfony (via Nginx) : http://localhost:8000
+- Site en français (via Nginx) : http://localhost:8000/fr
+- Autres langues : http://localhost:8000/en (anglais), http://localhost:8000/es (espagnol), http://localhost:8000/nl (néerlandais)
+- Racine : http://localhost:8000/ redirige (302) vers la langue préférée du navigateur, français par défaut
+- Back-office EasyAdmin (français seul, sans préfixe de langue) : http://localhost:8000/admin
 - phpMyAdmin : http://localhost:8080
 - Mailpit (e-mails capturés) : http://localhost:8025
 
@@ -39,6 +42,37 @@ Le rechargement vide la base et `public/uploads/products/`, puis crée : 16 cat�
 Ces comptes et ce mot de passe sont **réservés au développement** : ne jamais les charger en préproduction ni en production. Les images de démo sont générées par `fixtures/generate-images.php` (GD, sans téléchargement) et stockées dans `fixtures/images/` ; les fixtures les copient via Vich vers `public/uploads/products/`.
 
 Prérequis des tests (une seule fois) : la base `app_test` doit exister et l'utilisateur `app` doit y avoir tous les droits.
+
+#### Langues et traductions
+
+Langues disponibles : **français** (langue de référence et langue par défaut), **anglais**, **espagnol** et **néerlandais**. Les URL publiques commencent par la langue (`/fr/catalogue`, `/en/catalogue`, `/es/catalogo`, `/nl/catalogus`) et les chemins sont traduits ; le sélecteur de langue est dans l'en-tête. Le back-office reste en français. Table des chemins : [`docs/architecture/overview.md`](docs/architecture/overview.md), section 9.
+
+Les textes sont dans des fichiers YAML au format ICU :
+
+| Fichier | Contenu |
+|---------|---------|
+| `translations/messages+intl-icu.{fr,en,es,nl}.yaml` | Interface publique (domaine `messages`) |
+| `translations/validators+intl-icu.{fr,en,es,nl}.yaml` | Messages de validation des formulaires publics (domaine `validators`) |
+| `translations/admin/validators+intl-icu.fr.yaml` | Messages du back-office, **français seul** |
+
+Pour modifier ou ajouter une traduction :
+
+1. Modifier la clé dans les fichiers des quatre langues (une clé ajoutée en `fr` doit exister en `en`, `es` et `nl` : `tests/I18n/TranslationParityTest` le vérifie). Les paramètres s'écrivent `{name}` et les pluriels `{count, plural, one {…} other {…}}`.
+2. Vérifier la syntaxe et les clés manquantes :
+
+```bash
+docker compose exec php php bin/console lint:translations
+docker compose exec php php bin/console debug:translation en --only-missing --domain=messages
+docker compose exec php php bin/console debug:translation en --only-missing --domain=validators
+```
+
+Les clés `validation.admin.*` apparaissent comme manquantes en `en`, `es` et `nl` : c'est voulu, le back-office reste en français. Remplacer `en` par `es` ou `nl` pour les autres langues.
+
+3. Lancer les tests de langues : `docker compose exec php php bin/phpunit tests/I18n`.
+
+Le contenu du catalogue (noms, descriptions, slugs de catégorie) se traduit dans le back-office, onglets « Anglais », « Espagnol » et « Néerlandais » des fiches Produit et Catégorie. Une langue est enregistrée entièrement ou pas du tout ; sans traduction, le français s'affiche.
+
+> Les traductions en anglais, espagnol et néerlandais ont été **rédigées par Claude** et sont **à relire**. Les points en suspens sont listés dans `docs/architecture/overview.md`, section 13.
 
 Création d'un site d'e-commerce factice sur les instruments de musique pour les 2 classes de Webdev 2026.
 

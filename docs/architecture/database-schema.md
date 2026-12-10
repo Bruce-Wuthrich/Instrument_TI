@@ -1,6 +1,6 @@
 # Schéma de la base de données
 
-> **Statut : conception validée (étape 4 de `PLAN.md`, 2026-12-03) et implémentée.** Migrations : `Version20261203095007` (schéma initial) et `Version20261208104722` (colonne `product.version`, verrou optimiste). Le schéma effectivement créé suit ce document ; en cas d'écart, la migration fait foi.
+> **Statut : conception validée (étape 4 de `PLAN.md`, 2026-12-03) et implémentée.** Migrations : `Version20261203095007` (schéma initial), `Version20261208104722` (colonne `product.version`, verrou optimiste) et `Version20261210115610` (tables `product_translation` et `category_translation`, colonne `orders.locale`, ADR 0006). Le schéma effectivement créé suit ce document ; en cas d'écart, la migration fait foi.
 > Décisions associées : [ADR 0001](decisions/0001-structure-des-categories.md) (catégories), [ADR 0002](decisions/0002-conventions-du-modele-de-donnees.md) (conventions), [ADR 0003](decisions/0003-images-multiples-par-produit.md) (images), [ADR 0004](decisions/0004-adresses-snapshot-dans-la-commande.md) (adresses).
 
 Contexte : boutique factice de **violons et violoncelles** (instruments, dont pièces de collection, archets, cordes, étuis, accessoires) pour passionnés et collectionneurs. Stack : Doctrine ORM 3.8, DBAL 4.6, MariaDB 11.4, Symfony 7.4 LTS, VichUploader 3.0.
@@ -15,6 +15,8 @@ Contexte : boutique factice de **violons et violoncelles** (instruments, dont pi
 | `App\Entity\ProductImage` | `product_image` | UUIDv7 | Image d'un produit (plusieurs par produit, ordonnées) |
 | `App\Entity\Order` | `orders` (`order` est un mot réservé SQL) | UUIDv7 | Commande, pilotée par la state machine `order_process` |
 | `App\Entity\OrderItem` | `order_item` | UUIDv7 | Ligne de commande, **snapshot immuable** |
+| `App\Entity\ProductTranslation` | `product_translation` | UUIDv7 | Nom, description et provenance d'un produit en `en`, `es` ou `nl` (§3.8) |
+| `App\Entity\CategoryTranslation` | `category_translation` | UUIDv7 | Nom, slug et description d'une catégorie en `en`, `es` ou `nl` (§3.9) |
 | `App\Entity\Embeddable\PostalAddress` | — (colonnes préfixées dans `orders`) | — | Adresse copiée dans la commande (livraison et facturation) |
 | `App\Enum\OrderStatus` | — (colonne `orders.status`) | — | `BackedEnum` string des états de la commande |
 
@@ -28,6 +30,8 @@ erDiagram
     CATEGORY |o--o{ CATEGORY : "parent de"
     CATEGORY ||--o{ PRODUCT : "contient"
     PRODUCT ||--o{ PRODUCT_IMAGE : "illustré par"
+    PRODUCT ||--o{ PRODUCT_TRANSLATION : "traduit en (CASCADE)"
+    CATEGORY ||--o{ CATEGORY_TRANSLATION : "traduit en (CASCADE)"
     ORDERS ||--|{ ORDER_ITEM : "contient"
     PRODUCT |o--o{ ORDER_ITEM : "référencé par (SET NULL)"
 
@@ -79,12 +83,29 @@ erDiagram
         varchar(20) status
         int total_in_cents
         char(3) currency
+        varchar(5) locale "défaut fr, langue de la commande"
         varchar(255) payment_reference UK "nullable"
         varchar shipping_xxx "PostalAddress (9 colonnes)"
         varchar billing_xxx "PostalAddress (9 colonnes)"
         datetime_immutable created_at
         datetime_immutable updated_at
         datetime_immutable paid_at "nullable"
+    }
+    PRODUCT_TRANSLATION {
+        uuid id PK
+        uuid product_id FK
+        varchar(5) locale "en, es, nl"
+        varchar(255) name
+        text description
+        varchar(255) provenance "nullable"
+    }
+    CATEGORY_TRANSLATION {
+        uuid id PK
+        uuid category_id FK
+        varchar(5) locale "en, es, nl"
+        varchar(100) name
+        varchar(120) slug
+        text description "nullable"
     }
     ORDER_ITEM {
         uuid id PK
@@ -103,7 +124,7 @@ erDiagram
 - **Montants** : `int` en centimes, suffixe `InCents`. **Aucun `float`**, ni en base, ni en PHP, ni dans les calculs (seul le formatage d'affichage Twig divise par 100). **Prix TTC**, sans détail de TVA ni frais de port (Q3).
 - **Dates** : `datetime_immutable` / `\DateTimeImmutable`, affectées dans le constructeur (`createdAt`) et mises à jour explicitement (`updatedAt`) ; pas de dépendance Gedmo.
 - **Nommage** : stratégie `underscore` déjà configurée. Contraintes d'unicité et index **nommés explicitement** (`uniq_…`, `idx_…`).
-- **Champs traduisibles plus tard** (anglais, espagnol, néerlandais) : `Category.name`, `Category.slug`, `Category.description`, `Product.name`, `Product.description`, `Product.provenance`, `ProductImage.altText`. Simples colonnes en français pour l'instant, jamais dupliquées ailleurs (sauf le snapshot `OrderItem.productName`, volontairement figé dans la langue d'achat), pour migrer plus tard vers des entités `*Translation`.
+- **Internationalisation (ADR 0006)** : le français reste dans les colonnes de `Category` (`name`, `slug`, `description`) et de `Product` (`name`, `description`, `provenance`), langue de référence et obligatoire. Les traductions en `en`, `es` et `nl` sont dans `product_translation` et `category_translation` (§3.8, §3.9). `ProductImage.altText` reste en français seulement ; `makerName` et `yearMade` ne sont pas traduits. Le snapshot `OrderItem.productName` est figé dans la langue de la commande (`orders.locale`).
 - `__toString()` sur `Category`, `Product`, `User` (libellés EasyAdmin, étape 11).
 
 ## 3. Entités
@@ -133,7 +154,7 @@ Pas de carnet d'adresses : les adresses sont saisies au passage en caisse et cop
 | `parent` | `ManyToOne(Category, inversedBy: 'children')` | **oui** | `null` = catégorie racine ; `JoinColumn(onDelete: 'RESTRICT')` |
 | `children` | `OneToMany(Category, mappedBy: 'parent')` | — | `OrderBy(['position' => 'ASC'])` |
 | `name` | `string(100)` | non | `NotBlank`, `Length(max: 100)` |
-| `slug` | `string(120)` | non | **unique** `uniq_category_slug` ; `NotBlank`, `Regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')` ; généré via `SluggerInterface` si vide ; URL publique `/catalogue/{slug}` (route `app_catalogue_category`) |
+| `slug` | `string(120)` | non | **unique** `uniq_category_slug` (slug français ; slugs traduits : §3.9) ; `NotBlank`, `Regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')` ; généré via `SluggerInterface` si vide ; URL publique `/{langue}/catalogue/{slug}` (route `app_catalogue_category`) |
 | `description` | `text` | oui | — |
 | `position` | `smallint` | non | défaut `0` ; ordre du menu ; `PositiveOrZero` |
 | `products` | `OneToMany(Product, mappedBy: 'category')` | — | côté inverse |
@@ -152,7 +173,7 @@ Liste initiale (fixtures, étape 5) :
 
 | Propriété | Type Doctrine | Null | Contraintes / remarques |
 |-----------|---------------|------|-------------------------|
-| `id` | `uuid` (v7) | non | PK ; identifiant de l'URL publique `/produit/{id}` |
+| `id` | `uuid` (v7) | non | PK ; identifiant de l'URL publique `/{langue}/produit/{id}` |
 | `category` | `ManyToOne(Category, inversedBy: 'products')` | non | `JoinColumn(nullable: false, onDelete: 'RESTRICT')` ; `NotNull` ; **catégorie feuille** obligatoire (validateur) |
 | `name` | `string(255)` | non | `NotBlank`, `Length(max: 255)` |
 | `description` | `text` | non | `NotBlank` |
@@ -205,12 +226,13 @@ Mapping Vich dans `config/packages/vich_uploader.yaml` :
 
 | Propriété | Type Doctrine | Null | Contraintes / remarques |
 |-----------|---------------|------|-------------------------|
-| `id` | `uuid` (v7) | non | PK ; utilisé dans les URL (`/commande/{id}`, `/paiement/{id}`) avec contrôle de propriété |
+| `id` | `uuid` (v7) | non | PK ; utilisé dans les URL (`/{langue}/commande/{id}`, `/{langue}/paiement/{id}`) avec contrôle de propriété |
 | `customer` | `ManyToOne(User, inversedBy: 'orders')` | non | `JoinColumn(nullable: false, onDelete: 'RESTRICT')` (Q1 : pas d'invité ; Q7 : suppression interdite) |
 | `status` | `string(20)`, `enumType: OrderStatus::class` | non | `OrderStatus::Cart` au constructeur ; index `idx_orders_status` ; **jamais de `setStatus()` public** (§5) |
 | `items` | `OneToMany(OrderItem, mappedBy: 'order', cascade: ['persist'], orphanRemoval: true)` | — | `Count(min: 1)` |
 | `totalInCents` | `integer` | non | `PositiveOrZero` ; = Σ(`unitPriceInCents` × `quantity`), calculé une fois à la création puis figé (TTC, pas de frais de port) |
 | `currency` | `string(3)` (fixed) | non | défaut `'EUR'` |
+| `locale` | `string(5)` | non | défaut `'fr'` ; langue de la commande (`fr`, `en`, `es`, `nl`) ; fixée au constructeur (`InvalidArgumentException` hors `Locales::SUPPORTED`), **sans setter** ; colonne ajoutée par `Version20261210115610` (les commandes existantes prennent `fr`) |
 | `shippingAddress` | `Embedded(PostalAddress, columnPrefix: 'shipping_')` | non | **adresse de livraison copiée** au passage en caisse ; `Valid` |
 | `billingAddress` | `Embedded(PostalAddress, columnPrefix: 'billing_')` | non | **adresse de facturation copiée** (identique à la livraison si l'utilisateur coche « même adresse » : la copie est faite quand même) ; `Valid` |
 | `paymentReference` | `string(255)` | oui | identifiant de transaction de `PaymentGatewayInterface` ; **unique** `uniq_orders_payment_reference` |
@@ -246,7 +268,7 @@ Saisie : DTO `readonly class CheckoutAddressData` validé (`#[MapRequestPayload]
 | `id` | `uuid` (v7) | non | PK |
 | `order` | `ManyToOne(Order, inversedBy: 'items')` | non | `JoinColumn(nullable: false, onDelete: 'CASCADE')` |
 | `product` | `ManyToOne(Product)` | **oui** | `JoinColumn(onDelete: 'SET NULL')` ; sert au stock et à « racheter », pas à l'historique |
-| `productName` | `string(255)` | non | **copie** de `Product.name` au moment de l'achat |
+| `productName` | `string(255)` | non | **copie** du nom dans la langue de la commande (`Product::getLocalizedName($order->getLocale())`) au moment de l'achat |
 | `productImage` | `string(255)` | oui | **copie du `imageFilename` de l'image principale** (`Product.getMainImage()`) au moment de l'achat ; `null` si le produit n'a aucune image |
 | `unitPriceInCents` | `integer` | non | **copie** de `Product.priceInCents` ; `Positive` |
 | `quantity` | `integer` | non | `Positive` |
@@ -254,6 +276,40 @@ Saisie : DTO `readonly class CheckoutAddressData` validé (`#[MapRequestPayload]
 Immuabilité : `#[ORM\Entity(readOnly: true)]` (aucun UPDATE émis), valeurs fixées par le constructeur ou `OrderItem::snapshotOf(Order $order, Product $product, int $quantity)`, propriétés `private readonly`, **aucun setter**, `getLineTotalInCents(): int` calculé.
 
 > `productImage` : Vich supprime le fichier quand l'image est remplacée ou retirée (`delete_on_*`). L'affichage d'une commande doit tolérer une image absente (image de substitution). L'archivage physique des images est écarté pour l'instant (ADR 0003).
+
+### 3.8 `ProductTranslation` (table `product_translation`) — ADR 0006 § 5
+
+| Propriété | Type Doctrine | Null | Contraintes / remarques |
+|-----------|---------------|------|-------------------------|
+| `id` | `uuid` (v7) | non | PK |
+| `product` | `ManyToOne(Product, inversedBy: 'translations')` | non | `JoinColumn(nullable: false, onDelete: 'CASCADE')` ; index `IDX_1846DB704584665A` |
+| `locale` | `string(5)` | non | `Choice(Locales::TRANSLATED)` : `en`, `es`, `nl` seulement (le français reste sur `Product`) |
+| `name` | `string(255)` | non | `NotBlank`, `Length(max: 255)` |
+| `description` | `text` (`LONGTEXT` en MariaDB) | non | `NotBlank` |
+| `provenance` | `string(255)` | oui | `Length(max: 255)` ; absente : repli sur la provenance française |
+
+Index unique : `uniq_product_translation_locale` (`product_id`, `locale`), soit une traduction au plus par produit et par langue. Clé étrangère `FK_1846DB704584665A` (`ON DELETE CASCADE`).
+
+- Une traduction est **complète** (nom et description) ou **absente** ; une langue partiellement saisie n'est pas enregistrée (back-office, § 4 de l'ADR).
+- Côté `Product` : `translations` en `OneToMany`, `indexBy: 'locale'`, `cascade: persist, remove`, `orphanRemoval: true`, `fetch: EAGER`. Gestion par `addTranslation()`, `removeTranslation(string $locale)` et `getTranslation(string $locale)`.
+- Repli : `getLocalizedName(string $locale)`, `getLocalizedDescription()` et `getLocalizedProvenance()` renvoient le français si la traduction manque. Pas de slug produit (URL par UUID).
+
+### 3.9 `CategoryTranslation` (table `category_translation`) — ADR 0006 § 6
+
+| Propriété | Type Doctrine | Null | Contraintes / remarques |
+|-----------|---------------|------|-------------------------|
+| `id` | `uuid` (v7) | non | PK |
+| `category` | `ManyToOne(Category, inversedBy: 'translations')` | non | `JoinColumn(nullable: false, onDelete: 'CASCADE')` ; index `IDX_3F2070412469DE2` |
+| `locale` | `string(5)` | non | `Choice(Locales::TRANSLATED)` : `en`, `es`, `nl` seulement |
+| `name` | `string(100)` | non | `NotBlank`, `Length(max: 100)` |
+| `slug` | `string(120)` | non | `NotBlank`, `Length(max: 120)`, même expression régulière que le slug français (`/^[a-z0-9]+(?:-[a-z0-9]+)*$/`) ; segment de l'URL `/{langue}/catalogue/{slug}` |
+| `description` | `text` (`LONGTEXT` en MariaDB) | oui | — |
+
+Index uniques :
+- `uniq_category_translation_locale` (`category_id`, `locale`) : une traduction par catégorie et par langue ;
+- `uniq_category_translation_slug` (`locale`, `slug`) : un slug par langue.
+
+Clé étrangère `FK_3F2070412469DE2` (`ON DELETE CASCADE`). Les collisions avec un **slug français** ne sont pas couvertes par ces index : elles sont refusées à la validation par la contrainte de classe `App\Validator\UniqueLocalizedSlug` sur `Category` (un slug traduit ne reprend pas le slug français d'une autre catégorie, et inversement). La résolution des slugs (301 vers le slug traduit, repli sur le français, 404) est décrite dans [`overview.md`](overview.md) §9.8.
 
 ## 4. `OrderStatus`
 
@@ -290,6 +346,8 @@ Immuabilité : `#[ORM\Entity(readOnly: true)]` (aucun UPDATE émis), valeurs fix
 | `orders.customer_id` | `user.id` | `RESTRICT` | suppression d'un compte avec commandes interdite (Q7) |
 | `order_item.order_id` | `orders.id` | `CASCADE` | une ligne n'existe pas sans sa commande |
 | `order_item.product_id` | `product.id` | `SET NULL` | le snapshot reste valide si le produit est supprimé |
+| `product_translation.product_id` | `product.id` | `CASCADE` | une traduction n'existe pas sans son produit |
+| `category_translation.category_id` | `category.id` | `CASCADE` | une traduction n'existe pas sans sa catégorie |
 
 ## 7. Questions tranchées par l'utilisateur (2026-12-03)
 
@@ -311,7 +369,8 @@ Points restant à confirmer par l'utilisateur (non bloquants pour l'étape 4, hy
 
 ## 8. Évolutions anticipées (non implémentées)
 
-- Traduction : entités `*Translation` ou bundle dédié, slug de catégorie par langue.
+- Langue préférée sur `User` (reportée, ADR 0006) : aucune colonne aujourd'hui.
+- Slug de produit par langue (hors périmètre de l'ADR 0006) : aucune colonne aujourd'hui.
 - Carnet d'adresses lié à `User` (préremplissage du checkout), toujours recopié dans `PostalAddress` (ADR 0004).
 - Second axe « famille d'instrument » sur `Product` si une navigation transversale devient nécessaire (ADR 0001).
 - Document de certificat privé (hors `public/`) si l'utilisateur le demande.

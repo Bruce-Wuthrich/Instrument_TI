@@ -36,8 +36,10 @@ class CategoryRepository extends ServiceEntityRepository
     public function findRootsWithChildren(): array
     {
         return $this->createQueryBuilder('c')
-            ->addSelect('child')
+            ->addSelect('child', 'tr', 'childTr')
             ->leftJoin('c.children', 'child')
+            ->leftJoin('c.translations', 'tr')
+            ->leftJoin('child.translations', 'childTr')
             ->where('c.parent IS NULL')
             ->orderBy('c.position', 'ASC')
             ->addOrderBy('child.position', 'ASC')

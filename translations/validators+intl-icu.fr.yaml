@@ -1,0 +1,34 @@
+# Messages de validation côté boutique (fr). Format ICU : les paramètres des contraintes
+# ({{ limit }}, {{ value }}) sont disponibles sous la forme {limit} et {value}.
+validation:
+    email_required: "L'email est obligatoire."
+    email_invalid: "L'email « {value} » n'est pas valide."
+    email_too_long: "L'email ne peut pas dépasser {limit} caractères."
+    email_taken: "Un compte existe déjà avec cet email."
+    first_name_required: "Le prénom est obligatoire."
+    first_name_too_long: "Le prénom ne peut pas dépasser {limit} caractères."
+    last_name_required: "Le nom est obligatoire."
+    last_name_too_long: "Le nom ne peut pas dépasser {limit} caractères."
+    password_required: "Le mot de passe est obligatoire."
+    password_too_short: "Le mot de passe doit contenir au moins {limit} caractères."
+    password_weak: 'Ce mot de passe est trop faible : ajoutez des caractères variés ou allongez-le.'
+    password_compromised: 'Ce mot de passe figure dans une fuite de données connue : choisissez-en un autre.'
+    password_mismatch: "Les deux mots de passe ne sont pas identiques."
+    company_too_long: "La société ne peut pas dépasser {limit} caractères."
+    street_required: "La rue est obligatoire."
+    street_too_long: "La rue ne peut pas dépasser {limit} caractères."
+    street_complement_too_long: "Le complément d'adresse ne peut pas dépasser {limit} caractères."
+    postal_code_required: "Le code postal est obligatoire."
+    postal_code_too_long: "Le code postal ne peut pas dépasser {limit} caractères."
+    city_required: "La ville est obligatoire."
+    city_too_long: "La ville ne peut pas dépasser {limit} caractères."
+    country_required: "Le pays est obligatoire."
+    country_invalid: "Le code pays « {value} » n'est pas valide."
+    country_not_shipped: "Nous ne livrons pas dans ce pays."
+    phone_too_long: "Le téléphone ne peut pas dépasser {limit} caractères."
+    cart_fingerprint_expired: 'Le récapitulatif a expiré : rechargez la page.'
+    page_positive: "La page doit être un entier positif."
+    order_lines_required: "Une commande doit contenir au moins une ligne."
+    order_total_negative: "Le total ne peut pas être négatif."
+    order_item_price_positive: "Le prix unitaire doit être strictement positif."
+    order_item_quantity_positive: "La quantité doit être strictement positive."

@@ -1,38 +1,38 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Connexion{% endblock %}
+{% block title %}{{ 'security.login.title'|trans }}{% endblock %}
 
 {% block body %}
     <section class="auth-card panel">
-        <h1>Connexion</h1>
+        <h1>{{ 'security.login.title'|trans }}</h1>
 
         {% if error %}
             {# Message volontairement générique : ne révèle pas si l'email existe. #}
             <div class="flash flash-error" role="alert">
                 {% if too_many_attempts %}
-                    Trop de tentatives de connexion. Réessayez dans quelques minutes.
+                    {{ 'security.login.too_many_attempts'|trans }}
                 {% else %}
-                    Identifiants incorrects.
+                    {{ 'security.login.invalid_credentials'|trans }}
                 {% endif %}
             </div>
         {% endif %}
 
         <form method="post" action="{{ path('app_login') }}">
             <div class="form-row">
-                <label for="username">Email</label>
+                <label for="username">{{ 'form.email'|trans }}</label>
                 <input type="email" id="username" name="_username" value="{{ last_username }}" autocomplete="email" required autofocus>
             </div>
             <div class="form-row">
-                <label for="password">Mot de passe</label>
+                <label for="password">{{ 'form.password'|trans }}</label>
                 <input type="password" id="password" name="_password" autocomplete="current-password" required>
             </div>
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
             {% if app.request.query.has('_target_path') %}
                 <input type="hidden" name="_target_path" value="{{ app.request.query.get('_target_path') }}">
             {% endif %}
-            <button type="submit" class="button">Se connecter</button>
+            <button type="submit" class="button">{{ 'security.login.submit'|trans }}</button>
         </form>
 
-        <p class="muted">Pas encore de compte ? <a href="{{ path('app_register') }}">Inscrivez-vous</a>.</p>
+        <p class="muted">{{ 'security.login.no_account'|trans({link_start: '<a href="' ~ path('app_register')|e('html_attr') ~ '">', link_end: '</a>'})|raw }}</p>
     </section>
 {% endblock %}

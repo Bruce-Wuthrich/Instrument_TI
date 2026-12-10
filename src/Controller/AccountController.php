@@ -19,7 +19,7 @@ final class AccountController extends AbstractController
     {
     }
 
-    #[Route('/compte', name: 'app_account', methods: ['GET'])]
+    #[Route(path: ['fr' => '/compte', 'en' => '/account', 'es' => '/cuenta', 'nl' => '/account'], name: 'app_account', methods: ['GET'])]
     public function index(#[CurrentUser] User $user): Response
     {
         return $this->render('account/index.html.twig', ['orders' => $this->orders->findForCustomer($user)]);

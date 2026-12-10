@@ -34,6 +34,8 @@ img { max-width: 100%; height: auto; display: block; }
 .header-top { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0 .5rem; }
 .brand { font-size: 1.8rem; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--accent-dark); }
 .header-actions { display: flex; gap: 1rem; }
+.lang-switcher { display: flex; gap: .5rem; font-size: .85rem; }
+.lang-switcher a[aria-current] { font-weight: bold; text-decoration: none; }
 .main-nav { display: flex; flex-wrap: wrap; gap: 1.5rem; padding: .5rem 0 .8rem; font-family: system-ui, sans-serif; font-size: .95rem; }
 .main-nav a { text-decoration: none; }
 .nav-item { position: relative; }

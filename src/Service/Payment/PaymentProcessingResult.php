@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace App\Service\Payment;
 
 use App\Payment\PaymentStatus;
+use Symfony\Component\Translation\TranslatableMessage;
 
 /** Bilan du traitement d'une tentative de paiement par `PaymentProcessor`. */
 final readonly class PaymentProcessingResult
 {
     /**
-     * @param bool         $applied        la transition (pay / cancel) a été appliquée
-     * @param bool         $alreadyHandled la commande n'était plus en attente de paiement (idempotence)
-     * @param list<string> $messages       motifs (échec de paiement ou transition bloquée)
+     * @param bool                      $applied        la transition (pay / cancel) a été appliquée
+     * @param bool                      $alreadyHandled la commande n'était plus en attente de paiement (idempotence)
+     * @param list<TranslatableMessage> $messages       motifs (échec de paiement ou transition bloquée), à traduire à l'affichage
      */
     public function __construct(
         public PaymentStatus $status,
