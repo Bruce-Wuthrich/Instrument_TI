@@ -21,6 +21,7 @@
 | 4 | Installation | `composer install` | Dépendances au verrou ; les `auto-scripts` (`cache:clear`, `assets:install`, `importmap:install`) s'exécutent |
 | 5 | Audit | `composer audit` | Aucune vulnérabilité connue dans les dépendances |
 | 6 | Lints | `lint:container`, `lint:twig templates/`, `lint:yaml config/` | Services injectés correctement, gabarits et YAML valides |
+| 6 bis | Traductions | `lint:translations`, puis `.github/scripts/check-translations.sh` | Catalogues fr / en / es / nl syntaxiquement valides et sans clé manquante (domaines `messages` et `validators`) ; le script exclut seulement `validation.admin.*` (back-office en français seul, ADR 0006) et passe par `debug:translation <locale> --only-missing --domain=<domaine>` (code 65 filtré). Les clés EasyAdmin du vendor ne sont pas contrôlées (domaine hors liste) |
 | 7 | Workflow | `workflow:dump order_process` (+ contrôle `digraph`) | Le workflow est valide et affichable |
 | 8 | Migrations | `doctrine:migrations:migrate -n --env=test` | **Les migrations s'appliquent sur une base vide** (exigence du cahier des charges) |
 | 9 | Schéma | `doctrine:schema:validate --env=test` | Le schéma migré correspond au mapping des entités (aucune migration oubliée) |
@@ -51,6 +52,7 @@ Les images ne sont ni publiées ni déployées par la CI.
 | Étape rouge | Reproduction locale |
 |-------------|---------------------|
 | Lints | `docker compose exec php php bin/console lint:container` (puis `lint:twig templates/`, `lint:yaml config/`) |
+| Traductions | `docker compose exec php php bin/console lint:translations` puis `docker compose exec php .github/scripts/check-translations.sh` (affiche les clés manquantes par langue et domaine) |
 | Migrations / Schéma | `docker compose exec php php bin/console doctrine:migrations:migrate -n --env=test` puis `doctrine:schema:validate --env=test` (ou `make:migration` si le schéma diverge) |
 | PHPStan | `docker compose exec php php bin/console cache:warmup` puis `docker compose exec php vendor/bin/phpstan analyse --memory-limit=1G` |
 | PHP-CS-Fixer | `docker compose exec php vendor/bin/php-cs-fixer fix --diff` (applique les corrections), puis recommitter |

@@ -28,8 +28,8 @@ final class SecurityController extends AbstractController
         ]);
     }
 
-    /** Interceptée par le firewall (logout) : ce corps n'est jamais exécuté. */
-    #[Route(path: ['fr' => '/deconnexion', 'en' => '/logout', 'es' => '/cerrar-sesion', 'nl' => '/uitloggen'], name: 'app_logout')]
+    /** Interceptée par le firewall (logout, jeton CSRF exigé) : ce corps n'est jamais exécuté. POST seulement : un GET donne 405. */
+    #[Route(path: ['fr' => '/deconnexion', 'en' => '/logout', 'es' => '/cerrar-sesion', 'nl' => '/uitloggen'], name: 'app_logout', methods: ['POST'])]
     public function logout(): never
     {
         throw new \LogicException('Cette méthode est interceptée par le pare-feu.');

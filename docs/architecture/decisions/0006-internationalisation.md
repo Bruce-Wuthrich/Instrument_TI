@@ -1,7 +1,7 @@
 # ADR 0006 — Internationalisation (fr, en, es, nl) : routage, interface et catalogue
 
-- **Statut** : accepté (réponses de l'utilisateur du 2026-12-09) ; deux points de détail restent à confirmer, voir la fin du document
-- **Date** : 2026-12-09 (proposé puis révisé et accepté le même jour)
+- **Statut** : accepté (réponses de l'utilisateur du 2026-12-09) ; deux points de détail restent à confirmer, voir la fin du document. **Amendé le 2026-12-10** pour décrire le code final : voir « Révision du 2026-12-10 » en fin de document. Les sections précédentes sont conservées telles qu'acceptées ; en cas de divergence, la révision fait foi.
+- **Date** : 2026-12-09 (proposé puis révisé et accepté le même jour) ; révision le 2026-12-10
 - **Auteur** : agent `architecte`
 
 ## Contexte
@@ -241,3 +241,105 @@ Ordre : 1 → 2 → 3 et 4 (fichiers distincts, parallélisables) → 5 → 6 �
 1. **Table des chemins traduits** (§ 2) : la valider ou la corriger, en particulier `es` (`/pedido` pour le passage en caisse, `/iniciar-sesion`) et `nl` (`/bestellen`, `/winkelwagen`).
 2. **Paramètres de requête** (`sort=price_asc`, `rare`, `page`) et valeurs de `{issue}` du paiement factice : rester non traduits (proposé) ?
 3. **Slug pour les produits** (ex. `/en/product/{uuid}-baroque-violin`) : hors de cette étape (proposé), ou à prévoir ?
+
+## Révision du 2026-12-10 (état du code final)
+
+- **Auteur** : agent `architecte`
+- **Base** : branche `feature_16_i18n_suivi` (après la fusion de `feature_15_translate` dans `main`, PR #3), avec deux changements en cours sur cette branche et considérés comme acquis : déconnexion en POST seulement, et vérification des traductions dans la CI.
+- **Portée** : cette section consigne les écarts entre les §§ 1 à 10 ci-dessus et le code livré. Elle ne revient sur aucun choix de l'utilisateur. Les sections précédentes restent la trace de la décision acceptée le 2026-12-09.
+
+### R1. `access_control` : expression de préfixe sur le nom de route (amende § 2)
+
+- **Code** (`config/packages/security.yaml`) :
+  - `{ path: ^/admin, roles: ROLE_ADMIN }` ;
+  - `{ route: '^app_(account|checkout|order_|fake_payment)', roles: ROLE_USER }`.
+- La règle porte bien sur le **nom de route canonique**, et non sur le chemin : elle vaut pour les quatre langues. L'écart avec le § 2 est ailleurs : l'expression **n'est pas ancrée par `$`** et `order_` remplace `order_show`. Elle protège donc d'office toute future route dont le nom commence par `app_account`, `app_checkout`, `app_order_` ou `app_fake_payment` : en cas d'oubli, l'accès est refusé (ce choix vient de l'audit du lot 8).
+- **Règle de nommage qui en découle** : une route publique accessible sans connexion ne doit jamais porter l'un de ces préfixes. Une route protégée dont le nom ne commence par aucun d'eux doit étendre l'expression ; son `#[IsGranted]` reste la seconde barrière.
+- `tests/Controller/SecuriteI18nTest.php` vérifie chaque route protégée dans chaque langue.
+
+### R2. Déconnexion : POST seulement, jeton CSRF (amende § 2, table des chemins)
+
+- `app_logout` est déclarée avec `methods: ['POST']`, et le pare-feu a `logout.enable_csrf: true` (jeton `logout`). Le formulaire de l'en-tête (`base.html.twig`) envoie le jeton en POST.
+- **GET** : le routeur ne trouve pas la route pour cette méthode, donc le `LogoutListener` ne s'applique pas (`HttpUtils::checkRequestPath()` échoue) et la réponse est **405**. La session reste ouverte.
+- **POST sans jeton valide** : `LogoutException`, interceptée par `App\EventListener\LogoutRefusedListener`, qui redirige vers `app_home` avec le message flash `security.logout_refused`. La session reste ouverte.
+- Tests dans les quatre langues (`tests/Controller/SecurityTest.php`).
+
+### R3. `PriceFormatter` : `number_format()` sur un entier (précise § 4 et § 10)
+
+- **Code** : `number_format(intdiv(abs($cents), 100), 0, '', <séparateur>)`, puis les centimes par `% 100` et `str_pad`. Le paramètre `$num` de `number_format()` est typé `float`. PHP convertit donc implicitement l'`int` en `float` ; cet élargissement est permis même avec `strict_types=1`.
+- **Pourquoi c'est conforme à l'invariant « aucun float pour les montants »** :
+  - le `float` ne sert qu'au groupement des milliers d'une partie entière **déjà calculée en entiers**. Avec 0 décimale, aucune division ni aucun arrondi n'a lieu sur ce `float` ;
+  - un `float` IEEE 754 représente exactement tout entier de valeur absolue ≤ 2^53 (≈ 9,007 × 10^15 euros). Les montants du projet sont bornés bien en deçà : colonnes `INT` (≤ 2 147 483 647 centimes), prix ≤ 500 000 000 centimes, commande ≤ 2 000 000 000 centimes. La marge dépasse un facteur 10^6 ;
+  - les centimes ne passent jamais par un `float`.
+- **Limite connue, sans effet** : `abs(PHP_INT_MIN)` renvoie un `float`, que `intdiv()` refuserait en mode strict. Ce cas ne peut pas se produire avec les bornes ci-dessus.
+- **Alternative écartée** : grouper les milliers à la main (`strrev`, `str_split`, `implode`). On n'utiliserait plus aucun `float`, mais le code serait plus long, pour un gain nul dans ces bornes. Si un jour les montants pouvaient dépasser 2^53 euros (hors de question avec des colonnes `INT`), ce choix serait à revoir.
+- **Langue** : `format(int $cents, ?string $locale = null)`. `null` ou une langue inconnue donnent le format **français**, et non `LocaleSwitcher::getLocale()` comme le prévoyait le § 4. La langue est toujours passée par l'appelant :
+  - filtre Twig `price` (`PriceExtension`, `LocaleSwitcher`) ;
+  - email (`Order::getLocale()`) ;
+  - `App\I18n\TranslatablePrice` (langue du traducteur, pour le plafond de commande passé en paramètre ICU).
+  `format_currency` et `NumberFormatter` restent interdits.
+
+### R4. Messages du back-office : domaine `validators`, fichier `translations/admin/` en français seul (amende § 4)
+
+- Le § 4 prévoyait des messages en **français littéral** pour les contraintes du back-office. Dans le code (choix de l'utilisateur du 2026-12-10), ce sont des **clés `validation.admin.*`** :
+  - `LeafCategory`, `CategoryDepth`, `UniqueLocalizedSlug` ;
+  - attributs `Assert` de `Product`, `Category`, `ProductImage`, `ProductTranslation` et `CategoryTranslation`.
+- Ces clés sont dans `translations/admin/validators+intl-icu.fr.yaml`, **dans le domaine `validators`** : les contraintes Symfony n'acceptent pas de domaine propre. Ce fichier est chargé par le parcours récursif de `translator.default_path`, sans configuration supplémentaire.
+- Il n'existe qu'en **français**. Pour en, es et nl, `translator.fallbacks: [fr]` sert de repli ; de toute façon, `/admin` est servi en `fr`.
+- `TranslationParityTest` l'exclut de la parité ; `testLesMessagesDuBackOfficeSontEnFrancaisSeulement` vérifie qu'il reste en français seul.
+- Les messages de succès de `OrderTransitionHandler`, les journaux et la console restent en français littéral, comme prévu.
+
+### R5. CI : vérification des traductions (précise « Conséquences »)
+
+- `.github/workflows/ci.yml` lance `php bin/console lint:translations`, puis `.github/scripts/check-translations.sh`.
+- Ce script lance `debug:translation <langue> --only-missing --domain=<domaine>` pour les 4 langues et les domaines `messages` et `validators`. Il interprète les codes de retour : 0 si rien ne manque, 65 si des clés manquent (elles sont alors filtrées), tout autre code fait échouer la CI. Il **exclut les clés `^validation\.admin\.`** (R4). Le domaine `EasyAdminBundle` (vendor) n'est pas vérifié.
+- La parité des clés et des paramètres ICU reste aussi vérifiée par PHPUnit (`TranslationParityTest`).
+
+### R6. Dates : format fixe `d/m/Y` (écart au § 4, à valider)
+
+- Le § 4 prévoyait `format_date` et `format_datetime` (`twig/intl-extra`). Le code affiche les dates avec `|date('d/m/Y')` et `|date('H:i')` (`order/show.html.twig`, `account/index.html.twig`), donc **au même format dans les quatre langues**. Aucune date ne figure dans l'email.
+- `twig/intl-extra` est installé, mais aucun filtre de cette extension n'est utilisé aujourd'hui.
+- Pas d'erreur fonctionnelle : `d/m/Y` est usuel en fr, es et nl, mais ambigu pour une partie des lecteurs anglophones. **Choix à faire par l'utilisateur** (voir R12).
+
+### R7. Slugs de catégorie : la 301 ne conserve que les paramètres connus (précise § 6)
+
+- Le résolveur suit le § 6 : en fr, le slug français ; ailleurs, le slug traduit, puis le slug français (301 si la catégorie a une traduction dans la langue, page affichée sinon), sinon 404.
+- La redirection 301 ne recopie pas toute la chaîne de requête. Elle reconstruit seulement les paramètres **validés par le DTO** `CatalogueQuery` (`sort`, `rare`, et `page` si elle est supérieure à 1), plus `slug` et `_locale`. Toute autre clé est abandonnée. Ce comportement est plus strict que le § 6, sans risque de redirection ouverte.
+
+### R8. Sélecteur de langue et `hreflang` (précise § 3)
+
+- Le sélecteur s'appuie sur `locale_switch_url(locale, withQuery = true)`, complétée par les fonctions `supported_locales()` et `locale_name()` (`Languages::getName(l, l)`, avec une majuscule initiale).
+- `AlternateUrlGenerator` ne reprend que les paramètres de requête de la liste blanche `QUERY_PARAMETERS` (`sort`, `page`, `rare`), et seulement les valeurs scalaires.
+- Les liens `<link rel="alternate" hreflang>` sont générés **sans chaîne de requête** (`withQuery = false`).
+- Pour un lien vers une autre langue, la route cible doit exister dans cette langue et accepter GET. Sinon, le lien pointe vers `app_home` dans cette langue.
+
+### R9. Ajouts non prévus par le § 1 et le § 5
+
+- `App\I18n\Locales` contient aussi :
+  - `BACK_OFFICE_LABELS`, qui inclut `fr => Français` ;
+  - `normalize(?string)`, qui ramène toute valeur à une langue prise en charge (`fr` par défaut).
+- `App\I18n\CurrentLocale` (choix du 2026-12-10) donne la langue de la requête (`_locale`, fixée côté serveur), bornée à `SUPPORTED`, avec un repli sur `fr`. Il est utilisé par `CartService` pour les avis du panier ; aucune valeur venant du client n'y est lue.
+- Twig fournit aussi une fonction `product_image_alt()`, en plus des filtres `localized_*` : elle renvoie `altText` en fr s'il est rempli, sinon la clé `product.image_alt` avec `{name}`.
+- Le gabarit de l'email reçoit `locale` dans son contexte, pour `<html lang>`. Il ne lit toujours pas `app.request`.
+
+### R10. Back-office : erreurs dans l'onglet de la langue (précise § 8)
+
+- Le synchroniseur `CatalogueTranslationSynchronizer::synchronizeForm()` est branché sur `POST_SUBMIT` avec la **priorité 10**, donc avant le `ValidationListener` (priorité 0).
+- `App\Controller\Admin\TranslationTabsErrorMappingTrait` construit l'option `error_mapping` du formulaire racine :
+  - `translations[<langue>].<champ>` → champ `translation_<langue>.<champ>` ;
+  - `translations[<langue>]` → sous-formulaire de l'onglet.
+  Les champs sont les propriétés publiques de l'objet de saisie de l'onglet. Le haut du formulaire ne reçoit que les erreurs globales (choix de l'utilisateur du 2026-12-10). EasyAdmin signale l'onglet en erreur.
+- Le slug traduit laissé vide est généré dans `CategoryTranslationInput`, par `AsciiSlugger(<langue>)`.
+
+### R11. Points vérifiés conformes
+
+- **Routage** : table des chemins du § 2, à l'identique ; trois imports dans `config/routes.yaml` ; `LocaleRootController` (302, `Vary: Accept-Language`) ; `LocaleFromPathListener` (priorité 33) ; route Live `/{_locale}/_components` ; 404 hors préfixe.
+- **Modèle** : `ProductTranslation` et `CategoryTranslation` en UUIDv7, avec `ON DELETE CASCADE`, les index uniques prévus, et `fetch: EAGER` + `indexBy: locale`. Migration `Version20261210115610`. Les `description` sont en `LONGTEXT` : c'est la traduction par Doctrine du type `text` sur MariaDB, ce qui est conforme.
+- **Commande** : `orders.locale` en `VARCHAR(5)`, valeur par défaut `fr`, fixée au constructeur sans setter. `OrderItem::snapshotOf()` copie `getLocalizedName($order->getLocale())`, sans nouvelle colonne. `CheckoutController` transmet `$request->getLocale()`. L'email utilise `TemplatedEmail::locale()`. Le back-office affiche la langue de la commande en lecture seule.
+- **Données de démo** : `src/Story/data/catalogue_translations.php` ; commandes de démo en fr, en, es et nl.
+- **Questions ouvertes** de fin de document : réglées par la décision du 2026-12-09 consignée dans `.claude/MEMORY.md`. La table des chemins est conservée, les paramètres de requête et `{issue}` ne sont pas traduits, et il n'y a pas de slug produit. Seule la relecture des traductions en, es et nl par l'utilisateur reste à faire.
+
+### R12. Restes et choix à faire valider
+
+- **Dates (R6)** : passer à `format_date` / `format_datetime` dans la langue de la page (petite modification de gabarits et de tests). Sinon, accepter le format fixe `d/m/Y` et retirer `twig/intl-extra`, qui ne sert à rien.
+- **Audit lot 8, B2 (non traité)** : `PaymentProcessor` utilise encore `PaymentResult::$reason` directement comme clé de traduction (affichée telle quelle si elle est inconnue). La liste blanche de clés est reportée à l'intégration Stripe (M3), comme prévu.
