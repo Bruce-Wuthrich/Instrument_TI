@@ -1,8 +1,8 @@
 # Stack Docker de développement
 
-> Document de référence (étape 12 de `PLAN.md`). Source : `compose.yaml`, `docker/`, `.claude/hooks/docker-up.sh`. L'architecture applicative est décrite dans [`../architecture/overview.md`](../architecture/overview.md).
+> Document de référence (étape 12 de `PLAN.md`, service `worker` et planification ajoutés par l'ADR 0007). Source : `compose.yaml`, `docker/`, `.claude/hooks/docker-up.sh`. L'architecture applicative est décrite dans [`../architecture/overview.md`](../architecture/overview.md).
 
-En développement, toutes les briques tournent dans des conteneurs. Les commandes PHP, Composer et Symfony s'exécutent **dans le conteneur `php`** (`docker compose exec php ...`). Le projet s'appelle `instruments_ti` (`name:` de `compose.yaml`).
+En développement, toutes les briques tournent dans des conteneurs (six services, dont `worker`). Les commandes PHP, Composer et Symfony s'exécutent **dans le conteneur `php`** (`docker compose exec php ...`). Le projet s'appelle `instruments_ti` (`name:` de `compose.yaml`).
 
 ## 1. Services
 
@@ -13,21 +13,23 @@ En développement, toutes les briques tournent dans des conteneurs. Les commande
 | `database` | `mariadb:11.4` | Base de données | aucun | volume `database_data` ; healthcheck `healthcheck.sh --connect --innodb_initialized` |
 | `phpmyadmin` | `phpmyadmin:5.2.3` | Interface d'administration SQL (dev) | `127.0.0.1:8080:80` | aucun |
 | `mailer` | `axllent/mailpit:v1.34.1` | Capture des e-mails (SMTP et interface web) | `127.0.0.1:8025:8025` (web), `127.0.0.1:1025:1025` (SMTP) | aucun |
+| `worker` | build `docker/php` (même image que `php`) | Messenger `async` (envoi des e-mails) et Scheduler `scheduler_default` (annulation des commandes expirées, ADR 0007) | aucun | `.` → `/var/www/html` ; volume `composer_cache` |
 
 Points communs :
 - Tous les ports publiés sont liés à `127.0.0.1` : rien n'est exposé sur le réseau local.
-- `php` dépend de `database` (condition `service_healthy`) ; `nginx` dépend de `php` ; `phpmyadmin` dépend de `database`.
+- `php` et `worker` dépendent de `database` (condition `service_healthy`) ; `nginx` dépend de `php` ; `phpmyadmin` dépend de `database`.
 - `restart: unless-stopped` sur chaque service.
 
 ### 1.1 Variables d'environnement injectées
 
-`compose.yaml` injecte dans le conteneur `php` :
+`compose.yaml` injecte dans les conteneurs `php` et `worker` (même `DATABASE_URL` et `MAILER_DSN`) :
 
 | Variable | Valeur (défaut) | Remarque |
 |----------|-----------------|----------|
 | `APP_ENV` | **non défini** | Symfony lit `APP_ENV=dev` dans `.env` ; un `-e APP_ENV=...` explicite est pris en compte (voir section 7) |
 | `DATABASE_URL` | `mysql://app:app@database:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4` | Surchargeable par `MARIADB_USER`, `MARIADB_PASSWORD`, `MARIADB_DATABASE` |
 | `MAILER_DSN` | `smtp://mailer:1025` | Mailpit |
+| `ORDER_PAYMENT_TTL` | `PT24H` (défini dans `.env`) | Délai de paiement d'une commande, intervalle ISO 8601 de `PT5M` à `P7D` inclus, en jours / heures / minutes seulement (mois et années refusés), nombre entier de minutes (ADR 0007). Non injecté par `compose.yaml` : se règle dans `.env.local` (non versionné). Une valeur invalide fait échouer le service `App\Service\Order\OrderPaymentDeadline` |
 
 `database` reçoit `MARIADB_DATABASE` (défaut `app`), `MARIADB_USER` (`app`), `MARIADB_PASSWORD` (`app`), `MARIADB_ROOT_PASSWORD` (`root`). Ce sont des identifiants de **développement non sensibles** ; ne jamais les réutiliser hors dev.
 
@@ -59,9 +61,9 @@ Les fichiers `.env` committés contiennent les mêmes valeurs de dev (`DATABASE_
 
 ```bash
 cd /home/webdev/instruments_TI          # racine du dépôt, dans WSL
-docker compose up -d --build            # construit l'image php si besoin et démarre les 5 services
+docker compose up -d --build            # construit l'image php si besoin et démarre les 6 services
 docker compose ps                       # état : database doit être « healthy »
-docker compose logs -f php              # suivre un service (nginx, php, database, mailer, phpmyadmin)
+docker compose logs -f worker            # suivre un service (nginx, php, worker, database, mailer, phpmyadmin)
 docker compose down                     # arrêter et supprimer les conteneurs (volumes conservés)
 docker compose build php                # reconstruire seulement l'image php
 ```
@@ -72,7 +74,33 @@ Accès :
 |-----------|-----|-------|
 | Site Symfony (nginx) | http://localhost:8000 | Front et `/admin` |
 | phpMyAdmin | http://localhost:8080 | Consultation SQL (dev) |
-| Mailpit | http://localhost:8025 | E-mails capturés (confirmation de commande) |
+| Mailpit | http://localhost:8025 | E-mails capturés (confirmation et annulation de commande) : **n'arrivent que si `worker` tourne** (voir section 3.1) |
+
+### 3.1 Worker : e-mails asynchrones et tâches planifiées
+
+En dev comme en préproduction, `SendEmailMessage` est routé vers le transport `async` (`config/packages/messenger.yaml`). Le service `worker` consomme `async` et `scheduler_default` :
+
+```bash
+php bin/console messenger:consume async scheduler_default --time-limit=3600 --memory-limit=128M -vv
+```
+
+- **Conséquence** : sans `worker` en marche, les e-mails (confirmation de commande, annulation automatique) restent dans la table `messenger_messages` et n'arrivent pas dans Mailpit. Seul le test (`when@test`) envoie en `sync`.
+- **Redémarrage** : le worker garde le code compilé en mémoire. Après une modification de code ou de configuration, relancer : `docker compose restart worker`. Il s'arrête de lui-même après 1 h (`--time-limit`) ; `restart: unless-stopped` le relance.
+- **Logs** : `docker compose logs -f worker` (sortie détaillée `-vv`).
+- **Un seul worker** : ne pas faire `docker compose up -d --scale worker=2`. Les passages seraient doublés (sans danger, le traitement est idempotent, mais inutiles).
+- **Planification** : `App\Scheduler\MainSchedule` lance `app:orders:cancel-expired` toutes les 15 minutes. Vérifier le planning : `docker compose exec php php bin/console debug:scheduler`.
+
+Annulation des commandes expirées (lancement manuel, même traitement que le planning) :
+
+```bash
+docker compose exec php php bin/console app:orders:cancel-expired --dry-run        # liste les commandes concernées, ne modifie rien
+docker compose exec php php bin/console app:orders:cancel-expired                  # annule (transition cancel) et envoie l'e-mail
+docker compose exec php php bin/console app:orders:cancel-expired --limit=50       # lot de 50 au plus (défaut : 200)
+```
+
+Une commande `pending_payment` est expirée quand `createdAt + ORDER_PAYMENT_TTL` est passé. Pour tester avec un délai court, mettre `ORDER_PAYMENT_TTL=PT5M` dans `.env.local`, puis `docker compose restart worker` (le worker lit la configuration au démarrage et doit être relancé).
+
+Les fixtures de démo créent une commande déjà expirée : au premier passage du planning (ou de la commande manuelle), elle est annulée et son e-mail apparaît dans Mailpit.
 
 ## 4. Hook de démarrage de session (`.claude/hooks/docker-up.sh`)
 
@@ -80,7 +108,7 @@ Le hook `SessionStart` de Claude Code lance `bash "$CLAUDE_PROJECT_DIR/.claude/h
 1. détecte la racine du dépôt à partir de son propre emplacement ;
 2. si `docker` est absent (poste Windows, Git-Bash), relance le script dans WSL via `wsl.exe -d Ubuntu-22.04 --cd <chemin>` (chemin surchargeable par `INSTRUMENTS_TI_WSL_PATH`, défaut `/home/webdev/instruments_TI`) ;
 3. contourne le `credsStore` `desktop.exe` en exportant `DOCKER_CONFIG=/tmp/dockercfg` (fichier `config.json` = `{}`) ;
-4. exécute `docker compose up -d --build --pull always --quiet-pull`, journal dans `/tmp/instruments_ti-docker-up.log` (côté WSL) ;
+4. exécute `docker compose up -d --build --pull always --quiet-pull` (démarre aussi `worker`), journal dans `/tmp/instruments_ti-docker-up.log` (côté WSL) ;
 5. affiche l'état des services, ou les 15 dernières lignes du journal en cas d'échec. Il sort toujours avec le code 0 (il n'interrompt pas la session).
 
 Les images sont donc rafraîchies à chaque session (pas de `composer update` automatique, voir `.claude/MEMORY.md`).
@@ -110,6 +138,9 @@ docker compose exec php php bin/console doctrine:migrations:status
 docker compose exec php php bin/console doctrine:fixtures:load -n     # DEV : vide la base et public/uploads/products/
 docker compose exec php php bin/console workflow:dump order_process   # graphe DOT du workflow
 docker compose exec php php bin/console debug:config framework workflows
+docker compose exec php php bin/console debug:scheduler                # planning (Scheduler) : tâches et prochain passage
+docker compose exec php php bin/console app:orders:cancel-expired --dry-run   # commandes expirées (ADR 0007)
+docker compose exec php php bin/console messenger:failed:show         # messages en échec (transport failed)
 ```
 
 Ne jamais utiliser `doctrine:schema:update --force` (CLAUDE.md §2.2) : les changements passent par les migrations.
@@ -176,6 +207,8 @@ Cette commande ne change que le propriétaire des fichiers du cache : le contenu
 | `Access denied for user 'app'` pendant les tests | Base `app_test` absente ou sans droits | Section 6 |
 | `composer` : erreur de permission sur `/home/app/.composer` | Volume `composer_cache` en root | Section 7 |
 | Cache Symfony obsolète après modification de configuration | Cache de `var/cache` | `docker compose exec php php bin/console cache:clear` |
+| E-mails absents de Mailpit | `worker` arrêté, ou code modifié sans redémarrage | `docker compose ps worker`, `docker compose logs worker`, `docker compose restart worker` |
+| Commandes `pending_payment` non annulées après leur délai | `worker` arrêté ou planning non enregistré | `debug:scheduler`, `docker compose logs worker`, `app:orders:cancel-expired --dry-run` |
 | Échec de `docker compose up` au démarrage de session | Erreur remontée par le hook | Consulter `/tmp/instruments_ti-docker-up.log` (côté WSL) |
 | Le hook ne s'exécute pas sur un poste | Déclaration `SessionStart` absente (`settings.local.json` non versionné) | Recréer la déclaration sur le poste |
 

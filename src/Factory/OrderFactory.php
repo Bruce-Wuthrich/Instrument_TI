@@ -27,6 +27,8 @@ use function Zenstruck\Foundry\lazy;
  * Pour `paid()` et au-delà, les produits fournis doivent être publiés et avoir un stock suffisant
  * (garde `pay`) ; `paid()` et `shipped()` déclenchent la transition `pay` : le subscriber `completed.pay` décrémente alors le stock des produits.
  *
+ * `createdAt` (optionnel, `\DateTimeImmutable`) antidate la commande, par exemple pour une commande expirée (ADR 0007).
+ *
  * `inCart()` (réservé aux tests du workflow) laisse la commande au statut initial `cart`.
  *
  * @extends PersistentObjectFactory<Order>
@@ -104,6 +106,8 @@ final class OrderFactory extends PersistentObjectFactory
             'lines' => lazy(static fn () => [[ProductFactory::createOne(['stock' => 10, 'isPublished' => true]), 1]]),
             'status' => OrderStatus::PendingPayment,
             'locale' => Locales::DEFAULT,
+            // Date de création forcée (commande ancienne, ex. expirée) ; `Order` n'a pas de setter, posée par réflexion.
+            'createdAt' => null,
         ];
     }
 
@@ -129,6 +133,13 @@ final class OrderFactory extends PersistentObjectFactory
                 // `pay` appliqué hors PaymentProcessor : le subscriber a mémorisé un email que personne
                 // n'enverra ; on le retire pour qu'il ne parte pas lors d'un paiement ultérieur du test.
                 $this->confirmationMailer->reset();
+            }
+
+            if ($a['createdAt'] instanceof \DateTimeImmutable) {
+                // Après les transitions (qui touchent `updatedAt`) : la date de modification est alignée sur la création.
+                $reflection = new \ReflectionClass(Order::class);
+                $reflection->getProperty('createdAt')->setValue($order, $a['createdAt']);
+                $reflection->getProperty('updatedAt')->setValue($order, $a['createdAt']);
             }
 
             return $order;

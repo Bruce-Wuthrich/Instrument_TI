@@ -50,6 +50,13 @@
         {{ _self.address(order.billingAddress) }}
     </section>
 
+    {% if paymentDeadline is not null %}
+        <p class="muted">{{ 'order.pay_before'|trans({date: paymentDeadline|date('d/m/Y H:i')}) }}</p>
+    {% endif %}
+    {% if paymentExpired %}
+        <p class="flash flash-error" role="status">{{ 'order.payment_expired'|trans }}</p>
+    {% endif %}
+
     {% if is_granted('ORDER_PAY', order) %}
         {% if fake_payment_enabled %}
             <p>

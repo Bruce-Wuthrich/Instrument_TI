@@ -267,3 +267,20 @@ alias upgp='docker compose exec php bash'
   - tout les tests passe 708 tests
   - je commit et je push
   - il reste a faire la pull request vers main
+
+## etape 15
+
+**branch feature_17_annulation_commandes**
+
+##
+
+**claude**
+   - lancemennt de l etapes annulation de commandes
+   - Email client:     Oui, email traduit (Recommandé)
+   - Fréquence:        Toutes les 15 minutes (Recommandé)
+   - Paiement tardif:  Refuser le paiement (Recommandé)
+   - Dev Docker:       Service worker dans compose.yaml (Recommandé)
+   - Démo:      Ajouter une commande expirée (Recommandé)
+   - Échéance:  Oui, afficher (Recommandé)
+   - Motif:     Non, pas maintenant (Recommandé)
+   - Délai:     Oui, variable d'env (Recommandé)

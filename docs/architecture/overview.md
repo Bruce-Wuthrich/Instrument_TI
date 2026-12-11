@@ -22,6 +22,7 @@ Plateforme e-commerce **factice** (démonstrateur) de vente de violons et violon
 | EasyAdminBundle | 5 | Back-office `/admin` (français seul) |
 | symfony/workflow | `state_machine` | Cycle de vie de la commande (`order_process`) |
 | Foundry + DoctrineFixturesBundle | `--dev` | Factories et story de démonstration |
+| Messenger + Scheduler | transport `async` (e-mails), transport `scheduler_default` (`App\Scheduler\MainSchedule`, toutes les 15 min) | Consommés par le service `worker` (ADR 0007, section 6.1) |
 | Mailpit | conteneur `mailer` | Capture des e-mails en dev |
 
 Configuration : `config/packages/*.yaml` (notamment `translation.yaml`, `workflow.yaml`, `security.yaml`, `vich_uploader.yaml`, `rate_limiter.yaml`, `liip_imagine.yaml`) et `config/services.yaml` (paramètres `app.*`, dont `app.locale_requirement`).
@@ -38,6 +39,9 @@ Configuration : `config/packages/*.yaml` (notamment `translation.yaml`, `workflo
 | `Twig/Components/` | `CartCounterComponent`, `CartLiveComponent`, `AddToCartButtonComponent` (`#[AsLiveComponent]`) | Pas de `fetch()` manuel (CLAUDE.md §4.2) |
 | `Twig/` | Extensions Twig : `NavigationExtension`, `PriceExtension`, `CountryExtension`, `CatalogueTranslationExtension` (`localized_*`, `product_image_alt`), `LocaleSwitchExtension` (`locale_switch_url`, `supported_locales`, `locale_name`) | Formatage et contenu localisés |
 | `Service/` | `CartService` (session), `Checkout/` (`OrderPlacer`, `CheckoutSession`, exceptions), `Payment/` (`PaymentProcessor`, `OrderConfirmationMailer`), `Admin/OrderTransitionHandler`, `Admin/CatalogueTranslationSynchronizer`, `UserRegistration`, `PriceFormatter` | Logique métier |
+| `Service/Order/` | `OrderPaymentDeadline` (échéance, TTL), `ExpiredOrderCanceller` (annulation par lot), `ExpiredOrdersReport`, `OrderCancellationMailer` (e-mail d'annulation), `OrderEmailContextFactory` (lignes et total formatés, partagés avec la confirmation) | Expiration des commandes (ADR 0007) |
+| `Command/` | `CancelExpiredOrdersCommand` (`app:orders:cancel-expired`) : délègue à `ExpiredOrderCanceller` | Console ; aucune logique |
+| `Scheduler/` | `MainSchedule` (`#[AsSchedule('default')]`) : `app:orders:cancel-expired` toutes les 15 minutes | Planification (ADR 0007) |
 | `Payment/` | `PaymentGatewayInterface`, `FakePaymentGateway`, `PaymentResult`, `PaymentStatus` | Passerelle isolée des contrôleurs |
 | `Workflow/` | `OrderStatusMarkingStore`, `OrderGuardSubscriber` (gardes `checkout`, `pay` ; `touch()` à chaque transition), `BlockerMessageFactory` | Machine à états (ADR 0005) |
 | `EventSubscriber/` | `OrderPaidSubscriber` (`workflow.order_process.completed.pay`) | Stock, date de paiement |
@@ -104,8 +108,8 @@ stateDiagram-v2
 | Transition | De → vers | Garde (`OrderGuardSubscriber`) | Effets |
 |------------|-----------|--------------------------------|--------|
 | `checkout` | `cart` → `pending_payment` | ≥ 1 ligne ; total > 0 ; total ≤ 20 000 000 € (`MAX_ORDER_TOTAL_IN_CENTS`) | Commande flushée en `pending_payment` par `OrderPlacer` |
-| `pay` | `pending_payment` → `paid` | Chaque produit existe, est publié, stock ≥ quantité | `OrderPaidSubscriber` : décrément du stock, `paidAt` ; e-mail après commit |
-| `cancel` | `cart`, `pending_payment` → `cancelled` | — | Utilisé par le paiement factice (« Abandon ») et `PaymentProcessor` |
+| `pay` | `pending_payment` → `paid` | Délai non dépassé (`OrderPaymentDeadline`) ; chaque produit existe, est publié, stock ≥ quantité | `OrderPaidSubscriber` : décrément du stock, `paidAt` ; e-mail après commit |
+| `cancel` | `cart`, `pending_payment` → `cancelled` | — | « Abandon » du paiement factice (`PaymentProcessor`, sans e-mail) ; annulation automatique par `ExpiredOrderCanceller` (avec e-mail, section 6.1) ; back-office (sans e-mail) |
 | `ship` | `paid` → `shipped` | — | Back-office uniquement |
 | `refund` | `paid`, `shipped` → `refunded` | — | Back-office ; le stock **n'est pas** remis en vente automatiquement |
 
@@ -115,6 +119,17 @@ Points notables :
 - Tout passage dans une place met à jour `updatedAt` (listener `workflow.order_process.entered`).
 - Les messages des gardes sont des clés de traduction, traduites à l'affichage (section 9.5).
 - Le contrôle du graphe : `docker compose exec php php bin/console workflow:dump order_process`.
+
+### 6.1 Annulation automatique des commandes expirées (ADR 0007)
+
+- **Échéance** : `App\Service\Order\OrderPaymentDeadline` calcule `createdAt + app.order_payment_ttl` (variable `ORDER_PAYMENT_TTL`, ISO 8601, défaut `PT24H`). `createdAt` est l'instant d'entrée en `pending_payment` (la place `cart` n'est jamais persistée) ; aucune colonne ajoutée. Comparaisons en PHP avec l'horloge injectée, jamais `NOW()` en SQL. Borne incluse. Un TTL invalide fait échouer le service (erreur explicite).
+- **Garde `pay`** (`OrderGuardSubscriber::guardPay()`, blocage `order_payment_expired`) : une commande expirée ne peut plus être payée, même si la tâche planifiée n'est pas encore passée. `PaymentProcessor` renvoie alors `expired: true` (un seul message, `FakePaymentController` redirige vers la commande avec un message flash). `OrderVoter::ORDER_PAY` refuse aussi, pour masquer le bouton « Payer ».
+- **Page de commande** : `CheckoutController` transmet l'échéance (« à payer avant le … ») ; si elle est dépassée, un message « délai dépassé » remplace le bouton de paiement.
+- **Annulation** : `App\Service\Order\ExpiredOrderCanceller` sélectionne les identifiants (`OrderRepository::findExpiredPendingPaymentIds()`, limite 200 par passage), puis, **une transaction par commande** : verrou pessimiste sur la commande, revérification (encore `pending_payment` et délai passé), transition `cancel` via le workflow (`apply`, jamais `setStatus()`), commit. L'e-mail part après le commit (`OrderCancellationMailer::sendExpired()`, asynchrone, langue `orders.locale`, gabarit `templates/email/order_cancelled_expired.html.twig`). Une erreur technique arrête le lot ; le passage suivant reprend.
+- **Planification** : `App\Scheduler\MainSchedule` lance `RunCommandMessage('app:orders:cancel-expired')` toutes les 15 minutes, transport `scheduler_default`, consommé par le service `worker` (dev et préproduction). Pas de `stateful()` ni de `lock()` : le traitement est idempotent, un seul worker tourne.
+- **Commande console** : `app:orders:cancel-expired [--dry-run] [--limit=N]` (`App\Command\CancelExpiredOrdersCommand`), même traitement en manuel et en planifié.
+- **Périmètre** : seule l'annulation automatique envoie un e-mail d'annulation. Pas de remise en stock (pas de réservation) ; les images archivées dans l'instantané sont conservées.
+- Exploitation : [`../devops/docker-setup.md`](../devops/docker-setup.md) §3.1 (dev), [`../devops/vps-preprod.md`](../devops/vps-preprod.md) §8.1 (préproduction).
 
 ## 7. Paiement factice
 
@@ -127,6 +142,7 @@ Points notables :
   - **abandon** : transition `cancel` (sous verrou) ;
   - **échec** : aucun changement d'état, message flash.
 - Le montant n'est jamais fourni par le client : il est lu dans la commande.
+- Une commande dont le délai de paiement est dépassé est refusée (garde `pay`, section 6.1) : « Abandon » n'est plus proposé pour elle, c'est la tâche planifiée qui l'annule.
 
 ## 8. Back-office (`/admin`)
 
@@ -251,7 +267,7 @@ Points notables :
 | En-têtes HTTP | `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, CSP (appliquée, sans `script-src` strict) et CSP en Report-Only | `docker/nginx/default.conf` |
 | Secrets | `APP_SECRET` et identifiants hors dépôt (`.env.local` ignoré par Git) | `.gitignore` |
 
-Points ouverts avant préproduction (voir `.claude/MEMORY.md`) : CSP avec nonces, certificat d'authenticité, annulation automatique des commandes `pending_payment`, passerelle Stripe (M3).
+Points ouverts avant préproduction (voir `.claude/MEMORY.md`) : CSP avec nonces, certificat d'authenticité, passerelle Stripe (M3).
 
 ## 11. Données de démonstration (DEV uniquement)
 
@@ -276,5 +292,5 @@ Points ouverts avant préproduction (voir `.claude/MEMORY.md`) : CSP avec nonces
   - traductions en, es et nl rédigées par Claude, à relire par l'utilisateur (vouvoiement, vocabulaire, slugs de démo) ;
   - slugs de produit : non prévus (URL par UUID) ; langue préférée sur `User` reportée ;
   - certificat d'authenticité (booléen retenu, document joint à confirmer) ;
-  - annulation automatique des commandes `pending_payment` après 24 h (`app.order_payment_ttl`, commande console non encore écrite) ;
+  - annulation automatique des commandes `pending_payment` expirées : implémentée (ADR 0007, section 6.1), à valider sur un serveur (préproduction) ;
   - intégration Stripe (interface prête, passerelle non implémentée).

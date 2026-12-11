@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\Order;
+use App\Enum\OrderStatus;
 use App\Payment\FakePaymentGateway;
 use App\Payment\PaymentStatus;
 use App\Security\Voter\OrderVoter;
+use App\Service\Order\OrderPaymentDeadline;
 use App\Service\Payment\PaymentProcessor;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -26,6 +28,7 @@ final class FakePaymentController extends AbstractController
     public function __construct(
         private readonly PaymentProcessor $processor,
         private readonly TranslatorInterface $translator,
+        private readonly OrderPaymentDeadline $deadline,
     ) {
     }
 
@@ -66,6 +69,13 @@ final class FakePaymentController extends AbstractController
             return $showOrder;
         }
 
+        if ($result->expired) {
+            // Délai dépassé (garde `pay`, sous verrou) : inutile de retourner à la passerelle.
+            $this->addFlash('error', $this->translator->trans('order.guard.payment_expired'));
+
+            return $showOrder;
+        }
+
         switch ($result->status) {
             case PaymentStatus::Succeeded:
                 if (!$result->applied) {
@@ -97,7 +107,11 @@ final class FakePaymentController extends AbstractController
 
     private function notPayable(Order $order): Response
     {
-        $this->addFlash('info', $this->translator->trans('payment.flash.not_pending'));
+        if (OrderStatus::PendingPayment === $order->getStatus() && $this->deadline->isPassed($order)) {
+            $this->addFlash('error', $this->translator->trans('order.guard.payment_expired'));
+        } else {
+            $this->addFlash('info', $this->translator->trans('payment.flash.not_pending'));
+        }
 
         return $this->redirectToRoute('app_order_show', ['id' => $order->getId()->toRfc4122()]);
     }

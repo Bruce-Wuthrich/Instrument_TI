@@ -7,10 +7,12 @@ namespace App\Tests\Workflow;
 use App\Entity\Order;
 use App\Factory\OrderFactory;
 use App\Factory\ProductFactory;
+use App\Service\Order\OrderPaymentDeadline;
 use App\Service\PriceFormatter;
 use App\Workflow\BlockerMessageFactory;
 use App\Workflow\OrderGuardSubscriber;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Workflow\Event\GuardEvent;
 use Symfony\Component\Workflow\Marking;
 use Symfony\Component\Workflow\Transition;
@@ -128,7 +130,7 @@ final class OrderGuardSubscriberTest extends KernelTestCase
 
     public function testLesGardesIgnorentUnSujetQuiNEstPasUneCommande(): void
     {
-        $garde = new OrderGuardSubscriber();
+        $garde = new OrderGuardSubscriber(new OrderPaymentDeadline(new NativeClock(), 'PT24H'));
         $workflow = $this->workflow;
         $transition = new Transition('pay', 'pending_payment', 'paid');
 

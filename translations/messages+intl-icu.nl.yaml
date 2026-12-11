@@ -115,6 +115,8 @@ order:
     pay: "Betalen"
     payment_unavailable: "Online betalen is momenteel niet beschikbaar."
     back_to_account: "Terug naar mijn account"
+    pay_before: "Te betalen vóór {date}"
+    payment_expired: "Betalingstermijn overschreden"
     status:
         cart: "Winkelwagen"
         pending_payment: "In afwachting van betaling"
@@ -129,6 +131,7 @@ order:
         product_missing: "“{name}” bestaat niet meer in de catalogus."
         product_unpublished: "“{name}” is niet meer te koop."
         out_of_stock: "Onvoldoende voorraad voor “{name}” ({requested} gewenst, {available} beschikbaar)."
+        payment_expired: "De betalingstermijn van deze bestelling is verstreken en de bestelling wordt geannuleerd. U kunt een nieuwe bestelling plaatsen."
 
 payment:
     title: "Veilig betalen (simulatie)"
@@ -202,6 +205,14 @@ email:
         order_reference: 'Bestelreferentie:'
         payment_reference: ' (betaling {reference})'
         shipping_soon: "Wij bereiden de verzending van uw bestelling voor."
+    cancellation:
+        subject: "Uw bestelling is geannuleerd"
+        heading: "Uw bestelling is geannuleerd, {first_name}"
+        intro: "Wij hebben uw betaling niet binnen {unit, select, hours {{count, plural, one {# uur} other {# uur}}} other {{count, plural, one {# minuut} other {# minuten}}}} ontvangen, daarom is uw bestelling automatisch geannuleerd."
+        order_reference: "Bestelreferentie:"
+        no_charge: "Er is geen bedrag afgeschreven."
+        reorder: "Wilt u deze artikelen nog steeds, dan kunt u een nieuwe bestelling plaatsen via onze catalogus:"
+        catalogue_link: "Catalogus bekijken"
 
 rate_limit:
     title: "Te veel verzoeken"

@@ -21,6 +21,8 @@ x-php-env: &php-env
   TRUSTED_HOSTS: ${TRUSTED_HOSTS:?TRUSTED_HOSTS manquant (regex, ex. ^preprod\.exemple\.fr$)}
   # Paiement factice (sandbox) : 1 pour la préproduction de démonstration, 0 pour le couper (routes /paiement/* en 404)
   APP_FAKE_PAYMENT_ENABLED: ${APP_FAKE_PAYMENT_ENABLED:-1}
+  # Durée de validité d'une commande en attente de paiement (intervalle ISO 8601, défaut PT24H)
+  ORDER_PAYMENT_TTL: ${ORDER_PAYMENT_TTL:-PT24H}
 
 services:
   caddy:
@@ -87,15 +89,26 @@ services:
       retries: 5
     restart: unless-stopped
 
-  # Worker Messenger : envoie les emails asynchrones (SendEmailMessage -> transport async). Sans lui, aucun email ne part.
+  # Worker Messenger : envoie les emails asynchrones (transport async) ET exécute les tâches planifiées
+  # (transport scheduler_default : annulation des commandes expirées, ADR 0007). Sans lui, aucun email ne part
+  # et aucune commande n'expire. UN SEUL réplica : ne pas faire `--scale worker=N` (exécutions en double, sans
+  # danger mais inutiles ; au-delà d'un worker, ajouter ->lock() au Scheduler avec un magasin partagé).
   worker:
     image: instruments_ti_preprod-php
     networks: [back]
-    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=128M", "-vv"]
+    command: ["php", "bin/console", "messenger:consume", "async", "scheduler_default", "--time-limit=3600", "--memory-limit=128M", "-vv"]
     environment: *php-env
-    volumes:
-      - uploads:/var/www/html/public/uploads
-      - media:/var/www/html/public/media
+    # Durcissement : le worker n'écrit ni dans uploads/ ni dans media/ (la copie des images de commande se fait au
+    # passage en caisse, côté web ; l'email d'annulation ne joint aucune image) : aucun de ces volumes n'est monté.
+    # Système de fichiers en lecture seule ; seuls /tmp et var/ (cache Symfony reconstruit au démarrage, journaux
+    # sur stderr) sont inscriptibles, en mémoire, au nom de www-data (uid 33).
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/www/html/var:uid=33,gid=33,mode=0755
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       php:
         condition: service_healthy

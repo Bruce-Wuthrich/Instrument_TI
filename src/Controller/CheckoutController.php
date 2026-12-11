@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Dto\Checkout\CheckoutData;
 use App\Entity\Order;
 use App\Entity\User;
+use App\Enum\OrderStatus;
 use App\Form\CheckoutType;
 use App\Security\Voter\OrderVoter;
 use App\Service\CartService;
@@ -15,6 +16,7 @@ use App\Service\Checkout\CheckoutSession;
 use App\Service\Checkout\EmptyCartException;
 use App\Service\Checkout\OrderBlockedException;
 use App\Service\Checkout\OrderPlacer;
+use App\Service\Order\OrderPaymentDeadline;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -35,6 +37,7 @@ final class CheckoutController extends AbstractController
         private readonly CheckoutSession $checkoutSession,
         private readonly OrderPlacer $orderPlacer,
         private readonly TranslatorInterface $translator,
+        private readonly OrderPaymentDeadline $deadline,
     ) {
     }
 
@@ -95,6 +98,13 @@ final class CheckoutController extends AbstractController
     #[IsGranted(OrderVoter::VIEW, subject: 'order', statusCode: Response::HTTP_NOT_FOUND)]
     public function show(#[MapEntity(id: 'id')] Order $order): Response
     {
-        return $this->render('order/show.html.twig', ['order' => $order]);
+        $pending = OrderStatus::PendingPayment === $order->getStatus();
+
+        return $this->render('order/show.html.twig', [
+            'order' => $order,
+            // Échéance de paiement (ADR 0007) : seulement pour une commande encore en attente de paiement.
+            'paymentDeadline' => $pending ? $this->deadline->expiresAt($order) : null,
+            'paymentExpired' => $pending && $this->deadline->isPassed($order),
+        ]);
     }
 }

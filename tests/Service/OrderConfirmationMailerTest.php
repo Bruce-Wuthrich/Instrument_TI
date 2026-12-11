@@ -6,6 +6,7 @@ namespace App\Tests\Service;
 
 use App\Factory\OrderFactory;
 use App\Factory\ProductFactory;
+use App\Service\Order\OrderEmailContextFactory;
 use App\Service\Payment\OrderConfirmationMailer;
 use App\Service\PriceFormatter;
 use Psr\Log\LoggerInterface;
@@ -35,7 +36,7 @@ final class OrderConfirmationMailerTest extends KernelTestCase
         });
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('error')->with(self::stringContains('Échec'), self::arrayHasKey('order'));
-        $mailer = new OrderConfirmationMailer($transport, new PriceFormatter(), $logger, self::getContainer()->get('translator'), 'boutique@test.local');
+        $mailer = new OrderConfirmationMailer($transport, new OrderEmailContextFactory(new PriceFormatter()), $logger, self::getContainer()->get('translator'), 'boutique@test.local');
         $mailer->remember($a);
         $mailer->remember($b);
 

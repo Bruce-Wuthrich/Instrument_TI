@@ -115,6 +115,8 @@ order:
     pay: "Payer"
     payment_unavailable: "Le paiement en ligne n'est pas disponible pour le moment."
     back_to_account: "Retour à mon compte"
+    pay_before: "À payer avant le {date}"
+    payment_expired: "Délai de paiement dépassé"
     status:
         cart: "Panier"
         pending_payment: "En attente de paiement"
@@ -129,6 +131,7 @@ order:
         product_missing: "« {name} » n'existe plus au catalogue."
         product_unpublished: "« {name} » n'est plus disponible à la vente."
         out_of_stock: "Stock insuffisant pour « {name} » ({requested} demandé, {available} disponible)."
+        payment_expired: "Le délai de paiement de cette commande est dépassé ; elle va être annulée. Vous pouvez repasser commande."
 
 payment:
     title: "Paiement sécurisé (simulation)"
@@ -202,6 +205,14 @@ email:
         order_reference: 'Référence de commande :'
         payment_reference: ' (paiement {reference})'
         shipping_soon: "Nous préparons l'expédition de votre commande."
+    cancellation:
+        subject: "Votre commande a été annulée"
+        heading: "Votre commande a été annulée, {first_name}"
+        intro: "Nous n'avons pas reçu votre paiement dans un délai de {unit, select, hours {{count, plural, one {# heure} other {# heures}}} other {{count, plural, one {# minute} other {# minutes}}}} : votre commande a donc été annulée automatiquement."
+        order_reference: "Référence de commande :"
+        no_charge: "Aucun montant n'a été débité."
+        reorder: "Si vous souhaitez toujours ces articles, vous pouvez repasser commande depuis notre catalogue :"
+        catalogue_link: "Voir le catalogue"
 
 rate_limit:
     title: "Trop de requêtes"

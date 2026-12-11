@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Payment;
 
 use App\Entity\Order;
-use App\Service\PriceFormatter;
+use App\Service\Order\OrderEmailContextFactory;
 use Psr\Log\LoggerInterface;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -28,7 +28,7 @@ class OrderConfirmationMailer implements ResetInterface
 
     public function __construct(
         private readonly MailerInterface $mailer,
-        private readonly PriceFormatter $priceFormatter,
+        private readonly OrderEmailContextFactory $emailContext,
         private readonly LoggerInterface $logger,
         private readonly TranslatorInterface $translator,
         #[Autowire('%app.mailer_from%')]
@@ -68,15 +68,6 @@ class OrderConfirmationMailer implements ResetInterface
     {
         $customer = $order->getCustomer();
         $locale = $order->getLocale();
-        $lines = [];
-        foreach ($order->getItems() as $item) {
-            $lines[] = [
-                'name' => $item->getProductName(),
-                'quantity' => $item->getQuantity(),
-                'unitPrice' => $this->priceFormatter->format($item->getUnitPriceInCents(), $locale),
-                'lineTotal' => $this->priceFormatter->format($item->getLineTotalInCents(), $locale),
-            ];
-        }
 
         return (new TemplatedEmail())
             ->from(new Address($this->from, $this->translator->trans('email.sender_name', [], null, $locale)))
@@ -89,8 +80,7 @@ class OrderConfirmationMailer implements ResetInterface
                 'firstName' => $customer->getFirstName(),
                 'orderReference' => $order->getId()->toRfc4122(),
                 'paymentReference' => $order->getPaymentReference(),
-                'lines' => $lines,
-                'total' => $this->priceFormatter->format($order->getTotalInCents(), $locale),
+                ...$this->emailContext->linesAndTotal($order),
                 'locale' => $locale,
             ]);
     }

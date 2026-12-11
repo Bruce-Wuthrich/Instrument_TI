@@ -40,6 +40,31 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Worker Messenger + Scheduler (ADR 0007) : envoie les emails asynchrones (transport async) et exécute les
+  # tâches planifiées (transport scheduler_default, ex. annulation des commandes expirées). UN SEUL worker.
+  # Il garde le conteneur compilé en mémoire : après une modification de code, `docker compose restart worker`.
+  worker:
+    build:
+      context: ./docker/php
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    working_dir: /var/www/html
+    command: ["php", "bin/console", "messenger:consume", "async", "scheduler_default", "--time-limit=3600", "--memory-limit=128M", "-vv"]
+    volumes:
+      - .:/var/www/html
+      - composer_cache:/home/app/.composer/cache
+    environment:
+      DATABASE_URL: "mysql://${MARIADB_USER:-app}:${MARIADB_PASSWORD:-app}@database:3306/${MARIADB_DATABASE:-app}?serverVersion=11.4.0-MariaDB&charset=utf8mb4"
+      MAILER_DSN: "smtp://mailer:1025"
+    depends_on:
+      database:
+        condition: service_healthy
+      php:
+        condition: service_started
+    # S'arrête volontairement après 1 h (fuites mémoire) : Docker le relance
+    restart: unless-stopped
+
   database:
     image: mariadb:11.4
     environment:

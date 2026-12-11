@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<body style="font-family: sans-serif; color: #222;">
+    <h1>{{ 'email.cancellation.heading'|trans({first_name: firstName}) }}</h1>
+    <p>{{ 'email.cancellation.intro'|trans({unit: delay.unit, count: delay.count}) }}</p>
+    <p>{{ 'email.cancellation.order_reference'|trans }} <strong>{{ orderReference }}</strong></p>
+    <table style="border-collapse: collapse; width: 100%;">
+        <thead>
+            <tr>
+                <th align="left">{{ 'common.article'|trans }}</th>
+                <th align="right">{{ 'common.unit_price'|trans }}</th>
+                <th align="right">{{ 'common.quantity'|trans }}</th>
+                <th align="right">{{ 'common.subtotal'|trans }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for line in lines %}
+                <tr>
+                    <td>{{ line.name }}</td>
+                    <td align="right">{{ line.unitPrice }}</td>
+                    <td align="right">{{ line.quantity }}</td>
+                    <td align="right">{{ line.lineTotal }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p><strong>{{ 'common.total_incl_tax'|trans }} {{ total }}</strong></p>
+    <p>{{ 'email.cancellation.no_charge'|trans }}</p>
+    <p>{{ 'email.cancellation.reorder'|trans }} <a href="{{ catalogueUrl }}">{{ 'email.cancellation.catalogue_link'|trans }}</a></p>
+</body>
+</html>
