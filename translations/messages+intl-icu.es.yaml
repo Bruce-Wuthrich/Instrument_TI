@@ -115,6 +115,8 @@ order:
     pay: "Pagar"
     payment_unavailable: "El pago en línea no está disponible por el momento."
     back_to_account: "Volver a mi cuenta"
+    pay_before: "Pagar antes del {date}"
+    payment_expired: "Plazo de pago superado"
     status:
         cart: "Carrito"
         pending_payment: "Pendiente de pago"
@@ -129,6 +131,7 @@ order:
         product_missing: "«{name}» ya no existe en el catálogo."
         product_unpublished: "«{name}» ya no está disponible para la venta."
         out_of_stock: "Stock insuficiente para «{name}» (cantidad solicitada: {requested}; disponible: {available})."
+        payment_expired: "El plazo de pago de este pedido ha vencido y será cancelado. Puede realizar un nuevo pedido."
 
 payment:
     title: "Pago seguro (simulación)"
@@ -202,6 +205,14 @@ email:
         order_reference: 'Referencia del pedido:'
         payment_reference: ' (pago {reference})'
         shipping_soon: "Estamos preparando el envío de su pedido."
+    cancellation:
+        subject: "Su pedido ha sido cancelado"
+        heading: "Su pedido ha sido cancelado, {first_name}"
+        intro: "No hemos recibido su pago en un plazo de {unit, select, hours {{count, plural, one {# hora} other {# horas}}} other {{count, plural, one {# minuto} other {# minutos}}}}, por lo que su pedido se ha cancelado automáticamente."
+        order_reference: "Referencia del pedido:"
+        no_charge: "No se ha cobrado ningún importe."
+        reorder: "Si todavía desea estos artículos, puede realizar un nuevo pedido desde nuestro catálogo:"
+        catalogue_link: "Ver el catálogo"
 
 rate_limit:
     title: "Demasiadas solicitudes"

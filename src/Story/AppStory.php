@@ -17,7 +17,7 @@ use Zenstruck\Foundry\Story;
  * - client@instruments.test (ROLE_USER).
  *
  * Les commandes de démo sont en `pending_payment` (jamais en `cart`, ADR 0005) ou dans un état
- * obtenu par les transitions du workflow `order_process` (payée, expédiée, annulée).
+ * obtenu par les transitions du workflow `order_process` (payée, expédiée, annulée) ; l'une d'elles est déjà expirée (annulée automatiquement par `app:orders:cancel-expired`).
  */
 #[AsFixture(name: 'main')]
 final class AppStory extends Story
@@ -43,9 +43,11 @@ final class AppStory extends Story
         // Commandes à lignes figées (snapshot) dans différents états, via le workflow. Les états
         // `paid` et suivants exigent des produits en stock (garde `pay`) : on les tire parmi ceux-ci.
         $clients = [$client, ...$autres];
-        $etats = ['pendingPayment', 'pendingPayment', 'paid', 'shipped', 'cancelled', 'pendingPayment'];
+        $etats = ['pendingPayment', 'pendingPayment', 'paid', 'shipped', 'cancelled', 'pendingPayment', 'pendingPayment'];
+        // La dernière commande est une commande en attente déjà expirée (créée il y a 2 jours), pour démontrer l'annulation automatique (ADR 0007).
+        $indexExpiree = \count($etats) - 1;
         // Langue de chaque commande (ADR 0006 § 9) : l'instantané `OrderItem` est pris dans cette langue.
-        $locales = ['fr', 'en', 'es', 'nl', 'fr', 'nl'];
+        $locales = ['fr', 'en', 'es', 'nl', 'fr', 'nl', 'es'];
         foreach ($etats as $i => $etat) {
             // Le passage en `paid` décrémente réellement le stock (subscriber) : la disponibilité est
             // donc recalculée à chaque commande. Seuls les produits publiés et en stock sont tirés,
@@ -63,6 +65,7 @@ final class AppStory extends Story
             OrderFactory::new()->{$etat}()->create([
                 'customer' => $clients[$i % count($clients)],
                 'locale' => $locales[$i],
+                'createdAt' => $i === $indexExpiree ? new \DateTimeImmutable('-2 days') : null,
                 'lines' => array_map(static fn ($p) => [$p, random_int(1, min(2, $p->getStock()))], $produits),
             ]);
         }

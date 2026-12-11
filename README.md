@@ -22,6 +22,7 @@ docker compose down                   # arrêter et supprimer les conteneurs
 docker compose ps                     # état des services
 docker compose logs -f php            # suivre les logs d'un service (nginx, php, database, ...)
 docker compose exec php bash          # ouvrir un shell dans le conteneur php
+docker compose restart worker         # après une modification de code : le worker garde le code en mémoire (e-mails et planification)
 docker compose build php              # reconstruire l'image php (ou : docker compose up -d --build php)
 ```
 
@@ -118,7 +119,7 @@ L'objectif est de produire un code de qualité production (architecture propre, 
 
 En `WSL` sous Windows 11, utilisation d'images Docker
 
-5 services : `nginx`, `php` (8.5-fpm), `database` (MariaDB 11.4), `phpmyadmin`, `mailer` (Mailpit). 
+6 services : `nginx`, `php` (8.5-fpm), `database` (MariaDB 11.4), `phpmyadmin`, `mailer` (Mailpit), `worker` (envoi des e-mails et tâches planifiées, dont l'annulation des commandes expirées). 
 - **Langage :** PHP 8.5+ (`declare(strict_types=1);` obligatoire en haut de chaque fichier PHP).
 - **ORM :** Doctrine ORM 3.x (Migrations obligatoires, aucun `doctrine:schema:update --force`).
 - **Front-end :** Twig + **AssetMapper** (zéro Node.js / Webpack) + **Symfony UX** (`ux-twig-component`, `ux-live-component`, `ux-turbo`).

@@ -9,7 +9,9 @@ use App\Enum\OrderStatus;
 use App\Factory\OrderFactory;
 use App\Factory\UserFactory;
 use App\Security\Voter\OrderVoter;
+use App\Service\Order\OrderPaymentDeadline;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
@@ -25,7 +27,7 @@ final class OrderVoterTest extends KernelTestCase
     {
         $token = null === $user ? new NullToken() : new UsernamePasswordToken($user, 'main', $user->getRoles());
 
-        return (new OrderVoter(self::getContainer()->get('security.access.decision_manager')))->vote($token, $order, [$attribut]);
+        return (new OrderVoter(self::getContainer()->get('security.access.decision_manager'), new OrderPaymentDeadline(new NativeClock(), 'PT24H')))->vote($token, $order, [$attribut]);
     }
 
     /** @return iterable<string, array{OrderStatus}> */
@@ -75,7 +77,7 @@ final class OrderVoterTest extends KernelTestCase
 
         // Jeton dont les rôles ne contiennent que ROLE_ADMIN : ROLE_USER n'est atteint que via la hiérarchie.
         $token = new UsernamePasswordToken($admin, 'main', ['ROLE_ADMIN']);
-        $voter = new OrderVoter(self::getContainer()->get('security.access.decision_manager'));
+        $voter = new OrderVoter(self::getContainer()->get('security.access.decision_manager'), new OrderPaymentDeadline(new NativeClock(), 'PT24H'));
 
         self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($token, $order, [OrderVoter::VIEW]));
         self::assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($token, $order, [OrderVoter::PAY]), 'Un admin non propriétaire ne paie pas.');

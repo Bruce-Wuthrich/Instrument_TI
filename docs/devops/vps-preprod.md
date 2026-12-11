@@ -9,7 +9,7 @@
 ```
 Internet ──80/443──> caddy (TLS Let's Encrypt, HSTS) ──> nginx (statique + /uploads) ──FastCGI──> php (php-fpm, APP_ENV=prod)
           IPv4 seul      [réseau front]                      [front + back]                          │
-                                                              worker (messenger:consume async) ────┤  [réseau back]
+                                                              worker (messenger:consume async scheduler_default) ────┤  [réseau back]
                                                               database (MariaDB 11.4, privée) <────┘
                                                               mailer (Mailpit) : 127.0.0.1:8025 de l'hôte, tunnel SSH
 ```
@@ -23,7 +23,7 @@ Internet ──80/443──> caddy (TLS Let's Encrypt, HSTS) ──> nginx (stat
 | `caddy` | Frontal HTTPS : certificat Let's Encrypt automatique, redirection HTTP -> HTTPS, HSTS, en-têtes `X-Forwarded-*` | **80, 443** (seuls ports publics, liés à `0.0.0.0` : IPv4 seulement) |
 | `nginx` | Sert `public/` (assets compilés), `/uploads/` et `/media/` (images `jpg`, `jpeg`, `png`, `webp`, `gif`, `avif` seulement, 404 pour tout le reste) ; relaie `index.php` à PHP-FPM ; en-têtes de sécurité ; journal d'accès avec l'IP cliente | aucune (réseau Docker) |
 | `php` | PHP-FPM 8.5, image de prod : `composer install --no-dev`, `APP_ENV=prod`, `APP_DEBUG=0`, assets compilés, cache chauffé, `prod.ini` | aucune |
-| `worker` | `messenger:consume async` (envoi des emails asynchrones, relancé par Docker) | aucune |
+| `worker` | `messenger:consume async scheduler_default` : envoi des emails asynchrones et planification (annulation des commandes expirées, ADR 0007), un seul réplica, relancé par Docker | aucune |
 | `database` | MariaDB 11.4 | aucune |
 | `mailer` | Mailpit **privé** : capture tous les emails (rien n'est envoyé à l'extérieur) | `127.0.0.1:8025` de l'hôte |
 | `demo` | Fixtures de démo (dépendances de dev) : `compose.demo.yaml` (fichier séparé), `run --rm` uniquement, ne reste jamais lancé | aucune |
@@ -114,7 +114,7 @@ openssl rand -hex 24     # MARIADB_PASSWORD, puis MARIADB_ROOT_PASSWORD (une val
 nano .env.prod.local
 ```
 
-À renseigner : `APP_DOMAIN`, `ACME_EMAIL`, `TRUSTED_HOSTS` (regex, ex. `^preprod\.exemple\.fr$`), `APP_SECRET`, `MARIADB_PASSWORD`, `MARIADB_ROOT_PASSWORD`. Les mots de passe en hexadécimal évitent tout encodage dans `DATABASE_URL`. `DEMO_PASSWORD` n'est requis que pour charger les fixtures (§9) et `DEMO_BASIC_AUTH_USER` / `DEMO_BASIC_AUTH_HASH` sont facultatives (§9). `APP_FAKE_PAYMENT_ENABLED` : `1` (défaut) laisse le paiement factice disponible en préproduction de démonstration ; `0` coupe `/paiement/*` (404).
+À renseigner : `APP_DOMAIN`, `ACME_EMAIL`, `TRUSTED_HOSTS` (regex, ex. `^preprod\.exemple\.fr$`), `APP_SECRET`, `MARIADB_PASSWORD`, `MARIADB_ROOT_PASSWORD`. Les mots de passe en hexadécimal évitent tout encodage dans `DATABASE_URL`. `DEMO_PASSWORD` n'est requis que pour charger les fixtures (§9) et `DEMO_BASIC_AUTH_USER` / `DEMO_BASIC_AUTH_HASH` sont facultatives (§9). `APP_FAKE_PAYMENT_ENABLED` : `1` (défaut) laisse le paiement factice disponible en préproduction de démonstration ; `0` coupe `/paiement/*` (404). `ORDER_PAYMENT_TTL` (facultative) : délai de paiement d'une commande, durée ISO 8601 de `PT5M` à `P7D` inclus, en jours / heures / minutes seulement (mois et années refusés), nombre entier de minutes (défaut `PT24H`, soit 24 heures ; exemples `PT2H`, `P2D`) ; au-delà, la commande `pending_payment` est annulée par la tâche planifiée (§8.1). Une valeur invalide fait échouer le calcul des échéances (erreur explicite, jamais de repli silencieux) : vérifier avec `dcp logs worker`.
 
 **Secrets : choix retenu = variables d'environnement du serveur** (`.env.prod.local`, droits `600`, non versionné, exclu des images par `.dockerignore`), plutôt que le coffre `secrets:set` de Symfony : ce dernier exige de conserver et de transmettre une clé de déchiffrement (`prod.decrypt.private.php`) en plus des secrets, sans gain réel pour un seul serveur. `APP_SECRET` n'est jamais dans une image ni dans Git. Régénérer `APP_SECRET` invalide les sessions et jetons CSRF en cours (sans conséquence en préproduction).
 
@@ -185,6 +185,21 @@ Le SMTP (`1025`) n'est pas publié : seuls les conteneurs du projet y accèdent.
 
 Le worker `worker` doit tourner pour que les emails arrivent (envoi asynchrone en prod) : `dcp ps worker`, `dcp logs worker`. Messages en échec : `dcp run --rm php php bin/console messenger:failed:show`.
 
+### 8.1 Commandes expirées (planification)
+
+Le worker consomme aussi le transport `scheduler_default` : `App\Scheduler\MainSchedule` lance `app:orders:cancel-expired` toutes les 15 minutes (ADR 0007). Une commande `pending_payment` plus ancienne que `ORDER_PAYMENT_TTL` (`createdAt` + TTL) passe en `cancelled`, avec un e-mail de notification dans Mailpit (§8). Aucun montant n'est débité : la commande ne peut plus être payée, le client peut repasser commande.
+
+```bash
+dcp exec php php bin/console debug:scheduler                                # planning et prochain passage
+dcp exec php php bin/console app:orders:cancel-expired --dry-run            # commandes qui seraient annulées (aucune modification)
+dcp exec php php bin/console app:orders:cancel-expired                      # annulation manuelle (même traitement que le planning)
+dcp logs --tail=100 worker                                                  # passages et erreurs
+```
+
+- **Un seul réplica du worker** : ne jamais lancer `dcp up -d --scale worker=N`. Plusieurs workers ne sont pas dangereux (traitement idempotent, verrous) mais font des passages en double ; au-delà d'un worker, il faudrait un verrou partagé (`->lock()` du Scheduler).
+- Le worker s'arrête volontairement après 1 h (`--time-limit`) : Docker le relance (`restart: always`). Le planning n'est pas rattrapé à l'arrêt : le passage suivant traite toutes les commandes expirées.
+- Un passage en erreur technique est journalisé ; le passage suivant reprend les commandes restantes.
+
 ## 9. Données de démonstration (optionnel)
 
 Les fixtures (Foundry + `doctrine-fixtures-bundle`) sont des dépendances de **dev**, absentes de l'image `php`. Solution retenue : une image dédiée (cible `demo` de `docker/Dockerfile.prod`) et un fichier Compose **séparé**, `compose.demo.yaml`, à combiner avec `compose.prod.yaml`. Fichier séparé et non profil : Compose interpole les variables de tous les services, même d'un profil inactif, et `DEMO_PASSWORD` (obligatoire) bloquerait toutes les commandes de la stack normale.
@@ -254,6 +269,8 @@ docker image prune -f                       # supprime les anciennes images non 
 
 Retour arrière : `git checkout <version précédente>`, `dcp build`, `dcp up -d` ; si une migration a modifié le schéma, restaurer d'abord la sauvegarde de la base (§10) ou écrire la migration inverse (`doctrine:migrations:migrate prev`).
 
+`dcp up -d` recrée aussi le worker (même image que `php`) : le nouveau code est donc pris en compte sans étape supplémentaire.
+
 Les images de base (`php:8.5-fpm`, `mariadb:11.4`, `caddy`, `mailpit`) sont rafraîchies par `dcp build --pull` et `dcp pull` ; les versions de Caddy et Mailpit sont épinglées dans `compose.prod.yaml` (mise à jour volontaire).
 
 ## 12. Ce qui reste à valider sur un vrai serveur
@@ -264,6 +281,7 @@ Aucun de ces points n'a pu être exécuté sur un serveur (pas de VPS) :
 - prise en compte de `trusted_proxies` / `trusted_hosts` : l'IP vue par Symfony (limiteurs de débit) doit être celle du client, pas celle de Caddy ; tester un hôte falsifié : `curl -sk -H 'Host: autre.exemple' https://<ip>/` doit renvoyer 400 ;
 - cookie de session `Secure` + `HttpOnly` (outils du navigateur) et fonctionnement de la connexion ;
 - envoi d'un email de commande via le worker, visible dans Mailpit par tunnel SSH ;
+- annulation automatique : une commande de test créée avec `ORDER_PAYMENT_TTL=PT5M` (dans `.env.prod.local`, puis `dcp up -d php worker`) est annulée au passage suivant du planning (`dcp logs worker`), avec son e-mail, puis remettre la valeur par défaut ;
 - téléversement d'une image dans l'administration (limites 4 Mo / 24 Mo de `prod.ini` et `client_max_body_size`) et affichage des miniatures `/media/cache/...` ;
 - durcissement SSH (`sshd -T`, essais depuis un second terminal), pare-feu `ufw` et `ss -tlnp` ;
 - absence de réponse IPv6 (`curl -6` doit échouer tant qu'aucun `AAAA` n'existe) ; si un `AAAA` est créé plus tard, `remote_ip` du journal Caddy doit être l'IP IPv6 du client ;
@@ -290,6 +308,7 @@ Aucun de ces points n'a pu être exécuté sur un serveur (pas de VPS) :
 | Caddy : échec d'obtention du certificat | DNS non propagé, ports 80/443 fermés | `dcp logs caddy`, vérifier DNS et `ufw` ; limites Let's Encrypt (essais : utiliser l'AC de test) |
 | 502 Bad Gateway | `php` arrêté ou démarrage en cours | `dcp ps`, `dcp logs php` |
 | Aucun email dans Mailpit | `worker` arrêté ou messages en échec | `dcp logs worker`, `messenger:failed:show` |
+| Commandes `pending_payment` non annulées après leur délai | `worker` arrêté, planning absent | `dcp exec php php bin/console debug:scheduler`, `dcp logs worker`, `app:orders:cancel-expired --dry-run` (§8.1) |
 | `dcpd run demo` : « DEMO_PASSWORD manquant » | Variable absente de `.env.prod.local` | La renseigner (12 caractères minimum), voir §9 |
 | Images introuvables / 403 à l'écriture | Volume `uploads` créé en root (déploiement antérieur) | `dcp run --rm --user root php chown -R www-data:www-data public/uploads public/media` |
 | Erreur 500 sans détail | Normal en prod (`APP_DEBUG=0`) | `dcp logs php` (JSON) et `var/log/admin_prod.log` dans le conteneur |

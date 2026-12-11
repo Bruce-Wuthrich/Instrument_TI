@@ -65,7 +65,7 @@ final class DonneesDeDemoTest extends KernelTestCase
 
         $em = $this->em();
         $commandes = $em->getRepository(Order::class)->findAll();
-        self::assertCount(6, $commandes, sprintf('Tirage %d : les 6 commandes de démo doivent être créées.', $tirage));
+        self::assertCount(7, $commandes, sprintf('Tirage %d : les 7 commandes de démo doivent être créées (dont une en attente déjà expirée).', $tirage));
         $statuts = array_map(static fn (Order $o) => $o->getStatus(), $commandes);
         self::assertContains(OrderStatus::Paid, $statuts);
         self::assertContains(OrderStatus::Shipped, $statuts);

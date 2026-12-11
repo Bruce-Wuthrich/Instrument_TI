@@ -10,6 +10,7 @@ use App\Payment\PaymentGatewayInterface;
 use App\Payment\PaymentResult;
 use App\Payment\PaymentStatus;
 use App\Workflow\BlockerMessageFactory;
+use App\Workflow\OrderGuardSubscriber;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Translation\TranslatableMessage;
@@ -65,6 +66,15 @@ class PaymentProcessor
                 if (!$this->orderProcessStateMachine->can($order, 'pay')) {
                     $messages = [];
                     foreach ($blockers as $blocker) {
+                        // Délai dépassé : un seul message, les éventuels blocages de stock n'ont plus d'intérêt.
+                        if (OrderGuardSubscriber::BLOCKER_PAYMENT_EXPIRED === $blocker->getCode()) {
+                            return new PaymentProcessingResult(
+                                PaymentStatus::Succeeded,
+                                applied: false,
+                                messages: [$this->blockerMessages->create($blocker)],
+                                expired: true,
+                            );
+                        }
                         $messages[] = $this->blockerMessages->create($blocker);
                     }
 

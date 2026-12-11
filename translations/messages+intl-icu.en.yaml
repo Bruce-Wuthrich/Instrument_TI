@@ -115,6 +115,8 @@ order:
     pay: "Pay"
     payment_unavailable: "Online payment is not available at the moment."
     back_to_account: "Back to my account"
+    pay_before: "To be paid before {date}"
+    payment_expired: "Payment deadline exceeded"
     status:
         cart: "Cart"
         pending_payment: "Awaiting payment"
@@ -129,6 +131,7 @@ order:
         product_missing: "“{name}” is no longer in the catalogue."
         product_unpublished: "“{name}” is no longer available for sale."
         out_of_stock: "Insufficient stock for “{name}” ({requested} requested, {available} available)."
+        payment_expired: "The payment deadline for this order has passed and it will be cancelled. You can place a new order."
 
 payment:
     title: "Secure payment (simulation)"
@@ -202,6 +205,14 @@ email:
         order_reference: 'Order reference:'
         payment_reference: ' (payment {reference})'
         shipping_soon: "We are preparing your order for shipment."
+    cancellation:
+        subject: "Your order has been cancelled"
+        heading: "Your order has been cancelled, {first_name}"
+        intro: "We did not receive your payment within {unit, select, hours {{count, plural, one {# hour} other {# hours}}} other {{count, plural, one {# minute} other {# minutes}}}}, so your order has been cancelled automatically."
+        order_reference: "Order reference:"
+        no_charge: "No amount has been charged."
+        reorder: "If you still want these items, you can place a new order from our catalogue:"
+        catalogue_link: "View the catalogue"
 
 rate_limit:
     title: "Too many requests"

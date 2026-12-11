@@ -236,12 +236,14 @@ Mapping Vich dans `config/packages/vich_uploader.yaml` :
 | `shippingAddress` | `Embedded(PostalAddress, columnPrefix: 'shipping_')` | non | **adresse de livraison copiée** au passage en caisse ; `Valid` |
 | `billingAddress` | `Embedded(PostalAddress, columnPrefix: 'billing_')` | non | **adresse de facturation copiée** (identique à la livraison si l'utilisateur coche « même adresse » : la copie est faite quand même) ; `Valid` |
 | `paymentReference` | `string(255)` | oui | identifiant de transaction de `PaymentGatewayInterface` ; **unique** `uniq_orders_payment_reference` |
-| `createdAt` | `datetime_immutable` | non | constructeur |
+| `createdAt` | `datetime_immutable` | non | constructeur ; **référence de l'échéance de paiement** (ADR 0007) : `createdAt` + `ORDER_PAYMENT_TTL` |
 | `updatedAt` | `datetime_immutable` | non | mis à jour à chaque transition (listener `workflow.order_process.entered`, étape 9) |
 | `paidAt` | `datetime_immutable` | oui | renseigné par le subscriber de la transition `pay` |
 
 Les deux adresses sont passées au **constructeur** de `Order` et n'ont **pas de setter** : elles font partie du snapshot de la commande.
 Pas de numéro de commande séquentiel public ; une référence lisible peut être dérivée de l'UUID à l'affichage.
+
+**Expiration des commandes en attente (ADR 0007)** : aucune colonne ni index ajouté. L'échéance se calcule sur `createdAt` (instant d'entrée en `pending_payment`, la place `cart` n'est jamais persistée) : une commande `pending_payment` est expirée quand `createdAt + ORDER_PAYMENT_TTL` (défaut `PT24H`) est passé. La requête de la tâche `app:orders:cancel-expired` filtre sur `status = 'pending_payment'` (index `idx_orders_status`) et `createdAt <= :cutoff`, tri `createdAt`, limite 200. Aucune date ni motif d'annulation n'est stocké : la transition `cancel` est tracée par le workflow (journal `audit_trail`).
 
 ### 3.6 `PostalAddress` (embeddable, ADR 0004)
 

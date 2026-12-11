@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Workflow;
 
 use App\Entity\Order;
+use App\Service\Order\OrderPaymentDeadline;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Workflow\Event\EnteredEvent;
 use Symfony\Component\Workflow\Event\GuardEvent;
@@ -23,6 +24,13 @@ final class OrderGuardSubscriber
      * il est formaté par `PriceFormatter` à l'affichage, dans la langue courante (voir `BlockerMessageFactory`).
      */
     public const MAX_ORDER_TOTAL_IN_CENTS = 2_000_000_000;
+
+    /** Code du blocage `pay` d'une commande dont le délai de paiement est dépassé (ADR 0007). */
+    public const BLOCKER_PAYMENT_EXPIRED = 'order_payment_expired';
+
+    public function __construct(private readonly OrderPaymentDeadline $deadline)
+    {
+    }
 
     /** Passage en caisse : au moins une ligne et un total strictement positif. */
     #[AsEventListener(event: 'workflow.order_process.guard.checkout')]
@@ -44,13 +52,17 @@ final class OrderGuardSubscriber
         }
     }
 
-    /** Paiement : chaque produit doit exister, être publié et avoir un stock suffisant. */
+    /** Paiement : délai de paiement non dépassé ; chaque produit doit exister, être publié et avoir un stock suffisant. */
     #[AsEventListener(event: 'workflow.order_process.guard.pay')]
     public function guardPay(GuardEvent $event): void
     {
         $order = $event->getSubject();
         if (!$order instanceof Order) {
             return;
+        }
+
+        if ($this->deadline->isPassed($order)) {
+            $event->addTransitionBlocker(new TransitionBlocker('order.guard.payment_expired', self::BLOCKER_PAYMENT_EXPIRED));
         }
 
         foreach ($order->getItems() as $item) {
