@@ -4,6 +4,8 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 ## Point de reprise
 
+- **2026-12-10 21:25** — Branche `feature_16_i18n_suivi`. **Lot 1 du suivi i18n terminé, NON committé** (fiche `documentation-dev/2026-12-10_21-25_Suivi-i18n-lot1-deconnexion-CI-ADR.md`) : déconnexion en POST seulement (GET → 405, tests dans les 4 langues), CI avec `lint:translations` + `.github/scripts/check-translations.sh` (garder le bit exécutable au commit), ADR 0006 amendée (révision R1 à R12). `verificateur` OK (717 tests, PHPStan 0, CS-Fixer 0). Stack Docker arrêtée en fin de soirée (`docker compose down`, volumes conservés). **Demain matin** : relire et committer (message proposé dans la fiche), pousser, PR vers `main`, vérifier que la CI passe sur GitHub ; trancher la question des dates (R6, voir « À faire ») ; ensuite point 2 de la feuille de route (annulation automatique des commandes après 24 h, nouvelle branche depuis `main` à jour : `git checkout main && git pull`).
+- **2026-12-10** — Traduction (ADR 0006) committée par l'utilisateur (`81529db`, `e2b0768`, `9e54454`) et fusionnée dans `main` par la PR #3 (`7f42bd0`) ; CI verte sur la branche, la PR et `main`. **Prochaine étape à choisir** parmi « Plus tard » de `PLAN.md` (Stripe, production) et les « À faire » ci-dessous.
 - **2026-12-10 19:54** — Branche `feature_15_translate`. **Traduction (ADR 0006) terminée : lots 1 à 10 faits, lots 2 à 10 non committés** (9 fiches du 2026-12-10, dernière `19-54_Traduction-lot9-docs-et-lot10-verification.md`). `verificateur` final OK (708 tests). Reste à l'utilisateur : committer, relire les traductions en/es/nl, mettre éventuellement l'ADR à jour (écarts listés dans la fiche), puis PR vers `main`.
 - **2026-12-10 19:21** — Branche `feature_15_translate`. **Lots 2 à 8 de l'ADR 0006 terminés, non committés** (8 fiches du 2026-12-10, dernière `19-21_Traduction-lot7-tests-et-correctifs-audit.md`) : correctifs d'audit M1, B1, B3, test I5 ; tests i18n du lot 7 ; `src/Story/data/` exclu de l'autowiring (le conteneur ne compilait plus sans débogage). `verificateur` OK (708 tests). **Prochaine étape : lot 9 (docs, `redacteur-docs`)**, puis 10 (verificateur).
 - **2026-12-10 18:01** — Branche `feature_15_translate`. **Lot 8 (audit de sécurité i18n) fait** : 0 critique, 0 élevée, 1 moyenne (M1), 3 basses, 5 infos (fiche `2026-12-10_18-01_Traduction-lot8-audit-securite.md`). Lots 2 à 6 toujours non committés. **Lot 7 (tests i18n) pas encore fait.** Prochaine étape : corriger M1 (puis B1, B3) avec tests, lot 7, puis 9 (docs) et 10 (verificateur).
@@ -39,7 +41,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - [x] Rendre la base de test reproductible : script d'init MariaDB (`CREATE DATABASE app_test` + `GRANT` à `app`), aujourd'hui créée à la main en root — agent `devops` (fait à l'étape 13 : `docker/mariadb/init/01-base-de-test.sql`, exécuté seulement sur un volume neuf)
 - [x] `compose.yaml` force `APP_ENV=dev` dans le conteneur php : contourné dans `tests/bootstrap.php` (force `APP_ENV=test`) ; à revoir côté Docker — agent `devops` (fait à l'étape 13 : `APP_ENV` retiré de `compose.yaml`)
 - [x] Dépréciations LiipImagine : `twig.mode: lazy` (2026-12-03)
-- [ ] Extraire les textes des templates vers des clés de traduction (`|trans`) avant d'ajouter EN / ES / NL
+- [x] Extraire les textes des templates vers des clés de traduction (`|trans`) avant d'ajouter EN / ES / NL (ADR 0006, fusionné le 2026-12-10)
 - [ ] Test de la garde des en-têtes Live (`CartTest`) : appelle par réflexion une méthode privée de `LiveComponentSubscriber` ; à revoir si une montée de version d'UX le casse
 - [ ] Accessibilité du menu de catégories (sous-menus au survol en CSS seul, sans accès clavier ni tactile)
 - [x] Avant préproduction (audit étape 7) : `trusted_*`, `cookie_secure`, `APP_ENV=prod`/`APP_DEBUG=0`/`display_errors=Off`, HSTS, ni phpMyAdmin ni Mailpit publics, `--no-dev` vérifié — clos à l'étape 13 (audit avant préproduction, 2026-12-08)
@@ -58,7 +60,8 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - [ ] Audit étape 10, Stripe (M3) : confirmer uniquement par webhook signé (composant Webhook), vérifier montant et devise, idempotence par identifiant d'événement, retirer `$issue` de `PaymentGatewayInterface::confirm()`
 - [ ] Préproduction, à vérifier sur le VPS (quand il existera) : Let's Encrypt, IP cliente réelle derrière Caddy, absence d'IPv6 (`curl -6`), durcissement SSH (`sshd -T`), sauvegardes `age` et restauration, cookie `Secure`, email via le worker et Mailpit par tunnel SSH, `trusted_hosts` avec un vrai certificat — suivre `docs/devops/vps-preprod.md`
 - [x] CI GitHub Actions verte (run `48089365596`, commit `d54a32a`, 2026-12-08), après correction de la limite d'upload. L'API publique donne l'état des étapes, pas les journaux (installer `gh` et `gh auth login` pour les lire)
-- [ ] CI : ajouter `lint:translations` et `debug:translation --only-missing` par domaine (`messages`) pour fr/en/es/nl (ADR 0006, Conséquences) — agent `devops`
+- [x] CI : ajouter `lint:translations` et `debug:translation --only-missing` par domaine pour fr/en/es/nl (fait le 2026-12-10 : `.github/scripts/check-translations.sh`, exclusion `validation.admin.*`)
+- [ ] Dates (ADR 0006, R6) : passer à `format_date` / `format_datetime` selon la langue, ou garder `d/m/Y` partout et retirer `twig/intl-extra` — à trancher par l'utilisateur
 - [ ] Revue périodique des SHA des actions GitHub et des images de base (pas de Dependabot, décision du 2026-12-03)
 - [ ] Tests : `php bin/phpunit` (le fichier `bin/phpunit` n'est pas exécutable) ; ne jamais lancer deux suites en parallèle (base `app_test` partagée)
 
@@ -90,6 +93,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 - Préproduction (réponses de l'utilisateur, 2026-12-08) : pas encore de VPS, donc on prépare seulement (CI, config de prod, `docs/devops/vps-preprod.md`) ; déploiement par Docker Compose de prod (`compose.prod.yaml` : nginx, php-fpm `APP_ENV=prod`, MariaDB ; ni phpMyAdmin ni Mailpit publics) ; emails capturés par un Mailpit privé (accès par tunnel SSH) ; c'est l'utilisateur qui lance les commandes sur le serveur, Claude ne s'y connecte pas.
 - Préproduction (choix de Claude, à confirmer par l'utilisateur, 2026-12-08) : `basic_auth` Caddy optionnel et désactivé par défaut (pour ne pas gêner la démonstration aux évaluateurs) ; publication en IPv4 seul tant que l'IPv6 n'est pas configuré dans Docker.
 - Internationalisation (ADR 0006, acceptée le 2026-12-09, choix de l'utilisateur) : fr (référence, par défaut), en, es, nl ; routes publiques localisées (préfixe par langue + chemins traduits, ex. `/en/cart`, `/es/carrito`, table au §2 de l'ADR), `_route` canonique, `access_control` par nom de route, `/admin` en français sans préfixe, `/` → 302 selon Accept-Language, anciennes URL en 404 ; YAML ICU à clés abstraites ; français conservé sur `Product` et `Category` + entités `ProductTranslation` et `CategoryTranslation` (en, es, nl ; slug de catégorie traduit, 301 vers le slug canonique ; pas de slug produit) avec repli sur le français ; back-office à onglets fixes par langue (tout ou rien, `touch()` pour le verrou optimiste) ; `orders.locale`, instantané `OrderItem` dans la langue de la commande ; email rendu avec la locale de la commande ; prix au format de chaque langue en calcul entier ; paramètres de requête et `{issue}` non traduits ; altText en français seulement ; langue préférée sur `User` reportée ; traductions rédigées par Claude, relues par l'utilisateur.
+- ADR 0006 amendée le 2026-12-10 (section « Révision », R1 à R12) : `access_control` par expression de préfixe sur le nom de route (non ancrée : aucune route publique ne doit porter les préfixes `app_account`, `app_checkout`, `app_order_`, `app_fake_payment`) ; déconnexion en POST + CSRF (GET → 405) ; `number_format()` sur un entier accepté (exact sous 2^53, montants plafonnés) ; messages du back-office en clés `validation.admin.*`, domaine `validators`, fr seul ; vérification des traductions dans la CI.
 - Journal : un seul fichier, `JOURNAL.md` (minuscules) ; doublon `JOURNAL.MD` supprimé par l'utilisateur. Claude ne lit ni ne modifie le journal (2026-12-08).
 
 - Traduction (choix de l'utilisateur, 2026-12-10) : les messages du back-office (`validation.admin.*`) restent en français seulement, dans un domaine / fichier dédié, exclus du test de parité des traductions publiques ; le plafond de commande (20 M€) est passé en paramètre ICU au lot 3 et formaté selon la langue, sans montant en dur dans le message, avec une seule source de vérité (`OrderGuardSubscriber::MAX_ORDER_TOTAL_IN_CENTS`).
@@ -100,9 +104,11 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 - Descriptions de catégories (choix de l'utilisateur, 2026-12-10) : ajouter des descriptions françaises aux 16 catégories de démo, pour que les 4 langues soient équivalentes.
 
+- Suite après la traduction (choix de l'utilisateur, 2026-12-10), dans cet ordre, **une branche et une PR par fonctionnalité** (ne pas mélanger) : 1) suivi i18n sur une même branche : vérification des traductions dans la CI, déconnexion en POST seulement (CSRF + tests), ADR 0006 mise à jour selon le code final ; 2) annulation automatique des commandes `pending_payment` après 24 h (branche séparée) ; 3) mot de passe oublié ; 4) modification du profil client ; 5) Stripe en dernier, branche dédiée.
+
 ## Points ouverts
 
-- Écarts ADR 0006 ↔ code (2026-12-10, non corrigés) : `access_control` par préfixes (ADR à mettre à jour) ; `app_logout` sans restriction à POST ; `PriceFormatter` passe un `int` à `number_format` (float implicite, exact ici) ; `translations/admin/` dans le domaine `validators`.
+- Écarts ADR 0006 ↔ code : clos le 2026-12-10 par la révision R1 à R12 de l'ADR (sauf R6, dates, en « À faire »).
 - Audit lot 8 (2026-12-10) : M1, B1, B3 corrigés et I5 testé (2026-12-10 19:21). Reste **B2** : motif de passerelle utilisé comme clé ICU (`PaymentProcessor.php:47`) → liste blanche de clés, avec Stripe (M3).
 - Traductions du catalogue de démo à relire par l'utilisateur : slugs (`violin`/`violin`/`viool`, `violonchelo`…), vocabulaire (nl « kam », « stekel »), « Écaille » → tortoiseshell / carey / schildpad (matériau CITES).
 
@@ -112,7 +118,7 @@ Mémoire partagée et versionnée : décisions, préférences, points ouverts. �
 
 - Le conteneur php n'a pas `ps` : pour savoir si une suite PHPUnit tourne, utiliser `docker compose top php` depuis l'hôte.
 
-- CI traduction : `debug:translation --only-missing` à lancer par domaine (`messages`, `validators`) ; même ainsi, en/es/nl signalent les 21 clés `validation.admin.*` (fr seulement, voulu) et 8 clés EasyAdmin du vendor manquent sans filtre. La CI ne lance pas cette commande aujourd'hui.
+- CI traduction : `debug:translation --only-missing` rend 0 (complet) ou 65 (clés manquantes) ; le script de la CI filtre les clés `validation.admin.*` (fr seulement, voulu) et n'interroge que `messages` et `validators` (les clés EasyAdmin du vendor ne sont donc pas vérifiées).
 - Traductions en/es/nl rédigées par Claude, à relire par l'utilisateur : vouvoiement (es « usted », nl « u »), « Banco Ficticio » / « Nepbank », « Vioolbouwer », « lutería », « Novedades ».
 
 - Cohérence en mémoire : `Category::setParent()` n'ajoute pas l'enfant à `parent.children` (`new Product(...)` ne s'ajoute plus à `category.products`) ; sans effet sur EasyAdmin, dont les validateurs relisent les collections en base (étape 11).

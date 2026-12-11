@@ -254,4 +254,16 @@ alias upgp='docker compose exec php bash'
   - je demande a claude de verifier si tout le projets est bien pas d erreur 
   - je lance l etapes lots 2 
   - je lance lot 3 avec mes deux decisions
-  -
+  - je lance lot 4 avec mes choix
+  - je lance lot 5 pour le back office avec les onglets de traduction
+  - je lance lot 6 pour les donnees de demo
+  - je lance lot 7 pour les tests
+  - je lance lot 8 pour l audit securite
+  - je lance lot 9 pour la documentation
+  - je lance lot 10 pour la verification finale
+  - je demande a hermes de relire les traductions en es et nl
+  - hermes corrige les traductions et le vocabulaire de lutherie
+  - je choisi imitation ecaille pour l archet de 2010
+  - tout les tests passe 708 tests
+  - je commit et je push
+  - il reste a faire la pull request vers main

@@ -7,6 +7,7 @@ namespace App\Tests\Controller;
 use App\Entity\User;
 use App\Factory\UserFactory;
 use App\Repository\UserRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
@@ -300,6 +301,56 @@ final class SecurityTest extends WebTestCase
         $client->followRedirect();
 
         self::assertSelectorTextContains('.flash-error', 'Trop de tentatives');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function cheminsDeDeconnexion(): iterable
+    {
+        yield 'fr' => ['/fr/deconnexion'];
+        yield 'en' => ['/en/logout'];
+        yield 'es' => ['/es/cerrar-sesion'];
+        yield 'nl' => ['/nl/uitloggen'];
+    }
+
+    #[DataProvider('cheminsDeDeconnexion')]
+    public function testDeconnexionEnGetRefusee405EtResteConnecte(string $chemin): void
+    {
+        $client = $this->creerClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $client->request('GET', $chemin);
+        self::assertResponseStatusCodeSame(405);
+
+        $client->request('GET', '/fr/compte');
+        self::assertResponseIsSuccessful();
+    }
+
+    #[DataProvider('cheminsDeDeconnexion')]
+    public function testDeconnexionEnPostSansJetonResteConnecte(string $chemin): void
+    {
+        $client = $this->creerClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $client->request('POST', $chemin);
+        self::assertResponseRedirects();
+
+        $client->request('GET', '/fr/compte');
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testDeconnexionEnAnglaisAvecJetonValide(): void
+    {
+        $client = $this->creerClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $client->request('GET', '/en');
+        $client->submitForm('Log out');
+        self::assertResponseRedirects('/en');
+
+        $client->request('GET', '/fr/compte');
+        self::assertResponseRedirects('/fr/connexion');
     }
 
     public function testDeconnexionRefuseeRedirigeAvecMessage(): void

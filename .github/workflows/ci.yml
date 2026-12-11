@@ -91,6 +91,14 @@ jobs:
       - name: Lint YAML
         run: php bin/console lint:yaml config/
 
+      # Syntaxe des catalogues fr / en / es / nl (ADR 0006)
+      - name: Lint des traductions
+        run: php bin/console lint:translations
+
+      # Clés manquantes par langue et par domaine ; exclut les clés voulues en français seul (validation.admin.*)
+      - name: Parité des traductions
+        run: .github/scripts/check-translations.sh
+
       - name: Workflow order_process (graphe vérifiable)
         run: |
           php bin/console workflow:dump order_process | tee /tmp/order_process.dot

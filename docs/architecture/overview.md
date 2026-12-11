@@ -215,7 +215,7 @@ Points notables :
 
 - `App\Catalogue\CategorySlugResolver::resolve($slug, $locale)` :
   1. slug traduit dans la langue de la page → page affichée (URL canonique) ;
-  2. slug français, la catégorie a une traduction dans cette langue → **301** vers le slug traduit (la chaîne de requête est conservée) ;
+  2. slug français, la catégorie a une traduction dans cette langue → **301** vers le slug traduit (seuls les paramètres du catalogue validés par `CatalogueQuery` sont conservés : `sort`, `rare`, `page`) ;
   3. slug français, pas de traduction → page affichée (repli) ;
   4. sinon → **404** (un slug d'une autre langue ne redirige pas).
 - Unicité : `category_translation` a des index uniques `(category_id, locale)` et `(locale, slug)` ; `App\Validator\UniqueLocalizedSlug` (contrainte de classe sur `Category`) refuse qu'un slug traduit reprenne le slug français d'une autre catégorie, et inversement.
