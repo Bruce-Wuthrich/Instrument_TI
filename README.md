@@ -46,6 +46,10 @@ Ces comptes et ce mot de passe sont **réservés au développement** : ne jamais
 
 Le lien « Mot de passe oublié ? » de la page de connexion envoie par e-mail un lien de réinitialisation valable 1 h (parcours détaillé dans [`docs/architecture/overview.md`](docs/architecture/overview.md), section 5.1). L'e-mail n'arrive que si le service `worker` tourne (`docker compose ps worker`) ; il est capturé dans Mailpit (http://localhost:8025). Après une modification du code : `docker compose restart worker`. Pour un compte de démo, le mot de passe peut aussi être changé en console : `docker compose exec php php bin/console app:user:password client@instruments.test`.
 
+#### Compte client (dev)
+
+Connecté, le client modifie son prénom, son nom et son e-mail sur `http://localhost:8000/fr/compte/profil`, et son mot de passe sur `http://localhost:8000/fr/compte/mot-de-passe`. Un changement d'e-mail ou de mot de passe déconnecte les autres sessions du compte et envoie un avis (à l'ancienne adresse pour un changement d'e-mail) : visible dans Mailpit si le service `worker` tourne. Parcours, limiteurs et règles : [`docs/architecture/overview.md`](docs/architecture/overview.md), section 5.2.
+
 Prérequis des tests (une seule fois) : la base `app_test` doit exister et l'utilisateur `app` doit y avoir tous les droits.
 
 #### Langues et traductions

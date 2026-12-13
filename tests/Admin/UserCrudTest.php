@@ -89,6 +89,41 @@ final class UserCrudTest extends AbstractAdminTestCase
         self::assertSame(1, $this->nombreDeDemandesDeReinitialisation());
     }
 
+    public function testLEmailEnregistreParLAdministrateurEstNormaliseEnBase(): void
+    {
+        $user = UserFactory::createOne(['email' => 'avant-norm@user.test']);
+        $page = $this->client->request('GET', $this->urlEdition($user));
+
+        $this->soumettre($page, 'User', ['email' => ' Apres.Norm@USER.Test ']);
+
+        self::assertResponseRedirects();
+        self::assertSame('apres.norm@user.test', $this->sql('SELECT email FROM user WHERE id = ?', [$user->getId()->toBinary()]));
+    }
+
+    public function testUnEmailEnCasseMixteSeulementNormaliseEtDejaPrisEstRefuse(): void
+    {
+        UserFactory::createOne(['email' => 'deja-pris@user.test']);
+        $user = UserFactory::createOne(['email' => 'libre-norm@user.test']);
+        $page = $this->client->request('GET', $this->urlEdition($user));
+
+        $this->soumettre($page, 'User', ['email' => 'Deja-Pris@USER.test']);
+
+        self::assertSame('libre-norm@user.test', $this->sql('SELECT email FROM user WHERE id = ?', [$user->getId()->toBinary()]));
+    }
+
+    public function testUnEmailBrutRenduEnMinusculesParLAdministrateurNInvalidePasLesDemandes(): void
+    {
+        $user = UserFactory::createOne(['email' => 'Brut-Reset@User.test']);
+        self::getContainer()->get(ResetPasswordHelperInterface::class)->generateResetToken($user);
+        $page = $this->client->request('GET', $this->urlEdition($user));
+
+        $this->soumettre($page, 'User', ['email' => 'brut-reset@user.test']);
+
+        self::assertResponseRedirects();
+        self::assertSame(1, $this->nombreDeDemandesDeReinitialisation(), 'Seule la casse change : ce n\'est pas un changement d\'adresse.');
+        self::assertSame('brut-reset@user.test', $this->sql('SELECT email FROM user WHERE id = ?', [$user->getId()->toBinary()]));
+    }
+
     public function testLeChangementDEmailAvecRetraitDuRoleAdminInvalideAussiLesDemandes(): void
     {
         $autre = UserFactory::new()->admin()->create(['email' => 'autre-admin@user.test']);

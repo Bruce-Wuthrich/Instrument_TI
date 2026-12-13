@@ -125,6 +125,20 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    /**
+     * Le hash n'est pas mis tel quel en session : seule son empreinte crc32c y figure. Le pare-feu sait la comparer
+     * (`ContextListener::hasUserChanged`), donc un changement de mot de passe invalide toujours les autres sessions.
+     *
+     * @return array<string, mixed>
+     */
+    public function __serialize(): array
+    {
+        $data = (array) $this;
+        $data["\0".self::class."\0password"] = hash('crc32c', $this->password);
+
+        return $data;
+    }
+
     /** Aucun mot de passe en clair n'est conservé : rien à effacer. */
     public function eraseCredentials(): void
     {

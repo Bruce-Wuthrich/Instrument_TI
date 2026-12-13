@@ -151,6 +151,8 @@ erDiagram
 | `lastName` | `string(100)` | non | **obligatoire** (Q4) : idem |
 | `createdAt` | `datetime_immutable` | non | constructeur |
 
+**Forme de l'e-mail (ADR 0009)** : l'e-mail est stocké normalisé (`App\Security\EmailNormalizer` : `mb_strtolower(trim())`) à l'inscription, à la modification du profil par le client, à la demande de réinitialisation et dans le back-office (`UserCrudController`). Un changement de casse seul n'est pas un changement. La contrainte `UniqueEntity` de l'inscription n'est pas utilisée sur le profil : `App\Validator\EmailAvailable` exclut le compte courant. La modification du profil n'ajoute aucune colonne ni migration.
+
 Relations : `orders` — `OneToMany(targetEntity: Order, mappedBy: 'customer')`, côté inverse, sans cascade.
 Implémente `UserInterface`, `PasswordAuthenticatedUserInterface` ; `getUserIdentifier()` = email. Repository avec `PasswordUpgraderInterface`.
 Pas de carnet d'adresses : les adresses sont saisies au passage en caisse et copiées dans la commande (ADR 0004).
@@ -253,6 +255,8 @@ Mapping Vich dans `config/packages/vich_uploader.yaml` :
 Les deux adresses sont passées au **constructeur** de `Order` et n'ont **pas de setter** : elles font partie du snapshot de la commande.
 Pas de numéro de commande séquentiel public ; une référence lisible peut être dérivée de l'UUID à l'affichage.
 
+**Adresse e-mail du client (ADR 0009)** : `Order` ne copie pas l'e-mail du client (ni les adresses `PostalAddress`). Les e-mails de commande (confirmation, annulation, annulation automatique) partent donc vers l'e-mail **courant** du compte, y compris après un changement d'adresse. Un instantané de l'e-mail dans `Order` serait une décision distincte.
+
 **Expiration des commandes en attente (ADR 0007)** : aucune colonne ni index ajouté. L'échéance se calcule sur `createdAt` (instant d'entrée en `pending_payment`, la place `cart` n'est jamais persistée) : une commande `pending_payment` est expirée quand `createdAt + ORDER_PAYMENT_TTL` (défaut `PT24H`) est passé. La requête de la tâche `app:orders:cancel-expired` filtre sur `status = 'pending_payment'` (index `idx_orders_status`) et `createdAt <= :cutoff`, tri `createdAt`, limite 200. Aucune date ni motif d'annulation n'est stocké : la transition `cancel` est tracée par le workflow (journal `audit_trail`).
 
 ### 3.6 `PostalAddress` (embeddable, ADR 0004)
@@ -338,7 +342,7 @@ Demande de réinitialisation du mot de passe, gérée par `symfonycasts/reset-pa
 
 - Pas de setter ; constructeur `(User $user, \DateTimeInterface $expiresAt, string $selector, string $hashedToken)`.
 - Anti-rafale : 15 min minimum entre deux demandes pour un même compte (`throttle_limit: 900`, contrôlé par le bundle) ; ramasse-miettes des demandes expirées depuis plus d'une semaine (`enable_garbage_collection: true`).
-- `PasswordResetter` supprime **toutes** les demandes du compte après une réinitialisation réussie ; `app:user:password` et l'administrateur qui change l'email d'un compte (`UserCrudController`, même transaction) les suppriment aussi.
+- `PasswordResetter` supprime **toutes** les demandes du compte après une réinitialisation réussie ; `app:user:password`, l'administrateur qui change l'email d'un compte (`UserCrudController`, même transaction) et le client qui change son e-mail ou son mot de passe (`ProfileUpdater`, `PasswordChanger`, ADR 0009) les suppriment aussi.
 - **Exception assumée** à la règle `RESTRICT` (ADR 0002) : la demande disparaît avec son compte (`CASCADE`), comme les tables de traduction. Un compte avec commandes ne peut toujours pas être supprimé (§6).
 - Aucune relation inverse sur `User` (pas de collection `resetPasswordRequests`).
 

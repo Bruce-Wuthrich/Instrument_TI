@@ -14,6 +14,10 @@ validation:
     password_weak: 'Esta contraseña es demasiado débil: añada caracteres variados o alárguela.'
     password_compromised: 'Esta contraseña aparece en una filtración de datos conocida: elija otra.'
     password_mismatch: "Las dos contraseñas no son idénticas."
+    current_password_required: "La contraseña actual es obligatoria para cambiar la dirección de correo electrónico."
+    current_password_blank: "La contraseña actual es obligatoria."
+    current_password_invalid: "La contraseña actual es incorrecta."
+    password_same_as_current: "La nueva contraseña debe ser distinta de la contraseña actual."
     company_too_long: "La empresa no puede superar {limit} caracteres."
     street_required: "La calle es obligatoria."
     street_too_long: "La calle no puede superar {limit} caracteres."

@@ -161,6 +161,22 @@ account:
     total: "Total"
     detail: "Detalle"
     view: "Ver"
+    edit_profile: "Modificar mi perfil"
+    change_password: "Cambiar mi contraseña"
+
+profile:
+    title: "Modificar mi perfil"
+    back: "Volver a mi cuenta"
+    submit: "Guardar los cambios"
+    current_password_help: "Su contraseña actual solo es necesaria para cambiar su dirección de correo electrónico."
+    success: "Su perfil ha sido actualizado."
+    no_change: "No hay ningún cambio que guardar."
+
+password_change:
+    title: "Cambiar mi contraseña"
+    help: "Al menos 10 caracteres, con letras, números o símbolos variados. Debe ser distinta de su contraseña actual."
+    submit: "Cambiar la contraseña"
+    success: "Su contraseña ha sido modificada."
 
 security:
     login:
@@ -203,6 +219,7 @@ form:
     email: "Correo electrónico"
     password: "Contraseña"
     password_confirm: "Confirmar la contraseña"
+    current_password: "Contraseña actual"
     password_new: "Nueva contraseña"
     company: "Empresa (opcional)"
     street: "Calle y número"
@@ -243,6 +260,11 @@ email:
         intro: "La contraseña de su cuenta acaba de ser modificada."
         not_you: "Si no ha sido usted, realice inmediatamente una nueva solicitud de restablecimiento:"
         link_label: "Restablecer mi contraseña"
+    email_changed:
+        subject: "Su dirección de correo electrónico ha sido modificada"
+        heading: "Su dirección de correo electrónico ha sido modificada, {first_name}"
+        intro: "La dirección de correo electrónico de su cuenta acaba de ser sustituida: ya no recibirá nuestros mensajes en esta dirección."
+        not_you: "Si no ha sido usted, escríbanos inmediatamente a {support_email} (también puede responder a este correo)."
 
 rate_limit:
     title: "Demasiadas solicitudes"
