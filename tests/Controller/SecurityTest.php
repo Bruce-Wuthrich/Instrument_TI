@@ -132,6 +132,20 @@ final class SecurityTest extends WebTestCase
         self::assertResponseStatusCodeSame(422);
     }
 
+    /** Audit P3 : deux mots de passe vides donnent un 422, jamais une erreur 500 (`null` dans le DTO). */
+    public function testInscriptionMotsDePasseVidesRenvoie422(): void
+    {
+        $client = $this->creerClient();
+
+        $client->request('GET', '/fr/inscription');
+        $donnees = $this->donneesInscription();
+        $donnees['registration_form[plainPassword][first]'] = $donnees['registration_form[plainPassword][second]'] = '';
+        $client->submitForm('Créer mon compte', $donnees);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertNull(static::getContainer()->get(UserRepository::class)->findOneBy(['email' => 'camille@test.fr']));
+    }
+
     public function testCompteAnonymeRedirigeVersConnexion(): void
     {
         $client = $this->creerClient();

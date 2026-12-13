@@ -22,7 +22,7 @@ final class SecuriteI18nTest extends WebTestCase
     /** Routes `app_*` volontairement publiques : toute autre route applicative exige une connexion. */
     private const ROUTES_PUBLIQUES = [
         'app_root', 'app_home', 'app_catalogue', 'app_catalogue_category', 'app_product_show',
-        'app_cart', 'app_login', 'app_logout', 'app_register',
+        'app_cart', 'app_login', 'app_logout', 'app_register', 'app_forgot_password_request', 'app_forgot_password_check_email', 'app_reset_password',
     ];
 
     private function arbre(): void

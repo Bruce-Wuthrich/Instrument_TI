@@ -13,7 +13,12 @@
 	# les en-têtes Cookie et Authorization sont masqués par défaut).
 	log {
 		output stdout
-		format json
+		# Le jeton de réinitialisation du mot de passe (audit P2) est remplacé par *** dans l'URI et le Referer.
+		format filter {
+			wrap json
+			request>uri regexp "^(/[a-z]{2}/(?:reinitialiser-mot-de-passe|reset-password|restablecer-contrasena|wachtwoord-herstellen)/)[^/?]+" "${1}***"
+			request>headers>Referer regexp "^([^?#]*/[a-z]{2}/(?:reinitialiser-mot-de-passe|reset-password|restablecer-contrasena|wachtwoord-herstellen)/)[^/?#]+" "${1}***"
+		}
 	}
 
 	header {

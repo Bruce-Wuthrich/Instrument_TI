@@ -26,6 +26,9 @@ final class UserRegistration
      */
     public function register(RegistrationData $data): User
     {
+        // Garanti par la validation (NotBlank) : `plainPassword` n'est jamais nul ici.
+        \assert(null !== $data->plainPassword);
+
         $user = new User(mb_strtolower(trim($data->email)), trim($data->firstName), trim($data->lastName));
         $user->setRoles(['ROLE_USER']);
         $user->setPassword($this->passwordHasher->hashPassword($user, $data->plainPassword));

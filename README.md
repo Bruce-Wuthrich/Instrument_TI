@@ -42,6 +42,10 @@ Le rechargement vide la base et `public/uploads/products/`, puis crée : 16 cat�
 
 Ces comptes et ce mot de passe sont **réservés au développement** : ne jamais les charger en préproduction ni en production. Les images de démo sont générées par `fixtures/generate-images.php` (GD, sans téléchargement) et stockées dans `fixtures/images/` ; les fixtures les copient via Vich vers `public/uploads/products/`.
 
+#### Mot de passe oublié (dev)
+
+Le lien « Mot de passe oublié ? » de la page de connexion envoie par e-mail un lien de réinitialisation valable 1 h (parcours détaillé dans [`docs/architecture/overview.md`](docs/architecture/overview.md), section 5.1). L'e-mail n'arrive que si le service `worker` tourne (`docker compose ps worker`) ; il est capturé dans Mailpit (http://localhost:8025). Après une modification du code : `docker compose restart worker`. Pour un compte de démo, le mot de passe peut aussi être changé en console : `docker compose exec php php bin/console app:user:password client@instruments.test`.
+
 Prérequis des tests (une seule fois) : la base `app_test` doit exister et l'utilisateur `app` doit y avoir tous les droits.
 
 #### Langues et traductions

@@ -31,14 +31,18 @@ Configuration : `config/packages/*.yaml` (notamment `translation.yaml`, `workflo
 
 | Dossier | Contenu | Règle |
 |---------|---------|-------|
-| `Controller/` | Contrôleurs publics (`HomeController`, `CatalogueController`, `ProductController`, `CartController`, `CheckoutController`, `FakePaymentController`, `AccountController`, `SecurityController`, `RegistrationController`) ; `LocaleRootController` (`/`, redirection par langue) | Contrôleurs maigres : délèguent aux services |
+| `Controller/` | Contrôleurs publics (`HomeController`, `CatalogueController`, `ProductController`, `CartController`, `CheckoutController`, `FakePaymentController`, `AccountController`, `SecurityController`, `RegistrationController`, `ResetPasswordController`) ; `LocaleRootController` (`/`, redirection par langue) | Contrôleurs maigres : délèguent aux services |
 | `Controller/Admin/` | `DashboardController` et CRUD EasyAdmin (`Product`, `Category`, `Order`, `User`) ; `OrderTransitionController` (POST des transitions) ; `TranslationTabsErrorMappingTrait` (erreurs rattachées aux onglets de langue) | `#[IsGranted('ROLE_ADMIN')]` sur chaque contrôleur |
 | `I18n/` | `Locales` (source unique des langues), `AlternateUrlGenerator` (sélecteur de langue), `CurrentLocale`, `TranslatablePrice` | Langues et URL localisées (section 9) |
 | `Catalogue/` | `CategorySlugResolver`, `CategorySlugMatch` (résolution des slugs de catégorie traduits) | Appelé par `CatalogueController::category()` |
-| `EventListener/` | `LocaleFromPathListener` (langue du préfixe, pages d'erreur), `LoginTimingListener`, `LogoutRefusedListener`, `RegistrationRateLimitListener`, `PaymentRateLimitListener`, `FakePaymentSwitchListener` | Sécurité, limitation, langue |
+| `Log/` | `ResetPasswordTokenProcessor` (processeur Monolog : jeton de réinitialisation masqué dans tous les journaux) et `MaskedException` (copie masquée d'une exception, pour le journal) | Sécurité des journaux (ADR 0008, révision 3) |
+| `EventListener/` | `LocaleFromPathListener` (langue du préfixe, pages d'erreur), `LoginTimingListener`, `LogoutRefusedListener`, `RegistrationRateLimitListener`, `PaymentRateLimitListener`, `PasswordResetRateLimitListener`, `FakePaymentSwitchListener` | Sécurité, limitation, langue |
 | `Twig/Components/` | `CartCounterComponent`, `CartLiveComponent`, `AddToCartButtonComponent` (`#[AsLiveComponent]`) | Pas de `fetch()` manuel (CLAUDE.md §4.2) |
 | `Twig/` | Extensions Twig : `NavigationExtension`, `PriceExtension`, `CountryExtension`, `CatalogueTranslationExtension` (`localized_*`, `product_image_alt`), `LocaleSwitchExtension` (`locale_switch_url`, `supported_locales`, `locale_name`) | Formatage et contenu localisés |
 | `Service/` | `CartService` (session), `Checkout/` (`OrderPlacer`, `CheckoutSession`, exceptions), `Payment/` (`PaymentProcessor`, `OrderConfirmationMailer`), `Admin/OrderTransitionHandler`, `Admin/CatalogueTranslationSynchronizer`, `UserRegistration`, `PriceFormatter` | Logique métier |
+| `Service/Security/` | `PasswordResetRequester` (demande), `PasswordResetter` (réinitialisation), `PasswordResetMailer`, `PasswordChangedMailer`, exceptions `InvalidPasswordResetLinkException` et `PasswordResetThrottledException` | Mot de passe oublié (ADR 0008) |
+| `Message/`, `MessageHandler/` | `PasswordResetRequested` (message `async`) et `PasswordResetRequestedHandler` (génère le jeton et envoie l'e-mail de façon synchrone, côté worker) | Traitement asynchrone (ADR 0008, §3) |
+| `Routing/` | `PublicUrlGenerator` : URL absolues fondées sur `DEFAULT_URI`, indépendantes de l'en-tête `Host` | Liens des e-mails |
 | `Service/Order/` | `OrderPaymentDeadline` (échéance, TTL), `ExpiredOrderCanceller` (annulation par lot), `ExpiredOrdersReport`, `OrderCancellationMailer` (e-mail d'annulation), `OrderEmailContextFactory` (lignes et total formatés, partagés avec la confirmation) | Expiration des commandes (ADR 0007) |
 | `Command/` | `CancelExpiredOrdersCommand` (`app:orders:cancel-expired`) : délègue à `ExpiredOrderCanceller` | Console ; aucune logique |
 | `Scheduler/` | `MainSchedule` (`#[AsSchedule('default')]`) : `app:orders:cancel-expired` toutes les 15 minutes | Planification (ADR 0007) |
@@ -46,13 +50,13 @@ Configuration : `config/packages/*.yaml` (notamment `translation.yaml`, `workflo
 | `Workflow/` | `OrderStatusMarkingStore`, `OrderGuardSubscriber` (gardes `checkout`, `pay` ; `touch()` à chaque transition), `BlockerMessageFactory` | Machine à états (ADR 0005) |
 | `EventSubscriber/` | `OrderPaidSubscriber` (`workflow.order_process.completed.pay`) | Stock, date de paiement |
 | `Security/Voter/` | `OrderVoter` (`ORDER_VIEW`, `ORDER_PAY`) | Propriété de la commande |
-| `Entity/` | `User`, `Category`, `CategoryTranslation`, `Product`, `ProductTranslation`, `ProductImage`, `Order`, `OrderItem`, `Embeddable/PostalAddress` | Modèle (voir `database-schema.md`) |
+| `Entity/` | `User`, `Category`, `CategoryTranslation`, `Product`, `ProductTranslation`, `ProductImage`, `Order`, `OrderItem`, `ResetPasswordRequest`, `Embeddable/PostalAddress` | Modèle (voir `database-schema.md`) |
 | `Enum/` | `OrderStatus` (BackedEnum des états), `ProductSort` (`TranslatableInterface`) | — |
 | `Repository/` | Repositories Doctrine | Requêtes complexes hors contrôleurs |
-| `Dto/` | `CartLine`, `CatalogueQuery`, `ProductPage`, `RegistrationData`, `Checkout/CheckoutData`, `Checkout/AddressData` | Entrées validées |
+| `Dto/` | `CartLine`, `CatalogueQuery`, `ProductPage`, `RegistrationData`, `ForgotPasswordData`, `ResetPasswordData`, `Checkout/CheckoutData`, `Checkout/AddressData` | Entrées validées |
 | `Form/` | `CheckoutType`, `PostalAddressType`, `RegistrationFormType`, `Admin/ProductImageType`, `Admin/ProductTranslationFormType`, `Admin/CategoryTranslationFormType`, `Admin/Model/` (objets de saisie des onglets) | Formulaires |
 | `Service/Admin/` | `OrderTransitionHandler`, `CatalogueTranslationSynchronizer` | Back-office |
-| `Validator/` | `CategoryDepth`, `LeafCategory` (contraintes de catégorie), `UniqueLocalizedSlug` (unicité des slugs français et traduits) | — |
+| `Validator/` | `CategoryDepth`, `LeafCategory` (contraintes de catégorie), `UniqueLocalizedSlug` (unicité des slugs français et traduits), `StrongPassword` (règles du mot de passe, à l'inscription et à la réinitialisation) | — |
 | `Factory/`, `Story/`, `DataFixtures/` | Données de démonstration (DEV uniquement) | Voir section 11 |
 
 ## 4. Modèle de données (résumé)
@@ -85,6 +89,31 @@ flowchart LR
 - Le compte est obligatoire pour commander (pas de commande invité, Q1).
 - `CheckoutController::checkout` compare l'empreinte du panier (`CartService::fingerprint()`) à celle soumise : un panier modifié entre-temps est refusé, et une double soumission renvoie vers la commande déjà créée (`CheckoutSession`).
 - La langue du panier n'est jamais enregistrée : changer de langue en cours d'achat ne perd rien. La langue de la commande est celle de la requête de passage en caisse (section 9.6).
+
+### 5.1 Mot de passe oublié (ADR 0008)
+
+Pages publiques, sans préfixe protégé par `access_control` ; réponses en `Cache-Control: no-store`. Chemins par langue (`ResetPasswordController`) :
+
+| Page (nom de route) | fr | en | es | nl |
+|---------------------|----|----|----|----|
+| Demande (`app_forgot_password_request`) | `/fr/mot-de-passe-oublie` | `/en/forgot-password` | `/es/contrasena-olvidada` | `/nl/wachtwoord-vergeten` |
+| E-mail envoyé (`app_forgot_password_check_email`) | `/fr/mot-de-passe-oublie/email-envoye` | `/en/forgot-password/check-email` | `/es/contrasena-olvidada/correo-enviado` | `/nl/wachtwoord-vergeten/email-verzonden` |
+| Nouveau mot de passe (`app_reset_password`) | `/fr/reinitialiser-mot-de-passe/{token}` | `/en/reset-password/{token}` | `/es/restablecer-contrasena/{token}` | `/nl/wachtwoord-herstellen/{token}` |
+
+Un utilisateur déjà connecté est renvoyé vers l'accueil. Le lien « Mot de passe oublié ? » figure sur la page de connexion.
+
+1. **Demande** : le POST est limité par IP (`password_reset_ip`, 5 par 15 min). Après validation, `PasswordResetRequester` applique le limiteur par adresse (`password_reset_email`, 3 par heure, clé HMAC de l'adresse normalisée), puis envoie `App\Message\PasswordResetRequested` (adresse, langue). La réponse est **toujours** la même redirection vers la page « e-mail envoyé », que le compte existe ou non.
+2. **Worker** : `PasswordResetRequestedHandler` traite le message (transport `async`, `sync` en test). Compte inconnu, ou demande à moins de 15 min de la précédente : rien n'est envoyé (aucune trace visible pour le client). Sinon, un jeton est généré et `PasswordResetMailer` envoie le lien, dans la langue de la demande, **directement par le transport du mailer** (pas de `SendEmailMessage` : le jeton n'est jamais écrit dans `messenger_messages`). Si l'envoi échoue, la demande créée est supprimée puis l'erreur est relancée, et Messenger réessaie le message `PasswordResetRequested` (nouveau jeton à chaque tentative).
+3. **Lien** : le GET avec jeton stocke le jeton en session puis redirige (302) vers la même URL sans jeton, avec `Referrer-Policy: no-referrer` : le jeton quitte la barre d'adresse et n'est jamais transmis en `Referer`. Jeton absent, mal formé, expiré, déjà utilisé ou utilisateur supprimé : message unique `security.reset_password.invalid_link`, puis retour à la demande. Le GET est limité par IP (`password_reset_link`, 30 par 15 min).
+4. **Nouveau mot de passe** : le POST est limité par IP (`password_reset_submit`, 10 par 15 min). `PasswordResetter` valide le jeton, puis, dans une transaction, consomme la demande par un `DELETE` conditionnel (`ResetPasswordRequestRepository::claim()` : même sélecteur, même compte, non expirée ; verrou de ligne), enregistre le nouveau hash (règles `StrongPassword`, identiques à l'inscription) et supprime **toutes** les demandes du compte. De deux soumissions simultanées du même jeton, une seule aboutit ; l'autre reçoit le message « lien invalide ou expiré ». Après le commit, l'e-mail « mot de passe modifié » part (un échec est journalisé sans annuler la réinitialisation). Aucune connexion automatique : redirection vers la page de connexion. Le changement de hash déconnecte les autres sessions ouvertes sur ce compte.
+
+Autres règles :
+
+- Les administrateurs utilisent le même parcours.
+- Une demande en cours est aussi supprimée par `app:user:password <email>` (commande de secours, saisie masquée, minimum 10 caractères) et quand un administrateur change l'e-mail d'un compte dans le back-office (même transaction).
+- Les e-mails sont rendus avec la langue de la demande, ne contiennent que des valeurs scalaires, et leurs liens sont absolus, fondés sur `DEFAULT_URI` (`PublicUrlGenerator`).
+- Durées : lien valable 1 h ; 15 min minimum entre deux demandes d'un même compte ; demandes expirées purgées après une semaine (`config/packages/reset_password.yaml`).
+- En dev, les e-mails n'arrivent dans Mailpit que si le service `worker` tourne (voir [`../devops/docker-setup.md`](../devops/docker-setup.md) §3.1).
 
 ## 6. Workflow `order_process`
 
@@ -259,12 +288,13 @@ Points notables :
 | Mots de passe | Hachage `auto` ; ≥ 10 caractères, `PasswordStrength` (MEDIUM), `NotCompromisedPassword` | `security.yaml`, `RegistrationData` |
 | Énumération | `LoginTimingListener` (temps de réponse égalisé) ; `UniqueEntity` conservé à l'inscription (risque accepté, pas de vérification d'e-mail) | `EventListener/` |
 | Anti force brute | `login_throttling` : 5 échecs par minute et par IP + identifiant | `security.yaml` |
-| Limitation | Inscription : 5 par heure et par IP (`sliding_window`) ; paiement factice et `POST /commande` (10 par minute) | `rate_limiter.yaml`, `EventListener/` |
+| Limitation | Inscription : 5 par heure et par IP (`sliding_window`) ; paiement factice et `POST /commande` (10 par minute) ; mot de passe oublié (4 limiteurs, section 5.1) | `rate_limiter.yaml`, `EventListener/` |
+| Mot de passe oublié | Jeton aléatoire ; en base, seuls le sélecteur et l'empreinte HMAC ; valable 1 h ; demandes supprimées après usage ; réponse identique pour toutes les adresses ; jeton hors de la barre d'adresse et des journaux (`***` dans nginx, Caddy et Monolog : `route_parameters.token`, `request_uri`, messages et exceptions) | `ResetPasswordController`, `PasswordResetter`, `App\Log\ResetPasswordTokenProcessor`, `docker/nginx/`, `docker/caddy/Caddyfile` |
 | CSRF | Connexion, déconnexion (`LogoutRefusedListener` pour le refus), formulaires Symfony, paiement factice et transitions admin (jetons par action) | contrôleurs, `security.yaml` |
 | Identifiants | UUID dans les URL publiques (`Requirement::UUID_V7` sur les commandes et le paiement) | routes |
 | Uploads | `Assert\Image` : 2 Mo max, JPEG/PNG/WebP ; nom régénéré (`SmartUniqueNamer`) ; fichiers dans `public/uploads/products/` servis par nginx | `ProductImage`, `vich_uploader.yaml` |
 | Intégrité | Montants en `int` ; `OrderItem` immuable ; verrous pessimistes au paiement ; verrou optimiste sur `Product` | entités, `PaymentProcessor` |
-| En-têtes HTTP | `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, CSP (appliquée, sans `script-src` strict) et CSP en Report-Only | `docker/nginx/default.conf` |
+| En-têtes HTTP | `X-Frame-Options`, `nosniff`, `Referrer-Policy` (`no-referrer` posé par Symfony sur la redirection qui retire le jeton de réinitialisation, sinon celle de nginx), `Permissions-Policy`, CSP (appliquée, sans `script-src` strict) et CSP en Report-Only | `docker/nginx/default.conf` |
 | Secrets | `APP_SECRET` et identifiants hors dépôt (`.env.local` ignoré par Git) | `.gitignore` |
 
 Points ouverts avant préproduction (voir `.claude/MEMORY.md`) : CSP avec nonces, certificat d'authenticité, passerelle Stripe (M3).

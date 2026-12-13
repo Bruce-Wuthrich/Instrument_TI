@@ -21,6 +21,10 @@ framework:
             Symfony\Component\Mailer\Messenger\SendEmailMessage: async
             Symfony\Component\Notifier\Message\ChatMessage: async
             Symfony\Component\Notifier\Message\SmsMessage: async
+            # Réinitialisation du mot de passe (ADR 0008) : traitée par le worker (anti-énumération par le temps de réponse).
+            # Le handler envoie l'email du lien directement par le transport du mailer (pas de SendEmailMessage) :
+            # une seule file, et le jeton n'est jamais sérialisé dans messenger_messages.
+            App\Message\PasswordResetRequested: async
 
             # Route your messages to the transports
             # 'App\Message\YourMessage': async
@@ -34,3 +38,4 @@ when@test:
                 sync: 'sync://'
             routing:
                 Symfony\Component\Mailer\Messenger\SendEmailMessage: sync
+                App\Message\PasswordResetRequested: sync

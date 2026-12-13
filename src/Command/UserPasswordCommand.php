@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Repository\ResetPasswordRequestRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\Argument;
@@ -27,6 +28,7 @@ final class UserPasswordCommand
         private readonly UserRepository $users,
         private readonly UserPasswordHasherInterface $hasher,
         private readonly EntityManagerInterface $em,
+        private readonly ResetPasswordRequestRepository $resetRequests,
     ) {
     }
 
@@ -61,8 +63,14 @@ final class UserPasswordCommand
             $plain = $io->askQuestion($question);
         }
 
-        $user->setPassword($this->hasher->hashPassword($user, $plain));
-        $this->em->flush();
+        // Le hash et la suppression des demandes de réinitialisation en cours (ADR 0008, §9) dans une même transaction :
+        // un lien déjà envoyé ne permet plus de changer le mot de passe fixé par l'opérateur.
+        $hash = $this->hasher->hashPassword($user, $plain);
+        $this->em->wrapInTransaction(function () use ($user, $hash): void {
+            $user->setPassword($hash);
+            $this->em->flush();
+            $this->resetRequests->removeRequests($user);
+        });
 
         if ($generate) {
             $io->success('Mot de passe mis à jour. Mot de passe généré (affiché une seule fois) :');
