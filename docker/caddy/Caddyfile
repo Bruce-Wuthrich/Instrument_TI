@@ -32,7 +32,11 @@
 	# évaluateurs). Hachage : docker run --rm caddy:2.11.9-alpine caddy hash-password
 	# (le hachage par défaut ci-dessous est celui d'une valeur inutilisable : il ne protège rien tant que
 	# la variable est vide, car le matcher est alors faux).
-	@demo_auth_active expression `"{$DEMO_BASIC_AUTH_USER:}" != ""`
+	# Le webhook Stripe (/webhook/stripe, ADR 0010) en est exclu : Stripe ne s'authentifie pas, la signature suffit.
+	@demo_auth_active {
+		expression `"{$DEMO_BASIC_AUTH_USER:}" != ""`
+		not path /webhook/stripe
+	}
 	basic_auth @demo_auth_active {
 		{$DEMO_BASIC_AUTH_USER:inactif} {$DEMO_BASIC_AUTH_HASH:$2a$14$Bb2Cz5L8sEScna7fUzVlxupyduLICKJRusD1mpLWA0yaSXJOfLPiK}
 	}

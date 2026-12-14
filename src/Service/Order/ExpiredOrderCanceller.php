@@ -6,6 +6,8 @@ namespace App\Service\Order;
 
 use App\Entity\Order;
 use App\Enum\OrderStatus;
+use App\Payment\PaymentGatewayRegistry;
+use App\Payment\PaymentProvider;
 use App\Repository\OrderRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -31,6 +33,7 @@ final class ExpiredOrderCanceller
         private readonly WorkflowInterface $orderProcessStateMachine,
         private readonly OrderPaymentDeadline $deadline,
         private readonly OrderCancellationMailer $mailer,
+        private readonly PaymentGatewayRegistry $gateways,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -89,6 +92,15 @@ final class ExpiredOrderCanceller
                 'createdAt' => $order->getCreatedAt()->format(\DATE_ATOM),
                 'expiresAt' => $this->deadline->expiresAt($order)->format(\DATE_ATOM),
             ]);
+
+            // Après le commit, au mieux : expire la session Stripe ouverte (jamais bloquant, jamais payable après l'annulation).
+            if (null !== $order->getStripeCheckoutSessionId()) {
+                try {
+                    $this->gateways->for(PaymentProvider::Stripe)->abandon($order);
+                } catch (\Throwable $e) {
+                    $this->logger->warning('Expiration de la session Stripe impossible après l\'annulation.', ['order' => $id->toRfc4122(), 'class' => $e::class]);
+                }
+            }
 
             // Après le commit : une erreur d'envoi n'annule pas l'annulation.
             try {

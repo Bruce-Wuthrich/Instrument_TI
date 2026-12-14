@@ -31,6 +31,12 @@ final class OrderPaymentDeadline
         $this->ttlInSeconds = self::toSeconds($ttl);
     }
 
+    /** Délai de paiement en secondes (nombre fixe, entre 300 et 604 800). */
+    public function ttlInSeconds(): int
+    {
+        return $this->ttlInSeconds;
+    }
+
     public function expiresAt(Order $order): \DateTimeImmutable
     {
         return $order->getCreatedAt()->setTimestamp($order->getCreatedAt()->getTimestamp() + $this->ttlInSeconds);

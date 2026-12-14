@@ -57,11 +57,22 @@
         <p class="flash flash-error" role="status">{{ 'order.payment_expired'|trans }}</p>
     {% endif %}
 
+    {% if paymentNotice == 'return' %}
+        <p class="flash flash-info" role="status">
+            {{ 'order.payment.confirming'|trans }}
+            <a href="{{ path('app_order_show', {id: order.id.toRfc4122}) }}">{{ 'order.payment.refresh'|trans }}</a>
+        </p>
+    {% elseif paymentNotice == 'cancelled' %}
+        <p class="flash flash-warning" role="status">{{ 'order.payment.not_completed'|trans }}</p>
+    {% endif %}
+
     {% if is_granted('ORDER_PAY', order) %}
-        {% if fake_payment_enabled %}
-            <p>
-                <a class="button" href="{{ path('app_fake_payment', {id: order.id.toRfc4122}) }}">{{ 'order.pay'|trans }}</a>
-            </p>
+        {% if payment_available.isAvailable %}
+            {# data-turbo="false" : Turbo Drive soumet en fetch() et ne peut pas suivre une redirection vers un autre domaine (Stripe). #}
+            <form method="post" action="{{ path('app_order_pay', {id: order.id.toRfc4122}) }}" data-turbo="false">
+                <input type="hidden" name="_token" value="{{ csrf_token('order_pay_' ~ order.id.toRfc4122) }}">
+                <button type="submit" class="button">{{ 'order.pay'|trans }}</button>
+            </form>
         {% else %}
             <p class="muted">{{ 'order.payment_unavailable'|trans }}</p>
         {% endif %}

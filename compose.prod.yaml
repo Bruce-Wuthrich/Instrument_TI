@@ -21,6 +21,12 @@ x-php-env: &php-env
   TRUSTED_HOSTS: ${TRUSTED_HOSTS:?TRUSTED_HOSTS manquant (regex, ex. ^preprod\.exemple\.fr$)}
   # Paiement factice (sandbox) : 1 pour la préproduction de démonstration, 0 pour le couper (routes /paiement/* en 404)
   APP_FAKE_PAYMENT_ENABLED: ${APP_FAKE_PAYMENT_ENABLED:-1}
+  # Passerelle de paiement (fake par défaut) et clés Stripe de TEST (les valeurs « FAUX » sont refusées par l'application)
+  APP_PAYMENT_GATEWAY: ${APP_PAYMENT_GATEWAY:-fake}
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_FAUX_non_configure}
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_FAUX_non_configure}
+  # Identifiant d'instance posé en métadonnée Stripe (vide : empreinte de DEFAULT_URI) ; distinct par environnement si le compte de test est partagé
+  APP_STRIPE_INSTANCE: ${APP_STRIPE_INSTANCE:-}
   # Durée de validité d'une commande en attente de paiement (intervalle ISO 8601, défaut PT24H)
   ORDER_PAYMENT_TTL: ${ORDER_PAYMENT_TTL:-PT24H}
 
@@ -96,7 +102,7 @@ services:
   worker:
     image: instruments_ti_preprod-php
     networks: [back]
-    command: ["php", "bin/console", "messenger:consume", "async", "scheduler_default", "--time-limit=3600", "--memory-limit=128M", "-vv"]
+    command: ["php", "bin/console", "messenger:consume", "async", "stripe_webhooks", "scheduler_default", "--time-limit=3600", "--memory-limit=128M", "-vv"]
     environment: *php-env
     # Durcissement : le worker n'écrit ni dans uploads/ ni dans media/ (la copie des images de commande se fait au
     # passage en caisse, côté web ; l'email d'annulation ne joint aucune image) : aucun de ces volumes n'est monté.

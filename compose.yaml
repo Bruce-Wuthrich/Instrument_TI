@@ -15,6 +15,10 @@ services:
     volumes:
       - .:/var/www/html:ro
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    # Réseau par défaut (php) + réseau « stripe » partagé avec stripe-cli seulement (webhooks de test, ADR 0010)
+    networks:
+      - default
+      - stripe
     depends_on:
       - php
     restart: unless-stopped
@@ -50,7 +54,7 @@ services:
         UID: ${UID:-1000}
         GID: ${GID:-1000}
     working_dir: /var/www/html
-    command: ["php", "bin/console", "messenger:consume", "async", "scheduler_default", "--time-limit=3600", "--memory-limit=128M", "-vv"]
+    command: ["php", "bin/console", "messenger:consume", "async", "stripe_webhooks", "scheduler_default", "--time-limit=3600", "--memory-limit=128M", "-vv"]
     volumes:
       - .:/var/www/html
       - composer_cache:/home/app/.composer/cache
@@ -64,6 +68,32 @@ services:
         condition: service_started
     # S'arrête volontairement après 1 h (fuites mémoire) : Docker le relance
     restart: unless-stopped
+
+  # Relais des webhooks Stripe (ADR 0010, mode TEST seulement). Profil « stripe » : JAMAIS démarré par défaut ni par le
+  # hook SessionStart. Usage : docker compose --profile stripe up -d stripe-cli, puis recopier le secret whsec_ affiché
+  # (docker compose logs stripe-cli) dans STRIPE_WEBHOOK_SECRET de .env.local et `docker compose restart php worker`.
+  # La clé secrète de TEST est lue dans un fichier DÉDIÉ non versionné (audit P7), pas dans .env.local : le CLI ne
+  # reçoit donc aucun autre secret. À créer à la main (facultatif tant que le profil n'est pas utilisé) :
+  #   printf 'STRIPE_SECRET_KEY=sk_test_...\n' > .env.stripe-cli.local && chmod 600 .env.stripe-cli.local
+  # Elle est passée au CLI par STRIPE_API_KEY : jamais en clair dans ce fichier ni dans la ligne de commande.
+  stripe-cli:
+    image: stripe/stripe-cli:v1.56.0
+    profiles: ["stripe"]
+    env_file:
+      - path: .env.stripe-cli.local
+        required: false
+    networks:
+      - stripe
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        case "$${STRIPE_SECRET_KEY:-}" in sk_test_*) ;; *) echo "STRIPE_SECRET_KEY (sk_test_...) absente ou non test dans .env.stripe-cli.local" >&2; exit 1 ;; esac;
+        STRIPE_API_KEY="$$STRIPE_SECRET_KEY" exec stripe listen
+        --forward-to http://nginx/webhook/stripe
+        --events checkout.session.completed,checkout.session.expired
+    depends_on:
+      - nginx
+    restart: "no"
 
   database:
     image: mariadb:11.4
@@ -103,6 +133,10 @@ services:
       - "127.0.0.1:8025:8025" # interface web
       - "127.0.0.1:1025:1025" # SMTP
     restart: unless-stopped
+
+# Réseau réservé au relais Stripe : stripe-cli n'atteint que nginx (pas php, ni la base)
+networks:
+  stripe:
 
 volumes:
   database_data:

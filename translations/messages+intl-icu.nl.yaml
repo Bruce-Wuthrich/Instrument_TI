@@ -117,6 +117,10 @@ order:
     back_to_account: "Terug naar mijn account"
     pay_before: "Te betalen vóór {date}"
     payment_expired: "Betalingstermijn overschreden"
+    payment:
+        confirming: "Betaling wacht op bevestiging… De pagina wordt bijgewerkt zodra de bank de betaling heeft bevestigd."
+        refresh: "Vernieuwen"
+        not_completed: "Betaling niet voltooid: u kunt het opnieuw proberen vóór de uiterste datum."
     status:
         cart: "Winkelwagen"
         pending_payment: "In afwachting van betaling"
@@ -146,6 +150,10 @@ payment:
     back_to_order: "Terug naar de bestelling"
     declined: 'Betaling geweigerd: onvoldoende saldo.'
     declined_generic: "Betaling geweigerd."
+    unavailable:
+        too_late: "Deze betaling is niet meer mogelijk: de resterende tijd is te kort."
+        amount_too_high: "Het bedrag van de bestelling overschrijdt de limiet voor online betalen."
+        provider: "De betaalservice is tijdelijk niet beschikbaar, probeer het zo meteen opnieuw."
     flash:
         invalid_token: "Ongeldig beveiligingstoken, probeer het opnieuw."
         not_pending: "Deze bestelling wacht niet meer op betaling."
@@ -247,6 +255,16 @@ email:
         no_charge: "Er is geen bedrag afgeschreven."
         reorder: "Wilt u deze artikelen nog steeds, dan kunt u een nieuwe bestelling plaatsen via onze catalogus:"
         catalogue_link: "Catalogus bekijken"
+    payment_refunded:
+        subject: "Uw betaling is terugbetaald"
+        heading: "Uw betaling is terugbetaald, {first_name}"
+        intro: "Uw betaling kon niet aan uw bestelling worden gekoppeld en is daarom volledig terugbetaald."
+        order_reference: "Bestelreferentie:"
+        reason: "{reason, select, expired {De betaaltermijn van de bestelling was verstreken.} order_cancelled {De bestelling was geannuleerd.} out_of_stock {Een artikel van de bestelling was niet meer in voldoende hoeveelheid beschikbaar.} already_paid {De bestelling was al betaald.} other {De betaling kwam niet overeen met de bestelling.}}"
+        amount: "Terugbetaald bedrag: {amount}"
+        full_refund: "Het afgeschreven bedrag is volledig terugbetaald."
+        bank_delay: "Afhankelijk van uw bank kan het enkele dagen duren voordat de terugbetaling op uw afschrift verschijnt."
+        signature: "Met vriendelijke groet, het team van de winkel."
     reset_password:
         subject: "Uw wachtwoord herstellen"
         heading: "Uw wachtwoord herstellen, {first_name}"

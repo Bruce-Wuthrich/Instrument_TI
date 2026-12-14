@@ -1,6 +1,6 @@
 # Schéma de la base de données
 
-> **Statut : conception validée (étape 4 de `PLAN.md`, 2026-12-03) et implémentée.** Migrations : `Version20261203095007` (schéma initial), `Version20261208104722` (colonne `product.version`, verrou optimiste) et `Version20261210115610` (tables `product_translation` et `category_translation`, colonne `orders.locale`, ADR 0006) et `Version20261213131917` (table `reset_password_request`, ADR 0008). Le schéma effectivement créé suit ce document ; en cas d'écart, la migration fait foi.
+> **Statut : conception validée (étape 4 de `PLAN.md`, 2026-12-03) et implémentée.** Migrations : `Version20261203095007` (schéma initial), `Version20261208104722` (colonne `product.version`, verrou optimiste) et `Version20261210115610` (tables `product_translation` et `category_translation`, colonne `orders.locale`, ADR 0006) et `Version20261213131917` (table `reset_password_request`, ADR 0008) et `Version20261213231559` (paiement Stripe : `orders.payment_provider`, `stripe_checkout_session_id`, `refund_reference` et table `stripe_processed_events`, ADR 0010). Le schéma effectivement créé suit ce document ; en cas d'écart, la migration fait foi.
 > Décisions associées : [ADR 0001](decisions/0001-structure-des-categories.md) (catégories), [ADR 0002](decisions/0002-conventions-du-modele-de-donnees.md) (conventions), [ADR 0003](decisions/0003-images-multiples-par-produit.md) (images), [ADR 0004](decisions/0004-adresses-snapshot-dans-la-commande.md) (adresses).
 
 Contexte : boutique factice de **violons et violoncelles** (instruments, dont pièces de collection, archets, cordes, étuis, accessoires) pour passionnés et collectionneurs. Stack : Doctrine ORM 3.8, DBAL 4.6, MariaDB 11.4, Symfony 7.4 LTS, VichUploader 3.0.
@@ -87,6 +87,9 @@ erDiagram
         char(3) currency
         varchar(5) locale "défaut fr, langue de la commande"
         varchar(255) payment_reference UK "nullable"
+        varchar(20) payment_provider "fake ou stripe, nullable"
+        varchar(255) stripe_checkout_session_id UK "nullable"
+        varchar(255) refund_reference "nullable"
         varchar shipping_xxx "PostalAddress (9 colonnes)"
         varchar billing_xxx "PostalAddress (9 colonnes)"
         datetime_immutable created_at
@@ -247,7 +250,10 @@ Mapping Vich dans `config/packages/vich_uploader.yaml` :
 | `locale` | `string(5)` | non | défaut `'fr'` ; langue de la commande (`fr`, `en`, `es`, `nl`) ; fixée au constructeur (`InvalidArgumentException` hors `Locales::SUPPORTED`), **sans setter** ; colonne ajoutée par `Version20261210115610` (les commandes existantes prennent `fr`) |
 | `shippingAddress` | `Embedded(PostalAddress, columnPrefix: 'shipping_')` | non | **adresse de livraison copiée** au passage en caisse ; `Valid` |
 | `billingAddress` | `Embedded(PostalAddress, columnPrefix: 'billing_')` | non | **adresse de facturation copiée** (identique à la livraison si l'utilisateur coche « même adresse » : la copie est faite quand même) ; `Valid` |
-| `paymentReference` | `string(255)` | oui | identifiant de transaction de `PaymentGatewayInterface` ; **unique** `uniq_orders_payment_reference` |
+| `paymentReference` | `string(255)` | oui | identifiant de transaction de la passerelle qui a encaissé (fictif `FAKE-…`, ou identifiant de l'intention de paiement `pi_…` avec Stripe) ; **unique** `uniq_orders_payment_reference` |
+| `paymentProvider` | `string(20)`, `enumType: PaymentProvider` | oui | passerelle ayant encaissé : `fake` ou `stripe` (`App\Payment\PaymentProvider`) ; nulle tant que la commande n'est pas payée ; colonne `payment_provider` ajoutée par la migration `Version20261213231559` (les commandes déjà payées reçoivent `fake`) ; sert à choisir la passerelle du remboursement |
+| `stripeCheckoutSessionId` | `string(255)` | oui | dernière session Stripe Checkout créée pour la commande (`cs_…`) ; **unique** `uniq_orders_stripe_checkout_session_id` (colonne `stripe_checkout_session_id`) ; renseignée au démarrage du paiement, expirée au mieux quand elle est remplacée ou quand le paiement aboutit |
+| `refundReference` | `string(255)` | oui | identifiant du remboursement Stripe (remboursement manuel du back-office ou automatique) ; colonne `refund_reference` ; posée par `Order::recordRefund()` juste avant la transition `refund` |
 | `createdAt` | `datetime_immutable` | non | constructeur ; **référence de l'échéance de paiement** (ADR 0007) : `createdAt` + `ORDER_PAYMENT_TTL` |
 | `updatedAt` | `datetime_immutable` | non | mis à jour à chaque transition (listener `workflow.order_process.entered`, étape 9) |
 | `paidAt` | `datetime_immutable` | oui | renseigné par le subscriber de la transition `pay` |
@@ -346,6 +352,40 @@ Demande de réinitialisation du mot de passe, gérée par `symfonycasts/reset-pa
 - **Exception assumée** à la règle `RESTRICT` (ADR 0002) : la demande disparaît avec son compte (`CASCADE`), comme les tables de traduction. Un compte avec commandes ne peut toujours pas être supprimé (§6).
 - Aucune relation inverse sur `User` (pas de collection `resetPasswordRequests`).
 
+### 3.11 `StripeProcessedEvent` (table `stripe_processed_events`) — ADR 0010
+
+Trace d'un événement Stripe traité : idempotence du webhook et suivi des remboursements automatiques. Créée par la migration `Version20261213231559` (la même que les colonnes de `orders`, §3.5). Aucune donnée personnelle : ni e-mail, ni adresse, ni corps de l'événement.
+
+| Colonne | Type | Null | Contraintes / remarques |
+|---------|------|------|-------------------------|
+| `id` | `BINARY(16)` (uuid v7) | non | PK |
+| `event_id` | `VARCHAR(255)` | non | identifiant Stripe de l'événement (`evt_…`) ; **unique** `uniq_stripe_processed_events_event_id` : un événement redélivré n'est jamais retraité |
+| `event_type` | `VARCHAR(100)` | non | type Stripe (`checkout.session.completed`, `checkout.session.expired`…) |
+| `order_id` | `BINARY(16)` (`ManyToOne(Order)`) | oui | FK `FK_FE4A06538D9F6D38` `ON DELETE RESTRICT` ; index `idx_stripe_processed_events_order` ; nul si la commande n'est pas de confiance (`ignored`, `manual_review` sans commande) |
+| `checkout_session_id` | `VARCHAR(255)` | oui | session Stripe (`cs_…`) |
+| `payment_intent_id` | `VARCHAR(255)` | oui | intention de paiement (`pi_…`) : cible d'un remboursement |
+| `outcome` | `VARCHAR(20)`, `enumType: StripeEventOutcome` | non | voir ci-dessous |
+| `refund_reason` | `VARCHAR(30)`, `enumType: AutoRefundReason` | oui | motif du remboursement automatique (ou de la revue manuelle) |
+| `refund_id` | `VARCHAR(255)` | oui | identifiant du remboursement Stripe, une fois créé |
+| `created_at`, `updated_at` | `DATETIME` | non | `updated_at` mis à jour à chaque changement d'issue |
+
+**États (`outcome`)** :
+
+| Valeur | Signification | Final |
+|--------|---------------|-------|
+| `applied` | paiement appliqué à la commande (stock décrémenté, e-mail de confirmation envoyé après commit) | oui |
+| `ignored` | événement sans effet : autre type (dont `checkout.session.expired`), mode production, autre instance, session non créée par l'application, session non payée | oui |
+| `refund_pending` | paiement encaissé mais non applicable : remboursement automatique à effectuer | non (repris par le worker et la tâche planifiée) |
+| `refunded` | remboursement automatique effectué (`refund_id` renseigné) ; e-mail « paiement remboursé » | oui |
+| `refund_failed` | Stripe a refusé le remboursement de façon définitive : traitement manuel dans le tableau de bord | oui |
+| `manual_review` | paiement sans commande de confiance (commande inconnue, UUID ou référence de session incohérents) : **jamais** remboursé automatiquement | oui |
+
+Motifs (`refund_reason`, `App\Enum\AutoRefundReason`) : `expired` (commande expirée), `order_cancelled`, `out_of_stock` (stock insuffisant), `already_paid` (commande déjà payée), `amount_mismatch` (montant ou devise différents), `order_not_found`.
+
+- `StripeEventOutcome::isFinal()` : tout état sauf `refund_pending` ; un événement final n'est jamais retraité.
+- `refund_pending` est réservé par une mise à jour conditionnelle (`updated_at`) avant reprise (`StripePendingRefundRetrier`, événements plus vieux de 30 min, 50 au plus par passage), ce qui évite un double remboursement ; la clé d'idempotence côté Stripe est `refund-{payment_intent}`.
+- Pas de suppression automatique : la table n'est jamais purgée par l'application.
+
 ## 4. `OrderStatus`
 
 `enum OrderStatus: string` :
@@ -384,6 +424,7 @@ Demande de réinitialisation du mot de passe, gérée par `symfonycasts/reset-pa
 | `product_translation.product_id` | `product.id` | `CASCADE` | une traduction n'existe pas sans son produit |
 | `category_translation.category_id` | `category.id` | `CASCADE` | une traduction n'existe pas sans sa catégorie |
 | `reset_password_request.user_id` | `user.id` | `CASCADE` | une demande de réinitialisation n'existe pas sans son compte (ADR 0008, §3.10) |
+| `stripe_processed_events.order_id` | `orders.id` | `RESTRICT` | un événement Stripe traité garde sa trace : une commande référencée ne peut pas être supprimée sans l'effacer d'abord (ADR 0010, §3.11). L'application ne supprime pas de commande |
 
 ## 7. Questions tranchées par l'utilisateur (2026-12-03)
 

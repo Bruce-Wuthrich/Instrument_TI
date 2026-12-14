@@ -1,0 +1,7 @@
+framework:
+    webhook:
+        routing:
+            # Webhook Stripe (ADR 0010) : route /webhook/stripe. Secret `whsec_…` de test dans .env.local (jamais ici).
+            stripe:
+                service: App\Webhook\StripeRequestParser
+                secret: '%env(STRIPE_WEBHOOK_SECRET)%'

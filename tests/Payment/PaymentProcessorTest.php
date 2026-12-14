@@ -9,8 +9,6 @@ use App\Entity\Product;
 use App\Enum\OrderStatus;
 use App\Factory\OrderFactory;
 use App\Factory\ProductFactory;
-use App\Payment\PaymentGatewayInterface;
-use App\Payment\PaymentResult;
 use App\Payment\PaymentStatus;
 use App\Service\Payment\PaymentProcessor;
 use Doctrine\ORM\EntityManagerInterface;
@@ -245,32 +243,13 @@ final class PaymentProcessorTest extends KernelTestCase
         self::assertEmailCount(0);
     }
 
-    public function testPasserelleSubstitueeEstUtilisee(): void
+    public function testReferenceDeLaPasserelleEstConservee(): void
     {
         [$order, $produit] = $this->commande(10, 1);
-        $fausse = new class implements PaymentGatewayInterface {
-            public function initiate(Order $order): string
-            {
-                return '/x';
-            }
 
-            public function confirm(Order $order, string $issue): PaymentResult
-            {
-                return PaymentResult::success('TEST-REF-1');
-            }
-        };
-        $base = self::getContainer()->get(PaymentProcessor::class);
-        $processeur = new PaymentProcessor(
-            $fausse,
-            $this->em(),
-            self::getContainer()->get('state_machine.order_process'),
-            (new \ReflectionProperty($base, 'confirmationMailer'))->getValue($base),
-            self::getContainer()->get(\App\Workflow\BlockerMessageFactory::class),
-        );
+        $this->processeur()->process($order, 'succes');
 
-        $processeur->process($order, 'peu importe');
-
-        self::assertSame('TEST-REF-1', $this->enBase($order, $produit)['reference'], 'La référence de la passerelle doit être conservée.');
+        self::assertMatchesRegularExpression('/^FAKE-[0-9A-F]{16}$/', (string) $this->enBase($order, $produit)['reference'], 'La référence de la passerelle doit être conservée.');
         self::assertEmailCount(1);
     }
 }

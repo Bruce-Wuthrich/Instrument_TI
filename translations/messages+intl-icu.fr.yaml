@@ -117,6 +117,10 @@ order:
     back_to_account: "Retour à mon compte"
     pay_before: "À payer avant le {date}"
     payment_expired: "Délai de paiement dépassé"
+    payment:
+        confirming: "Paiement en cours de confirmation… La page se mettra à jour une fois le paiement confirmé par la banque."
+        refresh: "Actualiser"
+        not_completed: "Paiement non finalisé : vous pouvez réessayer avant l'échéance."
     status:
         cart: "Panier"
         pending_payment: "En attente de paiement"
@@ -146,6 +150,10 @@ payment:
     back_to_order: "Retour à la commande"
     declined: 'Paiement refusé : fonds insuffisants.'
     declined_generic: "Paiement refusé."
+    unavailable:
+        too_late: "Ce paiement n'est plus possible : le délai est trop court."
+        amount_too_high: "Le montant de la commande dépasse la limite du paiement en ligne."
+        provider: "Le service de paiement est momentanément indisponible, veuillez réessayer dans un instant."
     flash:
         invalid_token: "Jeton de sécurité invalide, veuillez réessayer."
         not_pending: "Cette commande n'est plus en attente de paiement."
@@ -247,6 +255,16 @@ email:
         no_charge: "Aucun montant n'a été débité."
         reorder: "Si vous souhaitez toujours ces articles, vous pouvez repasser commande depuis notre catalogue :"
         catalogue_link: "Voir le catalogue"
+    payment_refunded:
+        subject: "Votre paiement a été remboursé"
+        heading: "Votre paiement a été remboursé, {first_name}"
+        intro: "Votre paiement n'a pas pu être appliqué à votre commande : il vous a donc été intégralement remboursé."
+        order_reference: "Référence de commande :"
+        reason: "{reason, select, expired {Le délai de paiement de la commande était dépassé.} order_cancelled {La commande avait été annulée.} out_of_stock {Un article de la commande n'était plus disponible en quantité suffisante.} already_paid {La commande avait déjà été payée.} other {Le paiement ne correspondait pas à la commande.}}"
+        amount: "Montant remboursé : {amount}"
+        full_refund: "Le montant débité vous a été intégralement remboursé."
+        bank_delay: "Selon votre banque, le remboursement peut mettre quelques jours à apparaître sur votre relevé."
+        signature: "Cordialement, l'équipe de la boutique."
     reset_password:
         subject: "Réinitialisation de votre mot de passe"
         heading: "Réinitialisation de votre mot de passe, {first_name}"

@@ -6,37 +6,42 @@ namespace App\Service\Payment;
 
 use App\Entity\Order;
 use App\Enum\OrderStatus;
-use App\Payment\PaymentGatewayInterface;
+use App\Payment\FakePaymentGateway;
+use App\Payment\PaymentFailureReason;
+use App\Payment\PaymentGatewayRegistry;
+use App\Payment\PaymentProvider;
 use App\Payment\PaymentResult;
 use App\Payment\PaymentStatus;
-use App\Workflow\BlockerMessageFactory;
-use App\Workflow\OrderGuardSubscriber;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Workflow\WorkflowInterface;
 
 /**
- * Applique l'issue d'un paiement à une commande (ADR 0005, étape 10).
+ * Chemin factice d'application d'une issue de paiement (ADR 0005, ADR 0010 §4).
  *
- * Succès : dans une transaction, verrou `PESSIMISTIC_WRITE` sur la commande puis sur ses produits
- * (ordre d'UUID croissant, pour éviter les interblocages), contrôle `can('pay')`, référence de
- * paiement, `apply('pay')`. Le stock et la date de paiement sont gérés par `OrderPaidSubscriber` ;
- * l'email part après le commit.
+ * Succès : transaction { verrous (commande puis produits), `PaymentApplier::apply()` } ; l'email part
+ * après le commit. Le chemin Stripe passe par le webhook signé, jamais par cette classe.
  */
 class PaymentProcessor
 {
     public function __construct(
-        private readonly PaymentGatewayInterface $gateway,
+        private readonly FakePaymentGateway $gateway,
+        private readonly PaymentGatewayRegistry $registry,
+        private readonly PaymentApplier $applier,
         private readonly EntityManagerInterface $entityManager,
         private readonly WorkflowInterface $orderProcessStateMachine,
         private readonly OrderConfirmationMailer $confirmationMailer,
-        private readonly BlockerMessageFactory $blockerMessages,
     ) {
     }
 
     public function process(Order $order, string $issue): PaymentProcessingResult
     {
+        // Défense en profondeur : avec Stripe actif, l'issue ne peut pas venir d'un client.
+        if (PaymentProvider::Fake !== $this->registry->activeProvider()) {
+            throw new \LogicException('Le traitement d\'une issue de paiement n\'est possible qu\'avec la passerelle factice.');
+        }
+
         $result = $this->gateway->confirm($order, $issue);
 
         return match ($result->status) {
@@ -47,7 +52,7 @@ class PaymentProcessor
                 PaymentStatus::Failed,
                 applied: false,
                 alreadyHandled: OrderStatus::PendingPayment !== $order->getStatus(),
-                messages: [new TranslatableMessage($result->reason ?? 'payment.declined_generic')],
+                messages: [new TranslatableMessage(($result->reason ?? PaymentFailureReason::DeclinedGeneric)->translationKey())],
             ),
         };
     }
@@ -56,35 +61,9 @@ class PaymentProcessor
     {
         try {
             $outcome = $this->entityManager->wrapInTransaction(function () use ($order, $result): PaymentProcessingResult {
-                $this->lock($order);
+                $this->applier->lockOrderAndProducts($order);
 
-                if (OrderStatus::PendingPayment !== $order->getStatus()) {
-                    return new PaymentProcessingResult(PaymentStatus::Succeeded, applied: false, alreadyHandled: true);
-                }
-
-                $blockers = $this->orderProcessStateMachine->buildTransitionBlockerList($order, 'pay');
-                if (!$this->orderProcessStateMachine->can($order, 'pay')) {
-                    $messages = [];
-                    foreach ($blockers as $blocker) {
-                        // Délai dépassé : un seul message, les éventuels blocages de stock n'ont plus d'intérêt.
-                        if (OrderGuardSubscriber::BLOCKER_PAYMENT_EXPIRED === $blocker->getCode()) {
-                            return new PaymentProcessingResult(
-                                PaymentStatus::Succeeded,
-                                applied: false,
-                                messages: [$this->blockerMessages->create($blocker)],
-                                expired: true,
-                            );
-                        }
-                        $messages[] = $this->blockerMessages->create($blocker);
-                    }
-
-                    return new PaymentProcessingResult(PaymentStatus::Succeeded, applied: false, messages: $messages);
-                }
-
-                $order->setPaymentReference($result->reference);
-                $this->orderProcessStateMachine->apply($order, 'pay');
-
-                return new PaymentProcessingResult(PaymentStatus::Succeeded, applied: true);
+                return $this->applier->apply($order, new PaymentCapture(PaymentProvider::Fake, (string) $result->reference));
             });
         } catch (\Throwable $e) {
             // Rollback : aucun email ne doit rester mémorisé pour une commande non encaissée.
@@ -112,24 +91,5 @@ class PaymentProcessor
 
             return new PaymentProcessingResult(PaymentStatus::Cancelled, applied: true);
         });
-    }
-
-    /** Verrouille la commande puis ses produits, relus à jour (statut et stock réels). */
-    private function lock(Order $order): void
-    {
-        $this->entityManager->refresh($order, LockMode::PESSIMISTIC_WRITE);
-
-        $products = [];
-        foreach ($order->getItems() as $item) {
-            $product = $item->getProduct();
-            if (null !== $product) {
-                $products[$product->getId()->toRfc4122()] = $product;
-            }
-        }
-        ksort($products);
-
-        foreach ($products as $product) {
-            $this->entityManager->refresh($product, LockMode::PESSIMISTIC_WRITE);
-        }
     }
 }

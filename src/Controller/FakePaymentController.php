@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\Order;
-use App\Enum\OrderStatus;
 use App\Payment\FakePaymentGateway;
 use App\Payment\PaymentStatus;
 use App\Security\Voter\OrderVoter;
-use App\Service\Order\OrderPaymentDeadline;
+use App\Service\Payment\NotPayableNotifier;
 use App\Service\Payment\PaymentProcessor;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -28,7 +27,7 @@ final class FakePaymentController extends AbstractController
     public function __construct(
         private readonly PaymentProcessor $processor,
         private readonly TranslatorInterface $translator,
-        private readonly OrderPaymentDeadline $deadline,
+        private readonly NotPayableNotifier $notPayable,
     ) {
     }
 
@@ -107,11 +106,7 @@ final class FakePaymentController extends AbstractController
 
     private function notPayable(Order $order): Response
     {
-        if (OrderStatus::PendingPayment === $order->getStatus() && $this->deadline->isPassed($order)) {
-            $this->addFlash('error', $this->translator->trans('order.guard.payment_expired'));
-        } else {
-            $this->addFlash('info', $this->translator->trans('payment.flash.not_pending'));
-        }
+        $this->notPayable->notify($order);
 
         return $this->redirectToRoute('app_order_show', ['id' => $order->getId()->toRfc4122()]);
     }

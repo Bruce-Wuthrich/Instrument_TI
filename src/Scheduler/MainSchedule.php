@@ -19,8 +19,9 @@ final class MainSchedule implements ScheduleProviderInterface
 {
     public function getSchedule(): Schedule
     {
-        return (new Schedule())->add(
-            RecurringMessage::every('15 minutes', new RunCommandMessage('app:orders:cancel-expired')),
-        );
+        return (new Schedule())
+            ->add(RecurringMessage::every('15 minutes', new RunCommandMessage('app:orders:cancel-expired')))
+            // Reprise des remboursements Stripe automatiques restés en attente (ADR 0010, révision 1).
+            ->add(RecurringMessage::every('15 minutes', new RunCommandMessage('app:stripe:retry-pending-refunds')));
     }
 }

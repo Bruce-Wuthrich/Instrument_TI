@@ -7,6 +7,8 @@ namespace App\Entity;
 use App\Entity\Embeddable\PostalAddress;
 use App\Enum\OrderStatus;
 use App\I18n\Locales;
+use App\Payment\PaymentProvider;
+use App\Payment\RefundStatus;
 use App\Repository\OrderRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -25,6 +27,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Table(name: 'orders')]
 #[ORM\Index(name: 'idx_orders_status', columns: ['status'])]
 #[ORM\UniqueConstraint(name: 'uniq_orders_payment_reference', columns: ['payment_reference'])]
+#[ORM\UniqueConstraint(name: 'uniq_orders_stripe_checkout_session_id', columns: ['stripe_checkout_session_id'])]
 class Order
 {
     #[ORM\Id]
@@ -65,6 +68,27 @@ class Order
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     private ?string $paymentReference = null;
+
+    /** Passerelle qui a encaissé le paiement (ADR 0010) ; nulle tant que la commande n'est pas payée. */
+    #[ORM\Column(type: Types::STRING, length: 20, nullable: true, enumType: PaymentProvider::class)]
+    private ?PaymentProvider $paymentProvider = null;
+
+    #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
+    private ?string $stripeCheckoutSessionId = null;
+
+    /** URL de la session Checkout attachée, réutilisée tant qu'elle reste valide (démarrages concurrents). */
+    #[ORM\Column(type: Types::STRING, length: 2048, nullable: true)]
+    private ?string $stripeCheckoutUrl = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $stripeCheckoutExpiresAt = null;
+
+    #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
+    private ?string $refundReference = null;
+
+    /** Statut du remboursement chez la passerelle ; `pending` / `requires_action` : en cours, la commande reste payée. */
+    #[ORM\Column(type: Types::STRING, length: 20, nullable: true, enumType: RefundStatus::class)]
+    private ?RefundStatus $refundStatus = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -159,9 +183,86 @@ class Order
         return $this->paymentReference;
     }
 
-    public function setPaymentReference(?string $paymentReference): static
+    public function getPaymentProvider(): ?PaymentProvider
     {
-        $this->paymentReference = $paymentReference;
+        return $this->paymentProvider;
+    }
+
+    public function getStripeCheckoutSessionId(): ?string
+    {
+        return $this->stripeCheckoutSessionId;
+    }
+
+    public function getStripeCheckoutUrl(): ?string
+    {
+        return $this->stripeCheckoutUrl;
+    }
+
+    public function getStripeCheckoutExpiresAt(): ?\DateTimeImmutable
+    {
+        return $this->stripeCheckoutExpiresAt;
+    }
+
+    /**
+     * URL de la session Checkout attachée si elle reste valide au moins `$minRemainingSeconds` après `$now`
+     * (commande toujours à payer), sinon null.
+     */
+    public function reusableStripeCheckoutUrl(\DateTimeImmutable $now, int $minRemainingSeconds): ?string
+    {
+        if (OrderStatus::PendingPayment !== $this->status || null === $this->stripeCheckoutSessionId
+            || null === $this->stripeCheckoutUrl || null === $this->stripeCheckoutExpiresAt) {
+            return null;
+        }
+
+        return $this->stripeCheckoutExpiresAt->getTimestamp() - $now->getTimestamp() >= $minRemainingSeconds ? $this->stripeCheckoutUrl : null;
+    }
+
+    public function getRefundReference(): ?string
+    {
+        return $this->refundReference;
+    }
+
+    public function getRefundStatus(): ?RefundStatus
+    {
+        return $this->refundStatus;
+    }
+
+    /**
+     * Enregistre le paiement encaissé (appelé juste avant la transition `pay`). Ne touche pas au statut.
+     * Avec Stripe, `$reference` est l'identifiant de l'intention de paiement (`pi_…`).
+     */
+    public function recordPayment(PaymentProvider $provider, string $reference, ?string $stripeCheckoutSessionId = null): static
+    {
+        $this->paymentProvider = $provider;
+        $this->paymentReference = $reference;
+        if (null !== $stripeCheckoutSessionId) {
+            $this->stripeCheckoutSessionId = $stripeCheckoutSessionId;
+        }
+        // Plus aucune session à réutiliser une fois la commande payée.
+        $this->stripeCheckoutUrl = null;
+        $this->stripeCheckoutExpiresAt = null;
+
+        return $this;
+    }
+
+    /** Mémorise la session Stripe Checkout faisant autorité pour la commande (son URL est réutilisée tant qu'elle est valide). */
+    public function attachStripeCheckoutSession(string $sessionId, ?string $url = null, ?\DateTimeImmutable $expiresAt = null): static
+    {
+        $this->stripeCheckoutSessionId = $sessionId;
+        $this->stripeCheckoutUrl = $url;
+        $this->stripeCheckoutExpiresAt = $expiresAt;
+
+        return $this;
+    }
+
+    /**
+     * Enregistre la référence et le statut du remboursement. Ne touche pas au statut de la commande : la transition
+     * `refund` n'est appliquée qu'avec `succeeded`.
+     */
+    public function recordRefund(string $reference, RefundStatus $status = RefundStatus::Succeeded): static
+    {
+        $this->refundReference = $reference;
+        $this->refundStatus = $status;
 
         return $this;
     }

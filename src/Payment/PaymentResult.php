@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Payment;
 
-/** Résultat typé renvoyé par une passerelle : succès (avec référence), échec (avec motif) ou abandon.
- * Le motif est une clé de traduction (domaine `messages`), affichée telle quelle si elle est inconnue (message d'une passerelle externe). */
+/** Résultat typé renvoyé par une passerelle : succès (avec référence), échec (avec motif de la liste blanche) ou abandon. */
 final readonly class PaymentResult
 {
     private function __construct(
         public PaymentStatus $status,
         public ?string $reference = null,
-        public ?string $reason = null,
+        public ?PaymentFailureReason $reason = null,
     ) {
     }
 
@@ -20,7 +19,7 @@ final readonly class PaymentResult
         return new self(PaymentStatus::Succeeded, reference: $reference);
     }
 
-    public static function failure(string $reason): self
+    public static function failure(PaymentFailureReason $reason): self
     {
         return new self(PaymentStatus::Failed, reason: $reason);
     }

@@ -22,8 +22,9 @@ Plateforme e-commerce **factice** (démonstrateur) de vente de violons et violon
 | EasyAdminBundle | 5 | Back-office `/admin` (français seul) |
 | symfony/workflow | `state_machine` | Cycle de vie de la commande (`order_process`) |
 | Foundry + DoctrineFixturesBundle | `--dev` | Factories et story de démonstration |
-| Messenger + Scheduler | transport `async` (e-mails), transport `scheduler_default` (`App\Scheduler\MainSchedule`, toutes les 15 min) | Consommés par le service `worker` (ADR 0007, section 6.1) |
+| Messenger + Scheduler | transport `async` (e-mails), transport `stripe_webhooks` (événements Stripe, ADR 0010), transport `scheduler_default` (`App\Scheduler\MainSchedule`, toutes les 15 min) | Consommés par le service `worker` (ADR 0007, section 6.1 ; ADR 0010, section 7.4) |
 | Mailpit | conteneur `mailer` | Capture des e-mails en dev |
+| Stripe (mode test, optionnel) | `stripe/stripe-php` ^23.1, `symfony/webhook` et `symfony/remote-event` 7.4 | Paiement Stripe Checkout et webhook signé, actifs avec `APP_PAYMENT_GATEWAY=stripe` (ADR 0010, section 7) |
 
 Configuration : `config/packages/*.yaml` (notamment `translation.yaml`, `workflow.yaml`, `security.yaml`, `vich_uploader.yaml`, `rate_limiter.yaml`, `liip_imagine.yaml`) et `config/services.yaml` (paramètres `app.*`, dont `app.locale_requirement`).
 
@@ -45,9 +46,12 @@ Configuration : `config/packages/*.yaml` (notamment `translation.yaml`, `workflo
 | `Message/`, `MessageHandler/` | `PasswordResetRequested` (message `async`) et `PasswordResetRequestedHandler` (génère le jeton et envoie l'e-mail de façon synchrone, côté worker) | Traitement asynchrone (ADR 0008, §3) |
 | `Routing/` | `PublicUrlGenerator` : URL absolues fondées sur `DEFAULT_URI`, indépendantes de l'en-tête `Host` | Liens des e-mails |
 | `Service/Order/` | `OrderPaymentDeadline` (échéance, TTL), `ExpiredOrderCanceller` (annulation par lot), `ExpiredOrdersReport`, `OrderCancellationMailer` (e-mail d'annulation), `OrderEmailContextFactory` (lignes et total formatés, partagés avec la confirmation) | Expiration des commandes (ADR 0007) |
-| `Command/` | `CancelExpiredOrdersCommand` (`app:orders:cancel-expired`) : délègue à `ExpiredOrderCanceller` | Console ; aucune logique |
-| `Scheduler/` | `MainSchedule` (`#[AsSchedule('default')]`) : `app:orders:cancel-expired` toutes les 15 minutes | Planification (ADR 0007) |
-| `Payment/` | `PaymentGatewayInterface`, `FakePaymentGateway`, `PaymentResult`, `PaymentStatus` | Passerelle isolée des contrôleurs |
+| `Command/` | `CancelExpiredOrdersCommand` (`app:orders:cancel-expired`) : délègue à `ExpiredOrderCanceller` ; `RetryPendingStripeRefundsCommand` (`app:stripe:retry-pending-refunds`) : délègue à `StripePendingRefundRetrier` | Console ; aucune logique |
+| `Scheduler/` | `MainSchedule` (`#[AsSchedule('default')]`) : `app:orders:cancel-expired` et `app:stripe:retry-pending-refunds`, toutes les 15 minutes | Planification (ADR 0007, ADR 0010) |
+| `Payment/` | `PaymentGatewayInterface`, `PaymentGatewayRegistry`, `PaymentProvider` (`fake`, `stripe`), `FakePaymentGateway`, `PaymentFailureReason`, exceptions de paiement ; `Payment/Stripe/` : `StripePaymentGateway`, `StripeApi` (interface) et `StripePhpApi` (SDK), `StripeCheckoutSessionFactory`, `StripeInstance`, exceptions Stripe | Passerelles isolées des contrôleurs (section 7) |
+| `Webhook/` | `StripeRequestParser` (lecture et signature du webhook, `symfony/webhook`) | Entrée HTTP de `/webhook/stripe` (section 7.4) |
+| `RemoteEvent/` | `StripeWebhookConsumer` (`#[AsRemoteEventConsumer('stripe')]`, `symfony/remote-event`) | Aiguillage des événements vérifiés, exécuté par le worker |
+| `Service/Payment/Stripe/` | `StripeCheckoutCompletedHandler` (décision), `StripeAutomaticRefunder`, `StripePendingRefundRetrier`, `StripeEventRecorder`, `StripeCheckoutCompletedPayload` | Traitement des événements et remboursements Stripe (section 7) |
 | `Workflow/` | `OrderStatusMarkingStore`, `OrderGuardSubscriber` (gardes `checkout`, `pay` ; `touch()` à chaque transition), `BlockerMessageFactory` | Machine à états (ADR 0005) |
 | `EventSubscriber/` | `OrderPaidSubscriber` (`workflow.order_process.completed.pay`) | Stock, date de paiement |
 | `Security/` (hors `Voter/`) | `EmailNormalizer` : forme canonique de l'e-mail (minuscules, sans espaces), source unique de l'inscription, du profil, de la réinitialisation et du back-office | Normalisation (ADR 0009) |
@@ -166,10 +170,10 @@ stateDiagram-v2
 | Transition | De → vers | Garde (`OrderGuardSubscriber`) | Effets |
 |------------|-----------|--------------------------------|--------|
 | `checkout` | `cart` → `pending_payment` | ≥ 1 ligne ; total > 0 ; total ≤ 20 000 000 € (`MAX_ORDER_TOTAL_IN_CENTS`) | Commande flushée en `pending_payment` par `OrderPlacer` |
-| `pay` | `pending_payment` → `paid` | Délai non dépassé (`OrderPaymentDeadline`) ; chaque produit existe, est publié, stock ≥ quantité | `OrderPaidSubscriber` : décrément du stock, `paidAt` ; e-mail après commit |
+| `pay` | `pending_payment` → `paid` | Délai non dépassé (`OrderPaymentDeadline`) ; chaque produit existe, est publié, stock ≥ quantité | `OrderPaidSubscriber` : décrément du stock, `paidAt` ; e-mail après commit. Déclenchée par le paiement factice (`PaymentProcessor`) ou par le webhook Stripe (`PaymentApplier`, section 7) |
 | `cancel` | `cart`, `pending_payment` → `cancelled` | — | « Abandon » du paiement factice (`PaymentProcessor`, sans e-mail) ; annulation automatique par `ExpiredOrderCanceller` (avec e-mail, section 6.1) ; back-office (sans e-mail) |
 | `ship` | `paid` → `shipped` | — | Back-office uniquement |
-| `refund` | `paid`, `shipped` → `refunded` | — | Back-office ; le stock **n'est pas** remis en vente automatiquement |
+| `refund` | `paid`, `shipped` → `refunded` | — | Back-office, remboursement par la passerelle qui a encaissé (section 7.5) ; le stock **n'est pas** remis en vente automatiquement. Le webhook Stripe déclenche aussi un remboursement automatique (`refund_pending`), sans passer par cette transition |
 
 Points notables :
 - Pas de transition `fail` : un paiement refusé laisse la commande en `pending_payment`.
@@ -189,10 +193,21 @@ Points notables :
 - **Périmètre** : seule l'annulation automatique envoie un e-mail d'annulation. Pas de remise en stock (pas de réservation) ; les images archivées dans l'instantané sont conservées.
 - Exploitation : [`../devops/docker-setup.md`](../devops/docker-setup.md) §3.1 (dev), [`../devops/vps-preprod.md`](../devops/vps-preprod.md) §8.1 (préproduction).
 
-## 7. Paiement factice
+## 7. Paiement
 
-- `PaymentGatewayInterface` : `initiate(Order): string` (URL de paiement) et `confirm(Order, string $issue): PaymentResult`. Les contrôleurs ne dépendent que de l'interface, pour basculer plus tard vers une passerelle réelle (Stripe, prévu « plus tard » dans `PLAN.md`).
-- `FakePaymentGateway` (alias de l'interface) : trois issues `succes`, `echec`, `abandon` (valeurs techniques, non traduites) ; la référence de paiement (`FAKE-…`) est générée côté serveur.
+### 7.1 Passerelles (ADR 0010)
+
+- **Choix** : `APP_PAYMENT_GATEWAY` (`fake` par défaut, ou `stripe` : Stripe en mode test) est lu par l'enum `App\Payment\PaymentProvider`. Une valeur inconnue fait échouer la résolution du service (`enum:` dans `config/services.yaml`).
+- **Interface** : `App\Payment\PaymentGatewayInterface` : `provider()`, `initiate(Order): string` (URL de redirection, n'applique jamais `pay`), `refund(Order): string` (référence du remboursement), `abandon(Order): void` (rend la tentative caduque, au mieux). La confirmation n'en fait **pas** partie : avec Stripe, elle vient exclusivement du webhook signé.
+- **Registre** : `App\Payment\PaymentGatewayRegistry`, locator des services taggés `app.payment_gateway` (construction paresseuse). `active()` sert aux nouveaux paiements ; `for($provider)` sert au remboursement, c'est-à-dire la passerelle qui a **encaissé** la commande (`orders.payment_provider`), même si la passerelle active a changé depuis.
+- **Disponibilité** : `App\Service\Payment\PaymentAvailability` (exposée à Twig, `payment_available`) : vrai avec Stripe, et avec la passerelle factice si `APP_FAKE_PAYMENT_ENABLED=1`.
+- **Démarrage** : `POST /{langue}/commande/{id}/paiement` (`app_order_pay`, jeton CSRF) appelle `App\Service\Payment\PaymentInitiator::start()` : 404 si le paiement est désactivé ; refus avec messages de garde si `pay` est bloquée ; sinon `initiate()` de la passerelle active. Motifs d'indisponibilité en liste blanche (`App\Payment\PaymentFailureReason`, clés de traduction) : aucun texte venant d'une passerelle n'atteint le traducteur (audit B2).
+- **Application d'un paiement** : `App\Service\Payment\PaymentApplier`, commun au paiement factice (`PaymentProcessor`) et au webhook Stripe : verrou pessimiste sur la commande puis sur ses produits, garde `pay`, `Order::recordPayment()` (fournisseur, référence, session Stripe), transition `pay`. Le montant n'est jamais fourni par le client.
+- **Plafond** : 20 M€ par commande (garde `checkout`) ; un paiement Stripe est en plus limité à 999 999,99 € (`StripeCheckoutSessionFactory::MAX_AMOUNT_IN_CENTS`).
+
+### 7.2 Paiement factice
+
+- `FakePaymentGateway` (implémente l'interface) : trois issues `succes`, `echec`, `abandon` (valeurs techniques, non traduites), portées par la méthode propre `confirm(Order, string $issue)` ; la référence de paiement (`FAKE-…`) est générée côté serveur.
 - `FakePaymentController` : `GET /{langue}/paiement/{id}` (page imitant une passerelle, chemin `/payment/`, `/pago/`, `/betaling/` selon la langue) ; `POST` sur `…/{issue}` protégé par un jeton CSRF propre à (commande, issue). `OrderVoter::PAY` exige une commande en `pending_payment` appartenant à l'utilisateur connecté ; sinon, redirection vers la commande avec un message flash. `ORDER_VIEW` refuse en 404 à tout autre que le propriétaire ou un administrateur.
 - `PaymentProcessor::process()` :
   - **succès** : transaction ; verrou pessimiste (`PESSIMISTIC_WRITE`) sur la commande puis sur ses produits (ordre d'UUID croissant, contre les interblocages) ; relecture du statut (idempotence) ; `can('pay')` ; `setPaymentReference()` ; `apply('pay')`. En cas d'exception, la file d'e-mails est réinitialisée ;
@@ -201,6 +216,43 @@ Points notables :
   - **échec** : aucun changement d'état, message flash.
 - Le montant n'est jamais fourni par le client : il est lu dans la commande.
 - Une commande dont le délai de paiement est dépassé est refusée (garde `pay`, section 6.1) : « Abandon » n'est plus proposé pour elle, c'est la tâche planifiée qui l'annule.
+
+### 7.3 Stripe Checkout (mode test)
+
+Activé par `APP_PAYMENT_GATEWAY=stripe`, avec `STRIPE_SECRET_KEY` (`sk_test_…`) et `STRIPE_WEBHOOK_SECRET` (`whsec_…`). Le SDK `stripe/stripe-php` (^23.1) est encapsulé derrière l'interface `App\Payment\Stripe\StripeApi` (implémentation `StripePhpApi`, version d'API épinglée dans `StripePhpApi::API_VERSION`) ; les tests utilisent une implémentation en mémoire, sans appel réseau.
+
+- **Clés** : une clé `sk_live_` ou `rk_live_` est refusée, ainsi qu'une valeur vide ou contenant `FAUX` (`StripeConfigurationException`, vérifiée au premier appel réseau).
+- **Durée** : avec Stripe, `ORDER_PAYMENT_TTL` doit valoir au moins `PT1H` (sinon le démarrage du paiement échoue explicitement).
+- **Session** (`StripeCheckoutSessionFactory`, `StripePaymentGateway::initiate()`) : mode `payment`, carte seule, `eur`, une ligne par article (nom et prix unitaire figés, quantité) ; `expires_at` = min(échéance de la commande − 15 min, maintenant + 24 h), au moins 31 min devant (sinon refus `too_late`) ; `client_reference_id` et métadonnée `order_id` = UUID de la commande ; métadonnée `app_instance` (sur la session et l'intention de paiement) ; langue de Checkout = langue de la requête ; e-mail du client pré-rempli ; retour sur la commande (`app_order_show`) avec `payment=return` ou `payment=cancelled`. L'URL renvoyée doit commencer par `https://checkout.stripe.com/`, sinon refus.
+- **Concurrence** : la session précédente de la commande est lue et expirée au mieux sous verrou ; la nouvelle est rattachée sous verrou (`stripe_checkout_session_id`, unique). Si la commande n'est plus `pending_payment` à ce moment, la session est expirée et le client reçoit le message « Cette commande n'est plus en attente de paiement ».
+- **Erreur de l'API** : message générique (`provider_unavailable`) ; le code d'erreur Stripe seul est journalisé.
+- **Abandon** : la transition `cancel` du back-office expire, après le commit et au mieux, la session Checkout ouverte de la commande (quelle que soit la passerelle active). Sans e-mail.
+
+### 7.4 Webhook `/webhook/stripe`
+
+- **Configuration** : `config/packages/webhook.yaml` (`framework.webhook.routing.stripe` : parseur `App\Webhook\StripeRequestParser`, secret `STRIPE_WEBHOOK_SECRET`) ; `config/routes/webhook.yaml` (préfixe `/webhook`). Pare-feu `webhook` (`^/webhook/`, `security: false`) : aucune session, l'authenticité vient de la signature. Caddy (préproduction) n'applique pas la protection HTTP Basic à ce chemin.
+- **Réception** (`StripeRequestParser`) : POST, en-tête `Stripe-Signature`, JSON ; corps de 256 Kio au plus (413 au-delà, contrôle aussi fait par nginx, `docker/nginx/`). Requête non conforme, secret absent ou factice, ou signature invalide (tolérance de 300 s, vérifiée par le SDK sans réseau) : **406** avec un message neutre. La charge utile du `RemoteEvent` est réduite aux champs utiles (identifiants, montant, devise, métadonnées, état de paiement) : jamais d'e-mail, d'adresse ni de JSON brut, car elle est sérialisée dans `messenger_messages`.
+- **File** : `Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage` → transport `stripe_webhooks` (`config/packages/messenger.yaml`) : 6 réessais espacés (1, 3, 9, 27, 81, 243 min), puis transport `failed`. La réponse HTTP part dès que l'événement est en file ; le worker le traite. En test, la file est `sync`.
+- **Aiguillage** (`App\RemoteEvent\StripeWebhookConsumer`, `#[AsRemoteEventConsumer('stripe')]`) : `checkout.session.completed` → `StripeCheckoutCompletedHandler` ; tout autre type (dont `checkout.session.expired`) → enregistré `ignored`, sans effet sur la commande.
+- **Traitement de `checkout.session.completed`** (`StripeCheckoutCompletedHandler`, idempotent par `event_id`, table `stripe_processed_events`, section 3.11 du schéma) :
+  1. contrôles sans base : mode production, sans `order_id`, autre instance (`app_instance` ≠ `StripeInstance::id()`), session non payée ou incomplète → `ignored` ;
+  2. commande « de confiance » = UUID valide **et** `client_reference_id` égal à la métadonnée ; sinon → `manual_review` (aucun remboursement automatique) ;
+  3. transaction : verrou sur la commande et ses produits, puis : commande absente → `manual_review` ; montant ou devise différents → `refund_pending` ; même paiement déjà appliqué → `ignored` ; sinon `PaymentApplier` : appliqué → `applied` ; commande annulée ou déjà payée → `refund_pending` (`order_cancelled` / `already_paid`) ; délai dépassé → `refund_pending` (`expired`) ; stock insuffisant → `refund_pending` (`out_of_stock`) ;
+  4. **après commit seulement** : `applied` → e-mail de confirmation et expiration de l'éventuelle ancienne session ; `refund_pending` → remboursement automatique (ci-dessous).
+- **Pas de confiance dans la redirection** : le retour du client sur Checkout n'applique rien ; seul le webhook confirme le paiement.
+
+### 7.5 Remboursements
+
+- **Automatique** (`StripeAutomaticRefunder`, hors transaction) : `refundPaymentIntent()` avec la clé d'idempotence `refund-{payment_intent}`. Un remboursement déjà présent et couvrant le montant encaissé vaut succès (jamais de doublon). Succès → `refunded` et e-mail « paiement remboursé » (sauf commande inconnue). Panne transitoire → `RuntimeException`, Messenger réessaie. Refus définitif → `refund_failed` et traitement manuel dans le tableau de bord Stripe. Clé absente ou invalide → réessai possible après correction.
+- **Reprise planifiée** (`App\Service\Payment\Stripe\StripePendingRefundRetrier`, `app:stripe:retry-pending-refunds`, `MainSchedule` toutes les 15 min) : reprend les `refund_pending` âgés de 30 min au moins, 50 au plus par passage ; chaque événement est réservé par une mise à jour conditionnelle avant reprise.
+- **Manuel** (`OrderTransitionHandler`, transition `refund` du back-office) : la passerelle qui a encaissé la commande rembourse (`PaymentGatewayInterface::refund()`), puis `Order::recordRefund()` et la transition `refund`. Si Stripe refuse, la commande reste inchangée. Si le remboursement a réussi mais que son enregistrement échoue, un message demande de vérifier le tableau de bord (aucune perte silencieuse).
+- **Revue manuelle** : `manual_review` n'est jamais remboursé automatiquement ; il est traité dans le tableau de bord Stripe de test.
+
+### 7.6 Journaux et secrets
+
+- Journaux : identifiants Stripe, UUID de commande et codes d'erreur courts seulement. Ni corps de webhook, ni en-tête de signature, ni secret, ni exception du SDK (qui contient le corps HTTP) ne sont journalisés ou relancés.
+- Exploitation : [`../devops/docker-setup.md`](../devops/docker-setup.md) §3.2 (dev, relais `stripe-cli`), [`../devops/vps-preprod.md`](../devops/vps-preprod.md) §8.2 (préproduction).
+- Décision et alternatives : [ADR 0010](decisions/0010-paiement-stripe-mode-test.md).
 
 ## 8. Back-office (`/admin`)
 
@@ -326,8 +378,9 @@ Points notables :
 | Intégrité | Montants en `int` ; `OrderItem` immuable ; verrous pessimistes au paiement ; verrou optimiste sur `Product` | entités, `PaymentProcessor` |
 | En-têtes HTTP | `X-Frame-Options`, `nosniff`, `Referrer-Policy` (`no-referrer` posé par Symfony sur la redirection qui retire le jeton de réinitialisation, sinon celle de nginx), `Permissions-Policy`, CSP (appliquée, sans `script-src` strict) et CSP en Report-Only | `docker/nginx/default.conf` |
 | Secrets | `APP_SECRET` et identifiants hors dépôt (`.env.local` ignoré par Git) | `.gitignore` |
+| Webhook Stripe | Signature vérifiée par le SDK (406 sinon), corps limité à 256 Kio (nginx et Symfony), charge utile réduite, idempotence par identifiant d'événement, montant et devise contrôlés avant application, instance vérifiée, `manual_review` sans remboursement automatique | `StripeRequestParser`, `StripeCheckoutCompletedHandler`, `docker/nginx/` |
 
-Points ouverts avant préproduction (voir `.claude/MEMORY.md`) : CSP avec nonces, certificat d'authenticité, passerelle Stripe (M3).
+Points ouverts avant préproduction (voir `.claude/MEMORY.md`) : CSP avec nonces, certificat d'authenticité. Stripe (audit M3) : traité par l'ADR 0010, à valider avec un compte de test.
 
 ## 11. Données de démonstration (DEV uniquement)
 
@@ -347,10 +400,10 @@ Points ouverts avant préproduction (voir `.claude/MEMORY.md`) : CSP avec nonces
 
 ## 13. Décisions et points ouverts
 
-- Décisions : [ADR 0001 (catégories)](decisions/0001-structure-des-categories.md), [0002 (conventions)](decisions/0002-conventions-du-modele-de-donnees.md), [0003 (images)](decisions/0003-images-multiples-par-produit.md), [0004 (adresses)](decisions/0004-adresses-snapshot-dans-la-commande.md), [0005 (workflow et caisse)](decisions/0005-workflow-order-process-et-passage-en-caisse.md), [0006 (internationalisation)](decisions/0006-internationalisation.md), [0007 (annulation des commandes expirées)](decisions/0007-annulation-automatique-des-commandes-expirees.md), [0008 (mot de passe oublié)](decisions/0008-reinitialisation-du-mot-de-passe.md), [0009 (modification du profil)](decisions/0009-modification-du-profil.md).
+- Décisions : [ADR 0001 (catégories)](decisions/0001-structure-des-categories.md), [0002 (conventions)](decisions/0002-conventions-du-modele-de-donnees.md), [0003 (images)](decisions/0003-images-multiples-par-produit.md), [0004 (adresses)](decisions/0004-adresses-snapshot-dans-la-commande.md), [0005 (workflow et caisse)](decisions/0005-workflow-order-process-et-passage-en-caisse.md), [0006 (internationalisation)](decisions/0006-internationalisation.md), [0007 (annulation des commandes expirées)](decisions/0007-annulation-automatique-des-commandes-expirees.md), [0008 (mot de passe oublié)](decisions/0008-reinitialisation-du-mot-de-passe.md), [0009 (modification du profil)](decisions/0009-modification-du-profil.md), [0010 (paiement Stripe en mode test)](decisions/0010-paiement-stripe-mode-test.md).
 - Points ouverts :
   - traductions en, es et nl rédigées par Claude, à relire par l'utilisateur (vouvoiement, vocabulaire, slugs de démo) ;
   - slugs de produit : non prévus (URL par UUID) ; langue préférée sur `User` reportée ;
   - certificat d'authenticité (booléen retenu, document joint à confirmer) ;
   - annulation automatique des commandes `pending_payment` expirées : implémentée (ADR 0007, section 6.1), à valider sur un serveur (préproduction) ;
-  - intégration Stripe (interface prête, passerelle non implémentée).
+  - Stripe en mode test : implémenté (section 7) ; à valider avec un compte de test réel (webhook, remboursements, `manual_review`) avant la préproduction ; pas de mode production prévu ;
