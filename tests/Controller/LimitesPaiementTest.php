@@ -69,7 +69,7 @@ final class LimitesPaiementTest extends WebTestCase
         // Le récapitulatif n'envoie plus vers la passerelle : message clair à la place du bouton « Payer ».
         $crawler = $this->client->request('GET', '/fr/commande/'.$id);
         self::assertResponseIsSuccessful();
-        self::assertCount(0, $crawler->filter('a.button:contains("Payer")'));
+        self::assertCount(0, $crawler->filter('form[action$="/paiement"] button'));
         self::assertSelectorTextContains('body', 'Le paiement en ligne n\'est pas disponible');
     }
 

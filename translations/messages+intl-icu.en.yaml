@@ -117,6 +117,10 @@ order:
     back_to_account: "Back to my account"
     pay_before: "To be paid before {date}"
     payment_expired: "Payment deadline exceeded"
+    payment:
+        confirming: "Payment awaiting confirmation… The page will update once the bank has confirmed the payment."
+        refresh: "Refresh"
+        not_completed: "Payment not completed: you can try again before the deadline."
     status:
         cart: "Cart"
         pending_payment: "Awaiting payment"
@@ -146,6 +150,10 @@ payment:
     back_to_order: "Back to the order"
     declined: 'Payment declined: insufficient funds.'
     declined_generic: "Payment declined."
+    unavailable:
+        too_late: "This payment is no longer possible: the remaining time is too short."
+        amount_too_high: "The order amount exceeds the online payment limit."
+        provider: "The payment service is temporarily unavailable, please try again in a moment."
     flash:
         invalid_token: "Invalid security token, please try again."
         not_pending: "This order is no longer awaiting payment."
@@ -247,6 +255,16 @@ email:
         no_charge: "No amount has been charged."
         reorder: "If you still want these items, you can place a new order from our catalogue:"
         catalogue_link: "View the catalogue"
+    payment_refunded:
+        subject: "Your payment has been refunded"
+        heading: "Your payment has been refunded, {first_name}"
+        intro: "Your payment could not be applied to your order, so it has been refunded in full."
+        order_reference: "Order reference:"
+        reason: "{reason, select, expired {The payment deadline for the order had passed.} order_cancelled {The order had been cancelled.} out_of_stock {An item in the order was no longer available in sufficient quantity.} already_paid {The order had already been paid.} other {The payment did not match the order.}}"
+        amount: "Amount refunded: {amount}"
+        full_refund: "The amount charged has been refunded in full."
+        bank_delay: "Depending on your bank, the refund may take a few days to appear on your statement."
+        signature: "Kind regards, the shop team."
     reset_password:
         subject: "Reset your password"
         heading: "Reset your password, {first_name}"

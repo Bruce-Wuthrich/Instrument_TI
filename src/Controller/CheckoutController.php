@@ -21,6 +21,7 @@ use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -96,7 +97,7 @@ final class CheckoutController extends AbstractController
 
     #[Route(path: ['fr' => '/commande/{id}', 'en' => '/order/{id}', 'es' => '/pedido/{id}', 'nl' => '/bestelling/{id}'], name: 'app_order_show', requirements: ['id' => Requirement::UUID_V7], methods: ['GET'])]
     #[IsGranted(OrderVoter::VIEW, subject: 'order', statusCode: Response::HTTP_NOT_FOUND)]
-    public function show(#[MapEntity(id: 'id')] Order $order): Response
+    public function show(#[MapEntity(id: 'id')] Order $order, #[MapQueryParameter] ?string $payment = null): Response
     {
         $pending = OrderStatus::PendingPayment === $order->getStatus();
 
@@ -105,6 +106,8 @@ final class CheckoutController extends AbstractController
             // Échéance de paiement (ADR 0007) : seulement pour une commande encore en attente de paiement.
             'paymentDeadline' => $pending ? $this->deadline->expiresAt($order) : null,
             'paymentExpired' => $pending && $this->deadline->isPassed($order),
+            // Retour de la page de paiement (ADR 0010, §11) : simple information, jamais une preuve de paiement.
+            'paymentNotice' => $pending && \in_array($payment, ['return', 'cancelled'], true) ? $payment : null,
         ]);
     }
 }

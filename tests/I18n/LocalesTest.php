@@ -60,7 +60,7 @@ final class LocalesTest extends KernelTestCase
             if (\in_array($segment, Locales::SUPPORTED, true)) {
                 continue;
             }
-            if ('' === $segment || \in_array($segment, ['admin', 'media', '_error', '_wdt', '_profiler', '{_locale}'], true)) {
+            if ('' === $segment || \in_array($segment, ['admin', 'media', 'webhook', '_error', '_wdt', '_profiler', '{_locale}'], true)) {
                 continue;
             }
             self::fail(sprintf('La route %s (%s) devrait porter un préfixe de langue.', $nom, $route->getPath()));

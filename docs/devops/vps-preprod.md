@@ -116,6 +116,8 @@ nano .env.prod.local
 
 À renseigner : `APP_DOMAIN`, `ACME_EMAIL`, `TRUSTED_HOSTS` (regex, ex. `^preprod\.exemple\.fr$`), `APP_SECRET`, `MARIADB_PASSWORD`, `MARIADB_ROOT_PASSWORD`. Les mots de passe en hexadécimal évitent tout encodage dans `DATABASE_URL`. `DEMO_PASSWORD` n'est requis que pour charger les fixtures (§9) et `DEMO_BASIC_AUTH_USER` / `DEMO_BASIC_AUTH_HASH` sont facultatives (§9). `APP_FAKE_PAYMENT_ENABLED` : `1` (défaut) laisse le paiement factice disponible en préproduction de démonstration ; `0` coupe `/paiement/*` (404). `ORDER_PAYMENT_TTL` (facultative) : délai de paiement d'une commande, durée ISO 8601 de `PT5M` à `P7D` inclus, en jours / heures / minutes seulement (mois et années refusés), nombre entier de minutes (défaut `PT24H`, soit 24 heures ; exemples `PT2H`, `P2D`) ; au-delà, la commande `pending_payment` est annulée par la tâche planifiée (§8.1). Une valeur invalide fait échouer le calcul des échéances (erreur explicite, jamais de repli silencieux) : vérifier avec `dcp logs worker`.
 
+Paiement (ADR 0010) : `APP_PAYMENT_GATEWAY` (`fake` par défaut ; `stripe` pour Stripe en mode test). Avec `stripe` : `STRIPE_SECRET_KEY` (`sk_test_…`) et `STRIPE_WEBHOOK_SECRET` (`whsec_…`, secret du point de terminaison webhook, §8.2) sont obligatoires, `sk_live_` est refusée par l'application, et `ORDER_PAYMENT_TTL` doit valoir au moins `PT1H`. `APP_STRIPE_INSTANCE` (identifiant d'instance, métadonnée Stripe) : voir §8.2 ; transmise au conteneur par `compose.prod.yaml` (`x-php-env`) ; vide, la valeur par défaut (empreinte de `DEFAULT_URI`) s'applique. Après modification de `.env.prod.local` : `dcp up -d php worker`.
+
 **Secrets : choix retenu = variables d'environnement du serveur** (`.env.prod.local`, droits `600`, non versionné, exclu des images par `.dockerignore`), plutôt que le coffre `secrets:set` de Symfony : ce dernier exige de conserver et de transmettre une clé de déchiffrement (`prod.decrypt.private.php`) en plus des secrets, sans gain réel pour un seul serveur. `APP_SECRET` n'est jamais dans une image ni dans Git. Régénérer `APP_SECRET` invalide les sessions et jetons CSRF en cours, ainsi que les liens de réinitialisation du mot de passe encore valables (`APP_SECRET` est la clé du HMAC de leur empreinte, ADR 0008 ; le client refait simplement une demande) — sans conséquence en préproduction.
 
 Pour toutes les commandes suivantes, un alias évite de répéter les options :
@@ -199,6 +201,24 @@ dcp logs --tail=100 worker                                                  # pa
 - **Un seul réplica du worker** : ne jamais lancer `dcp up -d --scale worker=N`. Plusieurs workers ne sont pas dangereux (traitement idempotent, verrous) mais font des passages en double ; au-delà d'un worker, il faudrait un verrou partagé (`->lock()` du Scheduler).
 - Le worker s'arrête volontairement après 1 h (`--time-limit`) : Docker le relance (`restart: always`). Le planning n'est pas rattrapé à l'arrêt : le passage suivant traite toutes les commandes expirées.
 - Un passage en erreur technique est journalisé ; le passage suivant reprend les commandes restantes.
+
+### 8.2 Paiement Stripe en mode test (webhook)
+
+Activé seulement si `APP_PAYMENT_GATEWAY=stripe` (§4). Le paiement n'est confirmé que par le webhook signé ; le retour du client depuis Checkout n'applique rien (ADR 0010).
+
+- **Point de terminaison** : `https://<domaine>/webhook/stripe` (POST, JSON, signature `Stripe-Signature`, corps de 256 Kio au plus). À déclarer dans le **tableau de bord Stripe de test**, avec les événements `checkout.session.completed` et `checkout.session.expired`. Le secret `whsec_…` affiché par Stripe pour ce point de terminaison va dans `STRIPE_WEBHOOK_SECRET` de `.env.prod.local`.
+- **Caddy** : la protection HTTP Basic (§9 et `docker/caddy/Caddyfile`) **exclut** `/webhook/stripe`, car Stripe ne s'authentifie pas (la signature suffit). Ne pas le retirer de l'exclusion.
+- **Réponses** : signature absente, invalide ou secret non configuré = 406 (message neutre) ; corps trop grand = 413. Un événement signé est mis en file (transport `stripe_webhooks`) et le worker le traite ; sans worker, rien ne se passe.
+- **Un compte ou une sandbox Stripe par environnement** (recommandé). Si plusieurs environnements partagent un même compte de test, chacun doit avoir un `APP_STRIPE_INSTANCE` distinct : Stripe relaie alors tous les événements du compte, et chaque instance ignore les paiements d'une autre. Sans `APP_STRIPE_INSTANCE`, l'identifiant par défaut est une empreinte de `DEFAULT_URI` (donc du domaine) : deux domaines différents restent distincts, mais deux environnements sur le même domaine ne le seraient pas.
+- **Remboursements automatiques** : un paiement qui ne peut pas être appliqué (commande expirée, annulée, déjà payée, stock insuffisant, montant ou devise incohérents) est remboursé automatiquement (état `refund_pending`, puis `refunded`). Les paiements sans commande de confiance (`manual_review`) ne sont **jamais** remboursés automatiquement : à traiter à la main dans le tableau de bord Stripe de test. Les `refund_pending` sont repris toutes les 15 minutes (`app:stripe:retry-pending-refunds`).
+- **Purge des messages `failed`** : ne jamais purger les messages en échec de Messenger sans vérifier d'abord les événements `refund_pending` (un remboursement qui n'a pas encore abouti serait perdu de vue). Contrôle :
+
+```bash
+dcp exec php php bin/console doctrine:query:sql "SELECT event_id, outcome, refund_reason, created_at FROM stripe_processed_events WHERE outcome IN ('refund_pending', 'refund_failed', 'manual_review') ORDER BY created_at"
+dcp exec php php bin/console messenger:failed:show
+```
+
+- **Vérification** : après un paiement de test (carte `4242 4242 4242 4242`), la commande passe en `paid` et l'e-mail de confirmation apparaît dans Mailpit (tunnel SSH, §8). Les journaux du webhook : `dcp logs worker` (jamais le corps ni la signature).
 
 ## 9. Données de démonstration (optionnel)
 
@@ -290,6 +310,7 @@ Aucun de ces points n'a pu être exécuté sur un serveur (pas de VPS) :
 - un seul en-tête `Referrer-Policy: no-referrer` sur la redirection qui retire le jeton (`curl -sI https://<domaine>/fr/reinitialiser-mot-de-passe/abc`), et `strict-origin-when-cross-origin` sur les autres pages ;
 - IP cliente réelle dans `dcp logs caddy` (champ `remote_ip`) et `dcp logs nginx` (premier champ) depuis un client externe ;
 - protection HTTP Basic de Caddy avec un vrai hachage (variables renseignées : 401 sans identifiants, 200 avec ; variables vides : 200) ;
+- webhook Stripe de test joignable en HTTPS (`curl -s -o /dev/null -w '%{http_code}' -X POST https://<domaine>/webhook/stripe` doit répondre 406, sans identifiants Basic, Caddy ne l'exige pas) puis un paiement de test de bout en bout (§8.2) ;
 - sauvegarde chiffrée (`age`) et restauration réelles.
 
 ## 13. Réserves de sécurité connues (à traiter avant une vraie production)
@@ -297,6 +318,7 @@ Aucun de ces points n'a pu être exécuté sur un serveur (pas de VPS) :
 - **CSP** : seules des directives non bloquantes sont appliquées (`frame-ancestors`, `object-src`, `base-uri`, `form-action`) ; la politique stricte est en `Report-Only`. Les nonces demandent du code applicatif (importmap inline d'AssetMapper, scripts Twig) : non réalisés ici.
 - **HSTS** : `max-age=31536000` sans `includeSubDomains` ni `preload` (à ajouter seulement en production définitive).
 - **Paiement factice** : `APP_FAKE_PAYMENT_ENABLED=1` par défaut dans `compose.prod.yaml` (préproduction de démonstration) ; mettre `0` dès que le site n'est plus une démonstration.
+- **Stripe** : mode test uniquement (clés `sk_test_` / `whsec_`, `sk_live_` refusée). Les remboursements automatiques et les `manual_review` restent des opérations à surveiller (§8.2) ; aucun passage en mode production (`sk_live_`) n'est prévu par cette stack. Le remboursement depuis le back-office passe par la passerelle qui a encaissé la commande (`PaymentGatewayInterface::refund()`).
 - **Limiteurs de débit** (inscription, POST `/commande`, `/paiement/*` : 10/min, clé = utilisateur connecté, IP en repli ; modification du compte : `account_update`, 5 POST par 15 min et par page, `account_password_failures`, 20 échecs du mot de passe actuel par 24 h, clé = utilisateur connecté) : état dans `cache.rate_limiter`, cache sur fichiers du conteneur ; suffisant avec un seul conteneur `php`, un cache partagé (volume ou Redis) serait nécessaire avec plusieurs. L'IP de repli dépend de `trusted_proxies` (§12).
 - **Comptes de démo** : mot de passe obligatoire et choisi par l'opérateur (`DEMO_PASSWORD`), à changer avec `app:user:password` ; protection HTTP Basic facultative ; voir §9.
 - Pas de supervision ni d'alertes (hors périmètre de la préparation).
@@ -311,6 +333,10 @@ Aucun de ces points n'a pu être exécuté sur un serveur (pas de VPS) :
 | Caddy : échec d'obtention du certificat | DNS non propagé, ports 80/443 fermés | `dcp logs caddy`, vérifier DNS et `ufw` ; limites Let's Encrypt (essais : utiliser l'AC de test) |
 | 502 Bad Gateway | `php` arrêté ou démarrage en cours | `dcp ps`, `dcp logs php` |
 | Aucun email dans Mailpit | `worker` arrêté ou messages en échec | `dcp logs worker`, `messenger:failed:show` |
+| Webhook Stripe refusé (406) ou trop gros (413), commande toujours `pending_payment` | `STRIPE_WEBHOOK_SECRET` différent de celui du point de terminaison, en-tête absent, corps > 256 Kio | Comparer le secret au tableau de bord Stripe de test, puis `dcp up -d php worker` ; journal sans corps ni signature (§8.2) |
+| Commande payée sur Stripe mais non confirmée | `worker` arrêté : le message attend dans `stripe_webhooks` | `dcp ps worker`, `dcp logs worker`, `messenger:failed:show` (§8.2) |
+| `ORDER_PAYMENT_TTL` refusé avec Stripe | Durée inférieure à `PT1H` avec `APP_PAYMENT_GATEWAY=stripe` | Corriger la variable, `dcp up -d php worker` |
+| Commande `manual_review` (paiement non remboursé) | Commande inconnue, session incohérente, instance différente | Traiter à la main dans le tableau de bord Stripe de test (§8.2) |
 | Commandes `pending_payment` non annulées après leur délai | `worker` arrêté, planning absent | `dcp exec php php bin/console debug:scheduler`, `dcp logs worker`, `app:orders:cancel-expired --dry-run` (§8.1) |
 | `dcpd run demo` : « DEMO_PASSWORD manquant » | Variable absente de `.env.prod.local` | La renseigner (12 caractères minimum), voir §9 |
 | Images introuvables / 403 à l'écriture | Volume `uploads` créé en root (déploiement antérieur) | `dcp run --rm --user root php chown -R www-data:www-data public/uploads public/media` |

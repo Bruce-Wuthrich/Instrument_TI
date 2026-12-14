@@ -15,6 +15,10 @@ security:
             # Ensure dev tools and static assets are always allowed
             pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
             security: false
+        # Webhook Stripe (ADR 0010) : aucune session, aucun jeton ; l'authenticité vient de la signature.
+        webhook:
+            pattern: ^/webhook/
+            security: false
         main:
             lazy: true
             provider: app_user_provider

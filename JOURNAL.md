@@ -332,3 +332,29 @@ alias upgp='docker compose exec php bash'
    - claude corrige le probleme et ajoute des tests
    - tout les tests passe 1118 tests et 8210 assertions
    - je commit et je push
+
+
+## etape 20
+
+**branch feature_20_stripe_test**
+
+##
+
+**claude**
+   - je lance l etape stripe en mode test
+   - je choisi les choix recommander
+   - claude garde le paiement factice par defaut
+   - claude ajoute stripe checkout avec le webhook signe
+   - claude ajoute les remboursements automatique et le remboursement dans le back office
+   - aucune vrai cle stripe est ajouter dans le projet
+   - je demande les tests et un audit de securite
+   - l audit trouve un probleme entre les environnements stripe et les essais de remboursement
+   - claude corrige les problemes de l audit et ajoute des tests
+   - le worker ecoute async stripe_webhooks et scheduler_default
+   - tout les tests passe 1347 tests et 9467 assertions
+   - la derniere revue trouve encore un probleme avec plusieurs remboursements partiels
+   - je choisis de verifier tout les remboursements stripe a chaque rapprochement
+   - claude corrige le probleme et ajoute la pagination de tout les remboursements
+   - la revue finale passe
+   - tout les tests passe 1427 tests et 9757 assertions
+   - je commit et je push

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<body style="font-family: sans-serif; color: #222;">
+    <h1>{{ 'email.payment_refunded.heading'|trans({first_name: firstName}) }}</h1>
+    <p>{{ 'email.payment_refunded.intro'|trans }} {{ 'email.payment_refunded.order_reference'|trans }} <strong>{{ orderReference }}</strong>.</p>
+    <p>{{ 'email.payment_refunded.reason'|trans({reason: reason}) }}</p>
+    {% if amount is not null %}
+        <p><strong>{{ 'email.payment_refunded.amount'|trans({amount: amount}) }}</strong></p>
+    {% else %}
+        <p><strong>{{ 'email.payment_refunded.full_refund'|trans }}</strong></p>
+    {% endif %}
+    <p>{{ 'email.payment_refunded.bank_delay'|trans }}</p>
+    <p>{{ 'email.payment_refunded.signature'|trans }}</p>
+</body>
+</html>

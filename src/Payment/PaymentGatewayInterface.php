@@ -5,24 +5,36 @@ declare(strict_types=1);
 namespace App\Payment;
 
 use App\Entity\Order;
+use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
 /**
- * Contrat d'une passerelle de paiement, indépendant du fournisseur.
+ * Contrat d'une passerelle de paiement, indépendant du fournisseur (ADR 0010).
  *
- * Implémentation par défaut : `FakePaymentGateway` (sandbox). Une implémentation Stripe Test Mode
- * créerait une session de paiement dans `initiate()` et traduirait, dans `confirm()`, l'événement
- * reçu par le composant Webhook en `PaymentResult` ; les contrôleurs et `PaymentProcessor` n'ont
- * alors pas à changer.
+ * La confirmation n'en fait pas partie : avec Stripe elle vient exclusivement du webhook signé ;
+ * la passerelle factice garde sa propre méthode `confirm()`.
  */
+#[AutoconfigureTag('app.payment_gateway')]
 interface PaymentGatewayInterface
 {
-    /** URL vers laquelle rediriger le client pour payer la commande (page interne ou page hébergée du fournisseur). */
+    public function provider(): PaymentProvider;
+
+    /**
+     * Démarre une tentative de paiement et renvoie l'URL de redirection. N'applique jamais la transition `pay`.
+     *
+     * @throws PaymentUnavailableException     paiement impossible maintenant (motif en liste blanche)
+     * @throws PaymentOrderNotPendingException commande devenue non payable pendant le démarrage
+     */
     public function initiate(Order $order): string;
 
     /**
-     * Traduit le retour de la passerelle en résultat typé.
+     * Demande le remboursement intégral du paiement encaissé et renvoie sa référence et son statut. Seul
+     * `succeeded` autorise la transition `refund` ; un statut intermédiaire (`pending`, `requires_action`) est
+     * enregistré et réconcilié plus tard.
      *
-     * @param string $issue issue transmise au retour (pour la passerelle factice : succes, echec ou abandon)
+     * @throws PaymentRefundException refus, panne, ou remboursement `failed` / `canceled` (la commande ne change pas)
      */
-    public function confirm(Order $order, string $issue): PaymentResult;
+    public function refund(Order $order): PaymentRefund;
+
+    /** Rend caduque la tentative en cours, au mieux (aucune exception). */
+    public function abandon(Order $order): void;
 }

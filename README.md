@@ -50,6 +50,32 @@ Le lien « Mot de passe oublié ? » de la page de connexion envoie par e-mail u
 
 Connecté, le client modifie son prénom, son nom et son e-mail sur `http://localhost:8000/fr/compte/profil`, et son mot de passe sur `http://localhost:8000/fr/compte/mot-de-passe`. Un changement d'e-mail ou de mot de passe déconnecte les autres sessions du compte et envoie un avis (à l'ancienne adresse pour un changement d'e-mail) : visible dans Mailpit si le service `worker` tourne. Parcours, limiteurs et règles : [`docs/architecture/overview.md`](docs/architecture/overview.md), section 5.2.
 
+#### Paiement Stripe en mode test (dev, optionnel)
+
+Par défaut, le paiement est la passerelle factice (`APP_PAYMENT_GATEWAY=fake`) : rien à configurer. Pour tester Stripe, en **mode test** uniquement :
+
+1. Dans `.env.local` (jamais dans `.env`), copier les clés de **test** du tableau de bord Stripe :
+
+   ```
+   APP_PAYMENT_GATEWAY=stripe
+   STRIPE_SECRET_KEY=sk_test_…
+   STRIPE_WEBHOOK_SECRET=whsec_…      # affiché par stripe listen (étape 3)
+   ORDER_PAYMENT_TTL=PT24H            # au moins PT1H avec Stripe
+   ```
+
+2. Le relais des webhooks lit sa clé dans un fichier dédié, non versionné (`compose.yaml`, audit P7) : `printf 'STRIPE_SECRET_KEY=sk_test_…\n' > .env.stripe-cli.local && chmod 600 .env.stripe-cli.local`.
+3. Démarrer le relais, puis recopier le secret `whsec_…` qu'il affiche dans `STRIPE_WEBHOOK_SECRET` :
+
+   ```bash
+   docker compose --profile stripe up -d stripe-cli
+   docker compose logs stripe-cli
+   docker compose restart php worker
+   ```
+
+4. Payer avec la carte de test `4242 4242 4242 4242` (date future, CVC quelconque). La commande ne passe en « payée » qu'une fois le webhook traité par le service `worker`.
+
+Les clés `sk_live_` sont refusées par l'application. Sans relais ni `worker`, la commande reste en attente de paiement. Détail (webhook, remboursements, revue manuelle) : [`docs/devops/docker-setup.md`](docs/devops/docker-setup.md) §3.2 et [`docs/architecture/overview.md`](docs/architecture/overview.md) section 7.
+
 Prérequis des tests (une seule fois) : la base `app_test` doit exister et l'utilisateur `app` doit y avoir tous les droits.
 
 #### Langues et traductions

@@ -15,6 +15,11 @@ framework:
             policy: sliding_window
             limit: 10
             interval: '1 minute'
+        # Démarrage du paiement (POST app_order_pay, session Stripe créée à chaque appel) : 10 par 15 min et par utilisateur (ADR 0010).
+        payment_start:
+            policy: sliding_window
+            limit: 10
+            interval: '15 minutes'
         # Mot de passe oublié (ADR 0008) : 5 demandes par 15 min et par IP (POST de la demande).
         password_reset_ip:
             policy: sliding_window

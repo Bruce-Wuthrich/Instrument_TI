@@ -10,6 +10,7 @@ use App\Enum\OrderStatus;
 use App\Factory\OrderFactory;
 use App\Factory\ProductFactory;
 use App\Factory\UserFactory;
+use App\Payment\PaymentGatewayRegistry;
 use App\Repository\OrderRepository;
 use App\Service\Order\ExpiredOrderCanceller;
 use App\Service\Order\OrderCancellationMailer;
@@ -75,6 +76,7 @@ final class ExpiredOrderCancellerTest extends KernelTestCase
             self::getContainer()->get('state_machine.order_process'),
             self::getContainer()->get(OrderPaymentDeadline::class),
             $mailer ?? self::getContainer()->get(OrderCancellationMailer::class),
+            self::getContainer()->get(PaymentGatewayRegistry::class),
             $logger ?? $this->createStub(LoggerInterface::class),
         );
     }
@@ -91,6 +93,40 @@ final class ExpiredOrderCancellerTest extends KernelTestCase
         self::assertFalse($rapport->hasFailed());
         self::assertSame('cancelled', $this->statut($expiree), 'La commande expirée doit être annulée.');
         self::assertSame('pending_payment', $this->statut($recente), 'La commande récente doit rester en attente.');
+    }
+
+    public function testLaSessionStripeOuverteEstExpireeApresLAnnulation(): void
+    {
+        $expiree = OrderFactory::createOne(['createdAt' => $this->ilYa('25 hours')]);
+        $expiree->attachStripeCheckoutSession('cs_test_expiree_auto');
+        $sansSession = OrderFactory::createOne(['createdAt' => $this->ilYa('26 hours')]);
+        $this->em()->flush();
+
+        $this->service()->cancelExpired();
+
+        $api = self::getContainer()->get(\App\Payment\Stripe\StripeApi::class);
+        self::assertInstanceOf(\App\Tests\Support\InMemoryStripeApi::class, $api);
+        self::assertSame(['cs_test_expiree_auto'], $api->expiredSessions, 'Seule la commande qui porte une session Stripe est concernée (P6).');
+        self::assertSame('cancelled', $this->statut($expiree));
+        self::assertSame('cancelled', $this->statut($sansSession));
+    }
+
+    public function testUnEchecDExpirationDeSessionNEmpecheNiLAnnulationNiLeLot(): void
+    {
+        $premiere = OrderFactory::createOne(['createdAt' => $this->ilYa('25 hours')]);
+        $premiere->attachStripeCheckoutSession('cs_test_panne');
+        $seconde = OrderFactory::createOne(['createdAt' => $this->ilYa('26 hours')]);
+        $this->em()->flush();
+        $api = self::getContainer()->get(\App\Payment\Stripe\StripeApi::class);
+        self::assertInstanceOf(\App\Tests\Support\InMemoryStripeApi::class, $api);
+        $api->failNextWithTransient('expireCheckoutSession');
+
+        $rapport = $this->service()->cancelExpired();
+
+        self::assertCount(2, $rapport->cancelledIds);
+        self::assertFalse($rapport->hasFailed());
+        self::assertSame('cancelled', $this->statut($premiere));
+        self::assertSame('cancelled', $this->statut($seconde));
     }
 
     public function testSecondPassageNAnnuleRienEtNEnvoieAucunEmail(): void

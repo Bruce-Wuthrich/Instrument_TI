@@ -47,3 +47,5 @@
 /.php-cs-fixer.php
 /.php-cs-fixer.cache
 ###< friendsofphp/php-cs-fixer ###
+# Clé de test du relais Stripe (audit P7), explicite même si /.env.*.local la couvre
+/.env.stripe-cli.local

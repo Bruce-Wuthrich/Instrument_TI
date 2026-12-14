@@ -117,6 +117,10 @@ order:
     back_to_account: "Volver a mi cuenta"
     pay_before: "Pagar antes del {date}"
     payment_expired: "Plazo de pago superado"
+    payment:
+        confirming: "Pago pendiente de confirmación… La página se actualizará cuando el banco confirme el pago."
+        refresh: "Actualizar"
+        not_completed: "Pago no finalizado: puede volver a intentarlo antes del plazo."
     status:
         cart: "Carrito"
         pending_payment: "Pendiente de pago"
@@ -146,6 +150,10 @@ payment:
     back_to_order: "Volver al pedido"
     declined: 'Pago rechazado: fondos insuficientes.'
     declined_generic: "Pago rechazado."
+    unavailable:
+        too_late: "Este pago ya no es posible: el plazo restante es demasiado corto."
+        amount_too_high: "El importe del pedido supera el límite del pago en línea."
+        provider: "El servicio de pago no está disponible temporalmente, inténtelo de nuevo en un momento."
     flash:
         invalid_token: "Token de seguridad no válido, inténtelo de nuevo."
         not_pending: "Este pedido ya no está pendiente de pago."
@@ -247,6 +255,16 @@ email:
         no_charge: "No se ha cobrado ningún importe."
         reorder: "Si todavía desea estos artículos, puede realizar un nuevo pedido desde nuestro catálogo:"
         catalogue_link: "Ver el catálogo"
+    payment_refunded:
+        subject: "Su pago ha sido reembolsado"
+        heading: "Su pago ha sido reembolsado, {first_name}"
+        intro: "Su pago no ha podido aplicarse a su pedido, por lo que se le ha reembolsado íntegramente."
+        order_reference: "Referencia del pedido:"
+        reason: "{reason, select, expired {Había vencido el plazo de pago del pedido.} order_cancelled {El pedido había sido cancelado.} out_of_stock {Un artículo del pedido ya no estaba disponible en cantidad suficiente.} already_paid {El pedido ya había sido pagado.} other {El pago no correspondía al pedido.}}"
+        amount: "Importe reembolsado: {amount}"
+        full_refund: "El importe cobrado se le ha reembolsado íntegramente."
+        bank_delay: "Según su banco, el reembolso puede tardar unos días en aparecer en su extracto."
+        signature: "Atentamente, el equipo de la tienda."
     reset_password:
         subject: "Restablecimiento de su contraseña"
         heading: "Restablecimiento de su contraseña, {first_name}"

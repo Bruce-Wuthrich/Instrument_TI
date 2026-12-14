@@ -2,21 +2,23 @@
 
 > Document de référence (étape 12 de `PLAN.md`, service `worker` et planification ajoutés par l'ADR 0007). Source : `compose.yaml`, `docker/`, `.claude/hooks/docker-up.sh`. L'architecture applicative est décrite dans [`../architecture/overview.md`](../architecture/overview.md).
 
-En développement, toutes les briques tournent dans des conteneurs (six services, dont `worker`). Les commandes PHP, Composer et Symfony s'exécutent **dans le conteneur `php`** (`docker compose exec php ...`). Le projet s'appelle `instruments_ti` (`name:` de `compose.yaml`).
+En développement, toutes les briques tournent dans des conteneurs (six services par défaut, dont `worker`, plus un relais Stripe optionnel `stripe-cli` derrière le profil `stripe`, section 3.2). Les commandes PHP, Composer et Symfony s'exécutent **dans le conteneur `php`** (`docker compose exec php ...`). Le projet s'appelle `instruments_ti` (`name:` de `compose.yaml`).
 
 ## 1. Services
 
 | Service | Image | Rôle | Ports publiés | Volumes |
 |---------|-------|------|---------------|---------|
-| `nginx` | `nginx:1.27-alpine` | Serveur HTTP, sert `public/`, relaie les `.php` à `php:9000` | `127.0.0.1:8000:80` | `.` → `/var/www/html` (lecture seule) ; `docker/nginx/default.conf` |
+| `nginx` | `nginx:1.27-alpine` | Serveur HTTP, sert `public/`, relaie les `.php` à `php:9000` ; réseaux `default` et `stripe` | `127.0.0.1:8000:80` | `.` → `/var/www/html` (lecture seule) ; `docker/nginx/default.conf` |
 | `php` | build `docker/php` (`php:8.5-fpm`) | PHP-FPM, Composer, console Symfony | aucun (`9000` interne seulement) | `.` → `/var/www/html` ; volume `composer_cache` |
 | `database` | `mariadb:11.4` | Base de données | aucun | volume `database_data` ; healthcheck `healthcheck.sh --connect --innodb_initialized` |
 | `phpmyadmin` | `phpmyadmin:5.2.3` | Interface d'administration SQL (dev) | `127.0.0.1:8080:80` | aucun |
 | `mailer` | `axllent/mailpit:v1.34.1` | Capture des e-mails (SMTP et interface web) | `127.0.0.1:8025:8025` (web), `127.0.0.1:1025:1025` (SMTP) | aucun |
-| `worker` | build `docker/php` (même image que `php`) | Messenger `async` (envoi des e-mails) et Scheduler `scheduler_default` (annulation des commandes expirées, ADR 0007) | aucun | `.` → `/var/www/html` ; volume `composer_cache` |
+| `worker` | build `docker/php` (même image que `php`) | Messenger : transports `async` (e-mails), `stripe_webhooks` (événements Stripe, ADR 0010) et Scheduler `scheduler_default` (annulation des commandes expirées, ADR 0007 ; reprise des remboursements Stripe en attente, ADR 0010) | aucun | `.` → `/var/www/html` ; volume `composer_cache` |
+| `stripe-cli` | `stripe/stripe-cli:v1.56.0` | Relais des webhooks Stripe de **test** vers `nginx` (`stripe listen`), profil `stripe` (section 3.2) | aucun | aucun ; réseau `stripe` seulement |
 
 Points communs :
 - Tous les ports publiés sont liés à `127.0.0.1` : rien n'est exposé sur le réseau local.
+- Réseau `stripe` (déclaré dans `compose.yaml`) : partagé par `nginx` et `stripe-cli` uniquement. Le relais n'atteint ni `php` ni `database`.
 - `php` et `worker` dépendent de `database` (condition `service_healthy`) ; `nginx` dépend de `php` ; `phpmyadmin` dépend de `database`.
 - `restart: unless-stopped` sur chaque service.
 
@@ -34,6 +36,8 @@ Points communs :
 `database` reçoit `MARIADB_DATABASE` (défaut `app`), `MARIADB_USER` (`app`), `MARIADB_PASSWORD` (`app`), `MARIADB_ROOT_PASSWORD` (`root`). Ce sont des identifiants de **développement non sensibles** ; ne jamais les réutiliser hors dev.
 
 `phpmyadmin` se connecte automatiquement à `database` avec `PMA_USER` / `PMA_PASSWORD` (mêmes valeurs que l'application). phpMyAdmin et Mailpit sont **réservés au dev** : ne pas les déployer en préproduction.
+
+Variables de paiement (`APP_PAYMENT_GATEWAY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `APP_STRIPE_INSTANCE`) : **non injectées par `compose.yaml`**. Le conteneur `php` et le `worker` les lisent dans `.env.local` (monté avec le dépôt) ; `APP_PAYMENT_GATEWAY=fake` par défaut. Clés de test uniquement (`sk_test_…`, `whsec_…`). Voir section 3.2.
 
 Remarque : `docker compose` lit aussi le fichier `.env` de Symfony pour l'interpolation (`${VAR}`) ; il ne contient aucune variable utilisée par `compose.yaml` en dehors des défauts.
 
@@ -55,6 +59,7 @@ Les fichiers `.env` committés contiennent les mêmes valeurs de dev (`DATABASE_
 - `/uploads/` servi directement par nginx (`try_files`, `expires 1h`, pas de log d'accès) : images produit et miniatures.
 - Tout autre fichier `.php` renvoie 404.
 - `client_max_body_size 10M`.
+- `location = /webhook/stripe` : corps limité à **256 Kio** (`client_max_body_size 256k`), relayé à `index.php` ; aucun `add_header` dans ce bloc (il annulerait ceux du niveau `server`). Le contrôle de taille est refait par Symfony (`StripeRequestParser::MAX_BODY_BYTES`).
 - Journal d'accès (`access_log … masque`) : le jeton du lien de réinitialisation du mot de passe (`/{langue}/{reinitialiser-mot-de-passe|reset-password|restablecer-contrasena|wachtwoord-herstellen}/{jeton}`) est remplacé par `***` dans la requête et le `Referer` (`map` en tête du fichier, inclus dans le bloc `http`). Les journaux restent néanmoins sensibles (IP, adresses visitées).
 - En-têtes au niveau `server` uniquement : `X-Frame-Options DENY`, `X-Content-Type-Options nosniff`, `Referrer-Policy` (`strict-origin-when-cross-origin`, ajoutée seulement si Symfony n'en pose pas : `map $upstream_http_referrer_policy`, pour laisser passer le `no-referrer` de la redirection de réinitialisation du mot de passe), `Permissions-Policy`, `Content-Security-Policy` (appliquée) et `Content-Security-Policy-Report-Only` (à durcir avec des nonces). **Pas de HSTS** en HTTP local.
 
@@ -79,17 +84,19 @@ Accès :
 
 ### 3.1 Worker : e-mails asynchrones et tâches planifiées
 
-En dev comme en préproduction, `SendEmailMessage` est routé vers le transport `async` (`config/packages/messenger.yaml`). Le service `worker` consomme `async` et `scheduler_default` :
+En dev comme en préproduction, `SendEmailMessage` est routé vers le transport `async` (`config/packages/messenger.yaml`) et les événements Stripe vers `stripe_webhooks` (ADR 0010). Le service `worker` consomme les trois transports :
 
 ```bash
-php bin/console messenger:consume async scheduler_default --time-limit=3600 --memory-limit=128M -vv
+php bin/console messenger:consume async stripe_webhooks scheduler_default --time-limit=3600 --memory-limit=128M -vv
 ```
 
 - **Conséquence** : sans `worker` en marche, les e-mails (confirmation de commande, annulation automatique) et les demandes de réinitialisation du mot de passe (`PasswordResetRequested`, ADR 0008) restent dans la table `messenger_messages` et n'arrivent pas dans Mailpit. Le lien de réinitialisation n'est pas lui-même mis en file : le worker génère le jeton et envoie l'e-mail directement (le jeton n'est jamais écrit dans `messenger_messages`). Seul le test (`when@test`) envoie en `sync`.
 - **Redémarrage** : le worker garde le code compilé en mémoire. Après une modification de code ou de configuration, relancer : `docker compose restart worker`. Il s'arrête de lui-même après 1 h (`--time-limit`) ; `restart: unless-stopped` le relance.
+- **Changement de commande** : une modification de la ligne `command:` de `compose.yaml` (par exemple l'ajout du transport `stripe_webhooks`) n'est pas prise en compte par `restart` : recréer le conteneur avec `docker compose up -d worker`.
+- **Sans `worker`** : un webhook Stripe reçu reste dans `messenger_messages` (transport `stripe_webhooks`) jusqu'au passage du worker ; la commande ne passe pas en `paid` tant qu'il ne tourne pas.
 - **Logs** : `docker compose logs -f worker` (sortie détaillée `-vv`).
 - **Un seul worker** : ne pas faire `docker compose up -d --scale worker=2`. Les passages seraient doublés (sans danger, le traitement est idempotent, mais inutiles).
-- **Planification** : `App\Scheduler\MainSchedule` lance `app:orders:cancel-expired` toutes les 15 minutes. Vérifier le planning : `docker compose exec php php bin/console debug:scheduler`.
+- **Planification** : `App\Scheduler\MainSchedule` lance `app:orders:cancel-expired` et `app:stripe:retry-pending-refunds` toutes les 15 minutes. Vérifier le planning : `docker compose exec php php bin/console debug:scheduler`.
 
 Annulation des commandes expirées (lancement manuel, même traitement que le planning) :
 
@@ -102,6 +109,45 @@ docker compose exec php php bin/console app:orders:cancel-expired --limit=50    
 Une commande `pending_payment` est expirée quand `createdAt + ORDER_PAYMENT_TTL` est passé. Pour tester avec un délai court, mettre `ORDER_PAYMENT_TTL=PT5M` dans `.env.local`, puis `docker compose restart worker` (le worker lit la configuration au démarrage et doit être relancé).
 
 Les fixtures de démo créent une commande déjà expirée : au premier passage du planning (ou de la commande manuelle), elle est annulée et son e-mail apparaît dans Mailpit.
+
+### 3.2 Paiement Stripe en mode test (ADR 0010)
+
+La passerelle par défaut est la factice (`APP_PAYMENT_GATEWAY=fake`). Stripe ne s'active que pour un poste qui le demande, en **mode test** uniquement (`sk_test_…`, `whsec_…` ; `sk_live_` est refusée par l'application).
+
+Mise en place (une fois) :
+
+```bash
+# 1. Clé secrète de TEST, dans un fichier dédié au relais (non versionné, droits 600)
+printf 'STRIPE_SECRET_KEY=sk_test_...\n' > .env.stripe-cli.local && chmod 600 .env.stripe-cli.local
+
+# 2. Démarrer le relais des webhooks (profil « stripe » : jamais lancé par défaut)
+docker compose --profile stripe up -d stripe-cli
+
+# 3. Lire le secret de signature affiché par le relais (whsec_...)
+docker compose logs stripe-cli
+```
+
+Puis, dans `.env.local` (non versionné) : `APP_PAYMENT_GATEWAY=stripe`, `STRIPE_SECRET_KEY=sk_test_...`, `STRIPE_WEBHOOK_SECRET=whsec_...` (la valeur lue au point 3) et `ORDER_PAYMENT_TTL` d'au moins `PT1H` (sinon le paiement Stripe est refusé). Appliquer :
+
+```bash
+docker compose restart php worker
+```
+
+- `stripe-cli` lit `STRIPE_SECRET_KEY` dans `.env.stripe-cli.local` seulement ; le fichier doit contenir une clé `sk_test_` (sinon le conteneur s'arrête avec un message). Le relais transfère les événements `checkout.session.completed` et `checkout.session.expired` vers `http://nginx/webhook/stripe`, sur le réseau `stripe` (il n'atteint ni `php` ni `database`).
+- Le paiement n'est confirmé **que** par le webhook : le retour depuis Checkout n'applique rien. Sans `stripe-cli`, ou sans `worker`, la commande reste `pending_payment`.
+- Carte de test : `4242 4242 4242 4242` (date future, CVC quelconque).
+- Le webhook est traité par le worker (transport `stripe_webhooks`) : après une modification de code, `docker compose restart worker` ; après une modification de la commande du service `worker` dans `compose.yaml`, `docker compose up -d worker`.
+- Plusieurs environnements partageant un même compte Stripe de test : chacun définit son `APP_STRIPE_INSTANCE` dans `.env.local` ; un événement d'une autre instance est ignoré.
+- Remboursements automatiques en attente (`refund_pending`) : relancés toutes les 15 minutes par le planning. Lancement manuel :
+
+```bash
+docker compose exec php php bin/console app:stripe:retry-pending-refunds --limit=50
+docker compose exec php php bin/console doctrine:query:sql "SELECT event_id, outcome, refund_reason, created_at FROM stripe_processed_events WHERE outcome IN ('refund_pending', 'refund_failed', 'manual_review') ORDER BY created_at"
+```
+
+Les paiements `manual_review` ne sont jamais remboursés automatiquement : les traiter à la main dans le tableau de bord Stripe de test. Schéma de la table : [`../architecture/database-schema.md`](../architecture/database-schema.md), section 3.11.
+
+Le corps d'un webhook est limité à 256 Kio au niveau de nginx (et de Symfony) ; au-delà, la requête est refusée.
 
 ## 4. Hook de démarrage de session (`.claude/hooks/docker-up.sh`)
 

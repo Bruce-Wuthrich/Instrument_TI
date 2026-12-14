@@ -79,8 +79,10 @@ final class FakePaymentTest extends WebTestCase
         $this->client->request('POST', '/fr/commande', ['checkout' => ['_token' => 'csrf-token', 'shipping' => $adresse, 'billingSameAsShipping' => '1', 'billing' => $adresse, 'cartFingerprint' => $empreinte]]);
         self::assertResponseRedirects();
         $crawler = $this->client->followRedirect();
-        self::assertSelectorExists('a.button', 'Le bouton Payer doit être proposé.');
-        $this->client->click($crawler->selectLink('Payer')->link());
+        self::assertSelectorExists('form[data-turbo="false"] button.button', 'Le bouton Payer (formulaire POST, sans Turbo) doit être proposé.');
+        $this->client->submitForm('Payer');
+        self::assertResponseStatusCodeSame(303);
+        $this->client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Banque Factice');
 
@@ -134,7 +136,7 @@ final class FakePaymentTest extends WebTestCase
         self::assertSame('pending_payment', $etat['status']);
         self::assertNull($etat['reference']);
         self::assertSame(10, $etat['stock']);
-        self::assertSelectorExists('a.button', 'La commande doit rester payable.');
+        self::assertSelectorExists('form[action$="/paiement"] button.button', 'La commande doit rester payable.');
     }
 
     public function testAbandonAnnuleLaCommande(): void
@@ -285,12 +287,12 @@ final class FakePaymentTest extends WebTestCase
     {
         [$order] = $this->commandeDuClient();
         $this->client->request('GET', '/fr/commande/'.$this->id($order));
-        self::assertSelectorExists('a.button[href="/fr/paiement/'.$this->id($order).'"]', 'Le propriétaire voit Payer.');
+        self::assertSelectorExists('form[action="/fr/commande/'.$this->id($order).'/paiement"] button.button', 'Le propriétaire voit Payer.');
 
         $this->client->loginUser(UserFactory::new()->admin()->create());
         $this->client->request('GET', '/fr/commande/'.$this->id($order));
         self::assertResponseIsSuccessful();
-        self::assertSelectorNotExists('a.button[href^="/fr/paiement/"]', 'Un admin non propriétaire ne voit pas Payer.');
+        self::assertSelectorNotExists('form[action$="/paiement"]', 'Un admin non propriétaire ne voit pas Payer.');
     }
 
     public function testBoutonPayerAbsentPourUneCommandePayeeOuAnnulee(): void
@@ -301,7 +303,7 @@ final class FakePaymentTest extends WebTestCase
             $order = OrderFactory::new()->$etat()->create(['customer' => $user]);
             $this->client->request('GET', '/fr/commande/'.$this->id($order));
             self::assertResponseIsSuccessful();
-            self::assertSelectorNotExists('a.button[href^="/fr/paiement/"]', sprintf('Pas de bouton Payer pour une commande %s.', $etat));
+            self::assertSelectorNotExists('form[action$="/paiement"]', sprintf('Pas de bouton Payer pour une commande %s.', $etat));
         }
     }
 }

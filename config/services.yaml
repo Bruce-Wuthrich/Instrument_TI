@@ -20,6 +20,8 @@ parameters:
     app.order_payment_ttl: '%env(ORDER_PAYMENT_TTL)%'
     # Interrupteur du paiement factice (APP_FAKE_PAYMENT_ENABLED, 1 par défaut) : à 0, les routes /paiement/* répondent 404
     # et le bouton « Payer » disparaît (production avec une vraie passerelle).
+    # Passerelle des nouveaux paiements (APP_PAYMENT_GATEWAY : fake ou stripe) ; une valeur inconnue fait échouer la résolution (ADR 0010).
+    app.payment_gateway: '%env(enum:App\Payment\PaymentProvider:APP_PAYMENT_GATEWAY)%'
     app.fake_payment_enabled: '%env(bool:APP_FAKE_PAYMENT_ENABLED)%'
     # Dossiers d'images : catalogue (Vich) et copies archivées par commande (audit A2). Surchargés en test.
     app.product_uploads_dir: '%kernel.project_dir%/public/uploads/products'
@@ -41,14 +43,25 @@ services:
             # Données de démo (tableaux PHP, pas des classes)
             - '../src/Story/data/'
 
+    # Passerelle active des nouveaux paiements, choisie par APP_PAYMENT_GATEWAY via le registre (ADR 0010).
+    App\Payment\PaymentGatewayInterface:
+        factory: ['@App\Payment\PaymentGatewayRegistry', 'active']
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
 
-when@dev: &fixtures_purger
+when@dev:
     services:
         # Purge de `doctrine:fixtures:load -n` compatible avec la FK auto-référente de category :
         # décore la factory « default » du bundle (qui n'existe qu'en dev / test).
         App\DataFixtures\FkSafePurgerFactory:
             decorates: doctrine.fixtures.purger.orm_purger_factory
 
-when@test: *fixtures_purger
+when@test:
+    services:
+        App\DataFixtures\FkSafePurgerFactory:
+            decorates: doctrine.fixtures.purger.orm_purger_factory
+
+        # Aucun appel réseau en test : l'API Stripe est remplacée par une implémentation en mémoire (ADR 0010, §12).
+        App\Tests\Support\InMemoryStripeApi: ~
+        App\Payment\Stripe\StripeApi: '@App\Tests\Support\InMemoryStripeApi'

@@ -15,6 +15,7 @@ final readonly class PaymentProcessingResult
      * @param bool                      $alreadyHandled la commande n'était plus en attente de paiement (idempotence)
      * @param bool                      $expired        le délai de paiement de la commande est dépassé (garde `pay`, ADR 0007)
      * @param list<TranslatableMessage> $messages       motifs (échec de paiement ou transition bloquée), à traduire à l'affichage
+     * @param list<string>              $blockerCodes   codes des `TransitionBlocker` de la garde `pay`
      */
     public function __construct(
         public PaymentStatus $status,
@@ -22,6 +23,7 @@ final readonly class PaymentProcessingResult
         public bool $alreadyHandled = false,
         public array $messages = [],
         public bool $expired = false,
+        public array $blockerCodes = [],
     ) {
     }
 }

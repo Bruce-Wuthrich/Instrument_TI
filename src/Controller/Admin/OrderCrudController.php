@@ -7,6 +7,7 @@ namespace App\Controller\Admin;
 use App\Entity\Order;
 use App\Enum\OrderStatus;
 use App\I18n\Locales;
+use App\Payment\PaymentProvider;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
@@ -91,6 +92,11 @@ class OrderCrudController extends AbstractCrudController
         yield MoneyField::new('totalInCents', 'Total TTC')->setCurrency('EUR')->setStoredAsCents(true);
         yield DateTimeField::new('paidAt', 'Payée le');
         yield TextField::new('paymentReference', 'Référence de paiement')->onlyOnDetail();
+        yield ChoiceField::new('paymentProvider', 'Moyen de paiement')
+            ->setChoices(['Banque factice' => PaymentProvider::Fake, 'Stripe' => PaymentProvider::Stripe])
+            ->onlyOnDetail();
+        yield TextField::new('stripeCheckoutSessionId', 'Session Stripe Checkout')->onlyOnDetail();
+        yield TextField::new('refundReference', 'Référence de remboursement')->onlyOnDetail();
         yield DateTimeField::new('updatedAt', 'Modifiée le')->onlyOnDetail();
         yield Field::new('items', 'Articles (copie à l\'achat)')
             ->setTemplatePath('admin/order/_items.html.twig')

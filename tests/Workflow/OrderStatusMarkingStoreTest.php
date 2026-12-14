@@ -8,6 +8,7 @@ use App\Entity\Embeddable\PostalAddress;
 use App\Entity\Order;
 use App\Entity\User;
 use App\Enum\OrderStatus;
+use App\Payment\PaymentProvider;
 use App\Workflow\OrderStatusMarkingStore;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Workflow\Marking;
@@ -74,8 +75,9 @@ final class OrderStatusMarkingStoreTest extends TestCase
     {
         $methodes = (new \ReflectionClass(Order::class))->getMethods(\ReflectionMethod::IS_PUBLIC);
         foreach ($methodes as $methode) {
-            // Un setter de statut accepterait un OrderStatus ou une chaîne nommée « status ».
-            self::assertDoesNotMatchRegularExpression('/status/i', 'getStatus' === $methode->getName() ? '' : $methode->getName(), sprintf('La méthode publique « %s » ne doit pas toucher au statut.', $methode->getName()));
+            // Un setter de statut accepterait un OrderStatus ou une chaîne nommée « status ». Exemptions : les lectures
+            // seules `getStatus()` et `getRefundStatus()` (statut du remboursement chez la passerelle, pas de la commande).
+            self::assertDoesNotMatchRegularExpression('/status/i', \in_array($methode->getName(), ['getStatus', 'getRefundStatus'], true) ? '' : $methode->getName(), sprintf('La méthode publique « %s » ne doit pas toucher au statut.', $methode->getName()));
             foreach ($methode->getParameters() as $parametre) {
                 $type = (string) $parametre->getType();
                 self::assertStringNotContainsString('OrderStatus', $type, sprintf('« %s » ne doit pas accepter un OrderStatus.', $methode->getName()));
@@ -90,8 +92,10 @@ final class OrderStatusMarkingStoreTest extends TestCase
         $order = $this->commande();
         $order->touch();
         $order->markPaidAt(new \DateTimeImmutable());
-        $order->setPaymentReference('ref');
+        $order->recordPayment(PaymentProvider::Fake, 'ref');
+        $order->recordRefund('re_test');
+        $order->attachStripeCheckoutSession('cs_test');
 
-        self::assertSame(OrderStatus::Cart, $order->getStatus(), 'touch, markPaidAt et setPaymentReference ne doivent pas changer le statut.');
+        self::assertSame(OrderStatus::Cart, $order->getStatus(), 'touch, markPaidAt, recordPayment, recordRefund et attachStripeCheckoutSession ne doivent pas changer le statut.');
     }
 }

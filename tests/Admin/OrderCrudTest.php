@@ -9,6 +9,7 @@ use App\Factory\OrderFactory;
 use App\Factory\PostalAddressFactory;
 use App\Factory\ProductFactory;
 use App\Factory\UserFactory;
+use App\Payment\PaymentProvider;
 
 /** Commandes du back-office : lecture seule, filtres, détail (snapshot, adresses), boutons de transition. */
 final class OrderCrudTest extends AbstractAdminTestCase
@@ -121,7 +122,7 @@ final class OrderCrudTest extends AbstractAdminTestCase
     public function testDetailAfficheReferenceDePaiementEnLectureSeule(): void
     {
         $order = OrderFactory::createOne(['status' => OrderStatus::Paid]);
-        $order->setPaymentReference('FAKE-0123456789ABCDEF');
+        $order->recordPayment(PaymentProvider::Fake, 'FAKE-0123456789ABCDEF');
         $this->em()->flush();
 
         $this->client->request('GET', '/admin/order/'.$this->uuid($order));
@@ -132,7 +133,7 @@ final class OrderCrudTest extends AbstractAdminTestCase
     public function testPaymentReferenceEtPaidAtNeSontPasModifiablesParLeBackOffice(): void
     {
         $order = OrderFactory::createOne(['status' => OrderStatus::Paid]);
-        $order->setPaymentReference('FAKE-ORIGINE');
+        $order->recordPayment(PaymentProvider::Fake, 'FAKE-ORIGINE');
         $this->em()->flush();
         $id = $this->uuid($order);
 

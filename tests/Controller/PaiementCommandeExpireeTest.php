@@ -153,7 +153,7 @@ final class PaiementCommandeExpireeTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('p.muted', $avantLe);
         self::assertSelectorTextContains('p.muted', $echeance);
-        self::assertSelectorExists('a.button[href*="'.$order->getId()->toRfc4122().'"]', 'Le bouton Payer doit être proposé.');
+        self::assertSelectorExists('form[action*="'.$order->getId()->toRfc4122().'"] button.button', 'Le bouton Payer doit être proposé.');
         self::assertSelectorTextNotContains('body', $mentionExpiree);
     }
 
@@ -166,7 +166,7 @@ final class PaiementCommandeExpireeTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.flash-error', $mentionExpiree);
-        self::assertSelectorNotExists('a.button', 'Aucun bouton Payer ne doit apparaître sur une commande expirée.');
+        self::assertSelectorNotExists('form[action$="/paiement"]', 'Aucun bouton Payer ne doit apparaître sur une commande expirée.');
         self::assertSelectorTextContains('p.muted', $avantLe, 'L\'échéance reste affichée.');
     }
 
@@ -188,6 +188,6 @@ final class PaiementCommandeExpireeTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextNotContains('body', 'À payer avant le');
         self::assertSelectorTextNotContains('body', 'Délai de paiement dépassé');
-        self::assertSelectorNotExists('a.button');
+        self::assertSelectorNotExists('form[action$="/paiement"]');
     }
 }

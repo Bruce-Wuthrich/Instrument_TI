@@ -9,6 +9,7 @@ use App\Entity\OrderItem;
 use App\Entity\Product;
 use App\Enum\OrderStatus;
 use App\I18n\Locales;
+use App\Payment\PaymentProvider;
 use App\Service\Checkout\OrderImageArchiver;
 use App\Service\Payment\OrderConfirmationMailer;
 use Symfony\Component\Workflow\WorkflowInterface;
@@ -126,6 +127,10 @@ final class OrderFactory extends PersistentObjectFactory
             /** @var OrderStatus $status */
             $status = $a['status'];
             foreach (self::PATHS[$status->value] as $transition) {
+                if ('pay' === $transition) {
+                    // Commande de démonstration payée par la passerelle factice (ADR 0010).
+                    $order->recordPayment(PaymentProvider::Fake, 'FAKE-'.strtoupper(bin2hex(random_bytes(8))));
+                }
                 $this->orderProcessStateMachine->apply($order, $transition);
             }
             if (\in_array($status, [OrderStatus::Paid, OrderStatus::Shipped, OrderStatus::Refunded], true)) {

@@ -17,7 +17,7 @@ use Twig\Environment;
 
 /**
  * Limite les POST sensibles : validation de la commande (`app_checkout`) et issue du paiement factice
- * (`app_fake_payment_issue`). Clé = utilisateur connecté, adresse IP en repli ; réponse 429 sans effet de bord.
+ * (`app_fake_payment_issue`) et démarrage du paiement (`app_order_pay`). Clé = utilisateur connecté, adresse IP en repli ; réponse 429 sans effet de bord.
  */
 final class PaymentRateLimitListener
 {
@@ -26,6 +26,8 @@ final class PaymentRateLimitListener
         private readonly RateLimiterFactoryInterface $checkoutLimiter,
         #[Autowire(service: 'limiter.fake_payment')]
         private readonly RateLimiterFactoryInterface $paymentLimiter,
+        #[Autowire(service: 'limiter.payment_start')]
+        private readonly RateLimiterFactoryInterface $paymentStartLimiter,
         private readonly TokenStorageInterface $tokenStorage,
         private readonly Environment $twig,
     ) {
@@ -43,6 +45,7 @@ final class PaymentRateLimitListener
         $factory = match ($request->attributes->get('_route')) {
             'app_checkout' => $this->checkoutLimiter,
             'app_fake_payment_issue' => $this->paymentLimiter,
+            'app_order_pay' => $this->paymentStartLimiter,
             default => null,
         };
         if (null === $factory) {
