@@ -284,3 +284,31 @@ alias upgp='docker compose exec php bash'
    - Échéance:  Oui, afficher (Recommandé)
    - Motif:     Non, pas maintenant (Recommandé)
    - Délai:     Oui, variable d'env (Recommandé)
+   - je pull la derniere version du projet
+   - je lance docker
+   - le worker redemarre en boucle
+   - je demande a claude de verifier le worker docker
+   - claude trouve que symfony scheduler manque dans vendor
+   - je lance composer install
+   - le worker reste demarrer
+   - tout les tests ciblés passe 113 tests et 380 assertions
+
+## etape 18
+
+**branch feature_18_mot_de_passe_oublie**
+
+##
+
+**claude**
+   - je lance l etape mot de passe oublie
+   - je choisi les choix recommander
+   - claude ajoute le mot de passe oublie en fr en es en nl et en anglais
+   - je demande un audit de securite
+   - l audit trouve des problemes avec le jeton et messenger
+   - je demande a claude de corriger les problemes
+   - l audit trouve que le jeton est encore dans les logs symfony
+   - claude masque le jeton dans les logs symfony nginx et caddy
+   - claude ajoute des tests
+   - tout les tests passe 952 tests et 7262 assertions
+   - je redemarre le worker
+   - je commit et je push

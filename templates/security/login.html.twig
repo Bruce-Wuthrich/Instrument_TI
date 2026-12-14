@@ -33,6 +33,7 @@
             <button type="submit" class="button">{{ 'security.login.submit'|trans }}</button>
         </form>
 
+        <p class="muted"><a href="{{ path('app_forgot_password_request') }}">{{ 'security.login.forgot_password'|trans }}</a></p>
         <p class="muted">{{ 'security.login.no_account'|trans({link_start: '<a href="' ~ path('app_register')|e('html_attr') ~ '">', link_end: '</a>'})|raw }}</p>
     </section>
 {% endblock %}

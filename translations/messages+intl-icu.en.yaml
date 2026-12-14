@@ -169,7 +169,23 @@ security:
         invalid_credentials: "Invalid credentials."
         submit: "Log in"
         no_account: "No account yet? {link_start}Sign up{link_end}."
+        forgot_password: "Forgot your password?"
     logout_refused: "Logout was refused (invalid security token). Please try again."
+    forgot_password:
+        title: "Forgot your password"
+        help: "Enter the email address of your account: if it matches an account, we will send you a link to choose a new password."
+        submit: "Send the link"
+        back_to_login: "Back to login"
+        check_email_title: "Check your inbox"
+        check_email_message: "If an account exists for this address, an email with a reset link has just been sent to it."
+        validity: "This link is valid for {unit, select, hours {{count, plural, one {# hour} other {# hours}}} other {{count, plural, one {# minute} other {# minutes}}}}."
+        check_spam: "Remember to check your spam folder."
+    reset_password:
+        title: "New password"
+        help: "Choose a new password for your account."
+        submit: "Save the password"
+        invalid_link: "This reset link is invalid or has expired. Please make a new request."
+        success: "Your password has been changed. You can now log in."
 
 registration:
     title: "Sign up"
@@ -187,6 +203,7 @@ form:
     email: "Email"
     password: "Password"
     password_confirm: "Confirm password"
+    password_new: "New password"
     company: "Company (optional)"
     street: "Street and number"
     street_complement: "Address line 2 (optional)"
@@ -213,6 +230,19 @@ email:
         no_charge: "No amount has been charged."
         reorder: "If you still want these items, you can place a new order from our catalogue:"
         catalogue_link: "View the catalogue"
+    reset_password:
+        subject: "Reset your password"
+        heading: "Reset your password, {first_name}"
+        intro: "We received a request to reset the password of your account."
+        link_label: "Choose a new password"
+        validity: "This link is valid for {unit, select, hours {{count, plural, one {# hour} other {# hours}}} other {{count, plural, one {# minute} other {# minutes}}}}."
+        ignore: "If you did not make this request, please ignore this email: your password will not change."
+    password_changed:
+        subject: "Your password has been changed"
+        heading: "Your password has been changed, {first_name}"
+        intro: "The password of your account has just been changed."
+        not_you: "If this was not you, make a new reset request immediately:"
+        link_label: "Reset my password"
 
 rate_limit:
     title: "Too many requests"

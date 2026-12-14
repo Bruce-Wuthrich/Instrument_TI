@@ -7,6 +7,8 @@ namespace App\Tests\Admin;
 use App\Entity\User;
 use App\Factory\OrderFactory;
 use App\Factory\UserFactory;
+use SymfonyCasts\Bundle\ResetPassword\Exception\ResetPasswordExceptionInterface;
+use SymfonyCasts\Bundle\ResetPassword\ResetPasswordHelperInterface;
 
 /** Utilisateurs du back-office : édition (identité, rôles), garde-fous sur soi-même et sur les commandes. */
 final class UserCrudTest extends AbstractAdminTestCase
@@ -48,6 +50,70 @@ final class UserCrudTest extends AbstractAdminTestCase
         self::assertResponseRedirects();
         $ligne = $this->em()->getConnection()->fetchAssociative('SELECT email, first_name, last_name FROM user WHERE id = ?', [$user->getId()->toBinary()]);
         self::assertSame(['email' => 'apres@user.test', 'first_name' => 'Après', 'last_name' => 'Nouveau'], $ligne);
+    }
+
+    private function nombreDeDemandesDeReinitialisation(): int
+    {
+        return (int) $this->sql('SELECT COUNT(*) FROM reset_password_request');
+    }
+
+    /** Audit P1 : une demande de réinitialisation en cours ne survit pas à un changement d'email par l'administrateur. */
+    public function testLeChangementDEmailInvalideLesDemandesDeReinitialisationEnCours(): void
+    {
+        $user = UserFactory::createOne(['email' => 'avant-reset@user.test']);
+        $helper = self::getContainer()->get(ResetPasswordHelperInterface::class);
+        $jeton = $helper->generateResetToken($user)->getToken();
+        self::assertSame(1, $this->nombreDeDemandesDeReinitialisation());
+        $page = $this->client->request('GET', $this->urlEdition($user));
+
+        $this->soumettre($page, 'User', ['email' => 'apres-reset@user.test']);
+
+        self::assertResponseRedirects();
+        self::assertSame(0, $this->nombreDeDemandesDeReinitialisation());
+        try {
+            $helper->validateTokenAndFetchUser($jeton);
+            self::fail('Le lien envoyé à l\'ancienne adresse doit être refusé.');
+        } catch (ResetPasswordExceptionInterface) {
+            $this->addToAssertionCount(1);
+        }
+    }
+
+    public function testUnChangementDeCasseDeLEmailNInvalidePasLesDemandes(): void
+    {
+        $user = UserFactory::createOne(['email' => 'casse@user.test']);
+        self::getContainer()->get(ResetPasswordHelperInterface::class)->generateResetToken($user);
+        $page = $this->client->request('GET', $this->urlEdition($user));
+
+        $this->soumettre($page, 'User', ['email' => 'CASSE@user.test']);
+
+        self::assertSame(1, $this->nombreDeDemandesDeReinitialisation());
+    }
+
+    public function testLeChangementDEmailAvecRetraitDuRoleAdminInvalideAussiLesDemandes(): void
+    {
+        $autre = UserFactory::new()->admin()->create(['email' => 'autre-admin@user.test']);
+        self::getContainer()->get(ResetPasswordHelperInterface::class)->generateResetToken($autre);
+        $page = $this->client->request('GET', $this->urlEdition($autre));
+
+        $this->soumettre($page, 'User', ['email' => 'ex-admin@user.test', 'roles' => ['ROLE_USER']], remplacer: ['roles']);
+
+        self::assertResponseRedirects();
+        self::assertNotContains('ROLE_ADMIN', $this->roles($autre));
+        self::assertSame(0, $this->nombreDeDemandesDeReinitialisation());
+    }
+
+    public function testModifierUnAutreChampConserveLesDemandesDeReinitialisation(): void
+    {
+        $user = UserFactory::createOne(['email' => 'inchange@user.test']);
+        $helper = self::getContainer()->get(ResetPasswordHelperInterface::class);
+        $jeton = $helper->generateResetToken($user)->getToken();
+        $page = $this->client->request('GET', $this->urlEdition($user));
+
+        $this->soumettre($page, 'User', ['firstName' => 'Prénom modifié']);
+
+        self::assertResponseRedirects();
+        self::assertSame(1, $this->nombreDeDemandesDeReinitialisation());
+        self::assertSame($user->getId()->toRfc4122(), $helper->validateTokenAndFetchUser($jeton)->getId()->toRfc4122());
     }
 
     public function testEmailDejaUtiliseEstRefuse(): void

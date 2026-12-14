@@ -1,6 +1,6 @@
 # Schéma de la base de données
 
-> **Statut : conception validée (étape 4 de `PLAN.md`, 2026-12-03) et implémentée.** Migrations : `Version20261203095007` (schéma initial), `Version20261208104722` (colonne `product.version`, verrou optimiste) et `Version20261210115610` (tables `product_translation` et `category_translation`, colonne `orders.locale`, ADR 0006). Le schéma effectivement créé suit ce document ; en cas d'écart, la migration fait foi.
+> **Statut : conception validée (étape 4 de `PLAN.md`, 2026-12-03) et implémentée.** Migrations : `Version20261203095007` (schéma initial), `Version20261208104722` (colonne `product.version`, verrou optimiste) et `Version20261210115610` (tables `product_translation` et `category_translation`, colonne `orders.locale`, ADR 0006) et `Version20261213131917` (table `reset_password_request`, ADR 0008). Le schéma effectivement créé suit ce document ; en cas d'écart, la migration fait foi.
 > Décisions associées : [ADR 0001](decisions/0001-structure-des-categories.md) (catégories), [ADR 0002](decisions/0002-conventions-du-modele-de-donnees.md) (conventions), [ADR 0003](decisions/0003-images-multiples-par-produit.md) (images), [ADR 0004](decisions/0004-adresses-snapshot-dans-la-commande.md) (adresses).
 
 Contexte : boutique factice de **violons et violoncelles** (instruments, dont pièces de collection, archets, cordes, étuis, accessoires) pour passionnés et collectionneurs. Stack : Doctrine ORM 3.8, DBAL 4.6, MariaDB 11.4, Symfony 7.4 LTS, VichUploader 3.0.
@@ -17,6 +17,7 @@ Contexte : boutique factice de **violons et violoncelles** (instruments, dont pi
 | `App\Entity\OrderItem` | `order_item` | UUIDv7 | Ligne de commande, **snapshot immuable** |
 | `App\Entity\ProductTranslation` | `product_translation` | UUIDv7 | Nom, description et provenance d'un produit en `en`, `es` ou `nl` (§3.8) |
 | `App\Entity\CategoryTranslation` | `category_translation` | UUIDv7 | Nom, slug et description d'une catégorie en `en`, `es` ou `nl` (§3.9) |
+| `App\Entity\ResetPasswordRequest` | `reset_password_request` | UUIDv7 | Demande de réinitialisation du mot de passe, sélecteur et empreinte du jeton (§3.10, ADR 0008) |
 | `App\Entity\Embeddable\PostalAddress` | — (colonnes préfixées dans `orders`) | — | Adresse copiée dans la commande (livraison et facturation) |
 | `App\Enum\OrderStatus` | — (colonne `orders.status`) | — | `BackedEnum` string des états de la commande |
 
@@ -34,6 +35,7 @@ erDiagram
     CATEGORY ||--o{ CATEGORY_TRANSLATION : "traduit en (CASCADE)"
     ORDERS ||--|{ ORDER_ITEM : "contient"
     PRODUCT |o--o{ ORDER_ITEM : "référencé par (SET NULL)"
+    USER ||--o{ RESET_PASSWORD_REQUEST : "demande (CASCADE)"
 
     USER {
         uuid id PK
@@ -115,6 +117,14 @@ erDiagram
         varchar(255) product_image "nullable"
         int unit_price_in_cents
         int quantity
+    }
+    RESET_PASSWORD_REQUEST {
+        binary16 id PK "UUIDv7"
+        binary16 user_id FK
+        varchar(20) selector "index idx_reset_password_request_selector"
+        varchar(100) hashed_token "HMAC, jamais le jeton en clair"
+        datetime requested_at
+        datetime expires_at
     }
 ```
 
@@ -313,6 +323,25 @@ Index uniques :
 
 Clé étrangère `FK_3F2070412469DE2` (`ON DELETE CASCADE`). Les collisions avec un **slug français** ne sont pas couvertes par ces index : elles sont refusées à la validation par la contrainte de classe `App\Validator\UniqueLocalizedSlug` sur `Category` (un slug traduit ne reprend pas le slug français d'une autre catégorie, et inversement). La résolution des slugs (301 vers le slug traduit, repli sur le français, 404) est décrite dans [`overview.md`](overview.md) §9.8.
 
+### 3.10 `ResetPasswordRequest` (table `reset_password_request`) — ADR 0008
+
+Demande de réinitialisation du mot de passe, gérée par `symfonycasts/reset-password-bundle` (classes écrites à la main, sans `make:reset-password`). Le jeton en clair n'est jamais stocké : seuls le **sélecteur** (début du jeton, 20 caractères) et l'**empreinte HMAC** du jeton sont en base.
+
+| Colonne | Type Doctrine | Null | Contraintes / remarques |
+|---------|---------------|------|-------------------------|
+| `id` | `uuid` (v7), `BINARY(16)` | non | PK, `new UuidV7()` dans le constructeur |
+| `user_id` | `ManyToOne(User)` | non | `JoinColumn(nullable: false, onDelete: 'CASCADE')` ; FK `FK_7CE748AA76ED395`, index `IDX_7CE748AA76ED395` |
+| `selector` | `VARCHAR(20)` | non | index `idx_reset_password_request_selector` (recherche à chaque validation) ; non unique |
+| `hashed_token` | `VARCHAR(100)` | non | empreinte HMAC du jeton (vérificateur comparé avec `hash_equals`) |
+| `requested_at` | `DATETIME` | non | renseigné par le trait du bundle |
+| `expires_at` | `DATETIME` | non | 1 h après la demande (`symfonycasts_reset_password.lifetime: 3600`) |
+
+- Pas de setter ; constructeur `(User $user, \DateTimeInterface $expiresAt, string $selector, string $hashedToken)`.
+- Anti-rafale : 15 min minimum entre deux demandes pour un même compte (`throttle_limit: 900`, contrôlé par le bundle) ; ramasse-miettes des demandes expirées depuis plus d'une semaine (`enable_garbage_collection: true`).
+- `PasswordResetter` supprime **toutes** les demandes du compte après une réinitialisation réussie ; `app:user:password` et l'administrateur qui change l'email d'un compte (`UserCrudController`, même transaction) les suppriment aussi.
+- **Exception assumée** à la règle `RESTRICT` (ADR 0002) : la demande disparaît avec son compte (`CASCADE`), comme les tables de traduction. Un compte avec commandes ne peut toujours pas être supprimé (§6).
+- Aucune relation inverse sur `User` (pas de collection `resetPasswordRequests`).
+
 ## 4. `OrderStatus`
 
 `enum OrderStatus: string` :
@@ -350,6 +379,7 @@ Clé étrangère `FK_3F2070412469DE2` (`ON DELETE CASCADE`). Les collisions avec
 | `order_item.product_id` | `product.id` | `SET NULL` | le snapshot reste valide si le produit est supprimé |
 | `product_translation.product_id` | `product.id` | `CASCADE` | une traduction n'existe pas sans son produit |
 | `category_translation.category_id` | `category.id` | `CASCADE` | une traduction n'existe pas sans sa catégorie |
+| `reset_password_request.user_id` | `user.id` | `CASCADE` | une demande de réinitialisation n'existe pas sans son compte (ADR 0008, §3.10) |
 
 ## 7. Questions tranchées par l'utilisateur (2026-12-03)
 

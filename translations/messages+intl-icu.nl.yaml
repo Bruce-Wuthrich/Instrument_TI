@@ -169,7 +169,23 @@ security:
         invalid_credentials: "Onjuiste inloggegevens."
         submit: "Inloggen"
         no_account: "Nog geen account? {link_start}Registreer u{link_end}."
+        forgot_password: "Wachtwoord vergeten?"
     logout_refused: "Het uitloggen is geweigerd (ongeldig beveiligingstoken). Probeer het opnieuw."
+    forgot_password:
+        title: "Wachtwoord vergeten"
+        help: "Vul het e-mailadres van uw account in: als het bij een account hoort, sturen wij u een link om een nieuw wachtwoord te kiezen."
+        submit: "Link versturen"
+        back_to_login: "Terug naar inloggen"
+        check_email_title: "Controleer uw e-mail"
+        check_email_message: "Als er een account bestaat voor dit adres, is er zojuist een e-mail met een herstellink naartoe gestuurd."
+        validity: "Deze link is {unit, select, hours {{count, plural, one {# uur} other {# uur}}} other {{count, plural, one {# minuut} other {# minuten}}}} geldig."
+        check_spam: "Controleer ook uw map met ongewenste e-mail."
+    reset_password:
+        title: "Nieuw wachtwoord"
+        help: "Kies een nieuw wachtwoord voor uw account."
+        submit: "Wachtwoord opslaan"
+        invalid_link: "Deze herstellink is ongeldig of verlopen. Dien een nieuw verzoek in."
+        success: "Uw wachtwoord is gewijzigd. U kunt nu inloggen."
 
 registration:
     title: "Registreren"
@@ -187,6 +203,7 @@ form:
     email: "E-mailadres"
     password: "Wachtwoord"
     password_confirm: "Wachtwoord bevestigen"
+    password_new: "Nieuw wachtwoord"
     company: "Bedrijf (optioneel)"
     street: "Straat en huisnummer"
     street_complement: "Adresaanvulling (optioneel)"
@@ -213,6 +230,19 @@ email:
         no_charge: "Er is geen bedrag afgeschreven."
         reorder: "Wilt u deze artikelen nog steeds, dan kunt u een nieuwe bestelling plaatsen via onze catalogus:"
         catalogue_link: "Catalogus bekijken"
+    reset_password:
+        subject: "Uw wachtwoord herstellen"
+        heading: "Uw wachtwoord herstellen, {first_name}"
+        intro: "Wij hebben een verzoek ontvangen om het wachtwoord van uw account te herstellen."
+        link_label: "Een nieuw wachtwoord kiezen"
+        validity: "Deze link is {unit, select, hours {{count, plural, one {# uur} other {# uur}}} other {{count, plural, one {# minuut} other {# minuten}}}} geldig."
+        ignore: "Hebt u dit verzoek niet gedaan, negeer dan deze e-mail: uw wachtwoord verandert niet."
+    password_changed:
+        subject: "Uw wachtwoord is gewijzigd"
+        heading: "Uw wachtwoord is gewijzigd, {first_name}"
+        intro: "Het wachtwoord van uw account is zojuist gewijzigd."
+        not_you: "Was u dit niet, dien dan onmiddellijk een nieuw herstelverzoek in:"
+        link_label: "Mijn wachtwoord herstellen"
 
 rate_limit:
     title: "Te veel verzoeken"

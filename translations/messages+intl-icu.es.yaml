@@ -169,7 +169,23 @@ security:
         invalid_credentials: "Credenciales incorrectas."
         submit: "Iniciar sesión"
         no_account: "¿Aún no tiene cuenta? {link_start}Regístrese{link_end}."
+        forgot_password: "¿Ha olvidado su contraseña?"
     logout_refused: "Se ha rechazado el cierre de sesión (token de seguridad no válido). Inténtelo de nuevo."
+    forgot_password:
+        title: "Contraseña olvidada"
+        help: "Introduzca el correo electrónico de su cuenta: si corresponde a una cuenta, le enviaremos un enlace para elegir una nueva contraseña."
+        submit: "Enviar el enlace"
+        back_to_login: "Volver al inicio de sesión"
+        check_email_title: "Revise su correo"
+        check_email_message: "Si existe una cuenta con esta dirección, se le acaba de enviar un correo con un enlace de restablecimiento."
+        validity: "Este enlace es válido durante {unit, select, hours {{count, plural, one {# hora} other {# horas}}} other {{count, plural, one {# minuto} other {# minutos}}}}."
+        check_spam: "No olvide revisar su carpeta de correo no deseado."
+    reset_password:
+        title: "Nueva contraseña"
+        help: "Elija una nueva contraseña para su cuenta."
+        submit: "Guardar la contraseña"
+        invalid_link: "Este enlace de restablecimiento no es válido o ha caducado. Realice una nueva solicitud."
+        success: "Su contraseña se ha modificado. Ya puede iniciar sesión."
 
 registration:
     title: "Registro"
@@ -187,6 +203,7 @@ form:
     email: "Correo electrónico"
     password: "Contraseña"
     password_confirm: "Confirmar la contraseña"
+    password_new: "Nueva contraseña"
     company: "Empresa (opcional)"
     street: "Calle y número"
     street_complement: "Complemento de dirección (opcional)"
@@ -213,6 +230,19 @@ email:
         no_charge: "No se ha cobrado ningún importe."
         reorder: "Si todavía desea estos artículos, puede realizar un nuevo pedido desde nuestro catálogo:"
         catalogue_link: "Ver el catálogo"
+    reset_password:
+        subject: "Restablecimiento de su contraseña"
+        heading: "Restablecimiento de su contraseña, {first_name}"
+        intro: "Hemos recibido una solicitud para restablecer la contraseña de su cuenta."
+        link_label: "Elegir una nueva contraseña"
+        validity: "Este enlace es válido durante {unit, select, hours {{count, plural, one {# hora} other {# horas}}} other {{count, plural, one {# minuto} other {# minutos}}}}."
+        ignore: "Si usted no ha realizado esta solicitud, ignore este correo: su contraseña no cambiará."
+    password_changed:
+        subject: "Su contraseña ha sido modificada"
+        heading: "Su contraseña ha sido modificada, {first_name}"
+        intro: "La contraseña de su cuenta acaba de ser modificada."
+        not_you: "Si no ha sido usted, realice inmediatamente una nueva solicitud de restablecimiento:"
+        link_label: "Restablecer mi contraseña"
 
 rate_limit:
     title: "Demasiadas solicitudes"

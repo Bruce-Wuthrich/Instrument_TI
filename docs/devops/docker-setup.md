@@ -55,7 +55,8 @@ Les fichiers `.env` committés contiennent les mêmes valeurs de dev (`DATABASE_
 - `/uploads/` servi directement par nginx (`try_files`, `expires 1h`, pas de log d'accès) : images produit et miniatures.
 - Tout autre fichier `.php` renvoie 404.
 - `client_max_body_size 10M`.
-- En-têtes au niveau `server` uniquement : `X-Frame-Options DENY`, `X-Content-Type-Options nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` (appliquée) et `Content-Security-Policy-Report-Only` (à durcir avec des nonces). **Pas de HSTS** en HTTP local.
+- Journal d'accès (`access_log … masque`) : le jeton du lien de réinitialisation du mot de passe (`/{langue}/{reinitialiser-mot-de-passe|reset-password|restablecer-contrasena|wachtwoord-herstellen}/{jeton}`) est remplacé par `***` dans la requête et le `Referer` (`map` en tête du fichier, inclus dans le bloc `http`). Les journaux restent néanmoins sensibles (IP, adresses visitées).
+- En-têtes au niveau `server` uniquement : `X-Frame-Options DENY`, `X-Content-Type-Options nosniff`, `Referrer-Policy` (`strict-origin-when-cross-origin`, ajoutée seulement si Symfony n'en pose pas : `map $upstream_http_referrer_policy`, pour laisser passer le `no-referrer` de la redirection de réinitialisation du mot de passe), `Permissions-Policy`, `Content-Security-Policy` (appliquée) et `Content-Security-Policy-Report-Only` (à durcir avec des nonces). **Pas de HSTS** en HTTP local.
 
 ## 3. Démarrage
 
@@ -74,7 +75,7 @@ Accès :
 |-----------|-----|-------|
 | Site Symfony (nginx) | http://localhost:8000 | Front et `/admin` |
 | phpMyAdmin | http://localhost:8080 | Consultation SQL (dev) |
-| Mailpit | http://localhost:8025 | E-mails capturés (confirmation et annulation de commande) : **n'arrivent que si `worker` tourne** (voir section 3.1) |
+| Mailpit | http://localhost:8025 | E-mails capturés (confirmation et annulation de commande, réinitialisation du mot de passe) : **n'arrivent que si `worker` tourne** (voir section 3.1) |
 
 ### 3.1 Worker : e-mails asynchrones et tâches planifiées
 
@@ -84,7 +85,7 @@ En dev comme en préproduction, `SendEmailMessage` est routé vers le transport 
 php bin/console messenger:consume async scheduler_default --time-limit=3600 --memory-limit=128M -vv
 ```
 
-- **Conséquence** : sans `worker` en marche, les e-mails (confirmation de commande, annulation automatique) restent dans la table `messenger_messages` et n'arrivent pas dans Mailpit. Seul le test (`when@test`) envoie en `sync`.
+- **Conséquence** : sans `worker` en marche, les e-mails (confirmation de commande, annulation automatique) et les demandes de réinitialisation du mot de passe (`PasswordResetRequested`, ADR 0008) restent dans la table `messenger_messages` et n'arrivent pas dans Mailpit. Le lien de réinitialisation n'est pas lui-même mis en file : le worker génère le jeton et envoie l'e-mail directement (le jeton n'est jamais écrit dans `messenger_messages`). Seul le test (`when@test`) envoie en `sync`.
 - **Redémarrage** : le worker garde le code compilé en mémoire. Après une modification de code ou de configuration, relancer : `docker compose restart worker`. Il s'arrête de lui-même après 1 h (`--time-limit`) ; `restart: unless-stopped` le relance.
 - **Logs** : `docker compose logs -f worker` (sortie détaillée `-vv`).
 - **Un seul worker** : ne pas faire `docker compose up -d --scale worker=2`. Les passages seraient doublés (sans danger, le traitement est idempotent, mais inutiles).

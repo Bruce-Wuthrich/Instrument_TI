@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Dto;
 
 use App\Entity\User;
+use App\Validator\StrongPassword;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -28,9 +29,6 @@ final class RegistrationData
     #[Assert\Length(max: 100, maxMessage: 'validation.last_name_too_long')]
     public string $lastName = '';
 
-    #[Assert\NotBlank(message: 'validation.password_required')]
-    #[Assert\Length(min: 10, max: 4096, minMessage: 'validation.password_too_short')]
-    #[Assert\PasswordStrength(minScore: Assert\PasswordStrength::STRENGTH_MEDIUM, message: 'validation.password_weak')]
-    #[Assert\NotCompromisedPassword(message: 'validation.password_compromised', skipOnError: true)]
-    public string $plainPassword = '';
+    #[StrongPassword]
+    public ?string $plainPassword = null;
 }

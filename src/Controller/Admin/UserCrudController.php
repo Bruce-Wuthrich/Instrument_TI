@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\User;
+use App\Repository\ResetPasswordRequestRepository;
 use App\Repository\UserRepository;
 use App\Service\Admin\AdminAuditLogger;
 use Doctrine\ORM\EntityManagerInterface;
@@ -36,6 +37,7 @@ class UserCrudController extends AbstractCrudController
 
     public function __construct(
         private readonly UserRepository $users,
+        private readonly ResetPasswordRequestRepository $resetRequests,
         private readonly AdminAuditLogger $auditLogger,
     ) {
     }
@@ -112,6 +114,9 @@ class UserCrudController extends AbstractCrudController
         $storedRoles = $entityManager->getUnitOfWork()->getOriginalEntityData($entityInstance)['roles'] ?? [];
         $before = self::normalizeRoles($storedRoles);
         $after = self::normalizeRoles($entityInstance->getRoles());
+        // Un changement d'email invalide les demandes de réinitialisation en cours (liens envoyés à l'ancienne adresse).
+        $originalEmail = $entityManager->getUnitOfWork()->getOriginalEntityData($entityInstance)['email'] ?? null;
+        $emailChanged = \is_string($originalEmail) && 0 !== strcasecmp($originalEmail, $entityInstance->getEmail());
         $demotesAdmin = \in_array(self::ROLE_ADMIN, $before, true) && !\in_array(self::ROLE_ADMIN, $after, true);
 
         if ($demotesAdmin) {
@@ -123,6 +128,9 @@ class UserCrudController extends AbstractCrudController
                 $saved = 0 !== $this->users->countOtherAdminsLocked($entityInstance);
                 if ($saved) {
                     parent::updateEntity($entityManager, $entityInstance);
+                    if ($emailChanged) {
+                        $this->resetRequests->removeRequests($entityInstance);
+                    }
                     $connection->commit();
                 } else {
                     $connection->rollBack();
@@ -142,6 +150,12 @@ class UserCrudController extends AbstractCrudController
 
                 return;
             }
+        } elseif ($emailChanged) {
+            // Enregistrement et purge des demandes dans la même transaction.
+            $entityManager->wrapInTransaction(function () use ($entityManager, $entityInstance): void {
+                parent::updateEntity($entityManager, $entityInstance);
+                $this->resetRequests->removeRequests($entityInstance);
+            });
         } else {
             parent::updateEntity($entityManager, $entityInstance);
         }

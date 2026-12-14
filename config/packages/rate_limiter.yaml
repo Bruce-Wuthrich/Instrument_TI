@@ -15,3 +15,24 @@ framework:
             policy: sliding_window
             limit: 10
             interval: '1 minute'
+        # Mot de passe oublié (ADR 0008) : 5 demandes par 15 min et par IP (POST de la demande).
+        password_reset_ip:
+            policy: sliding_window
+            limit: 5
+            interval: '15 minutes'
+        # 3 demandes par heure et par adresse normalisée (clé hachée), appliquées par PasswordResetRequester.
+        password_reset_email:
+            policy: sliding_window
+            limit: 3
+            interval: '1 hour'
+        # GET du lien de réinitialisation (validation du jeton + ramasse-miettes à chaque appel) : 30 par 15 min et par IP,
+        # large pour ne jamais gêner le parcours normal (GET avec jeton, redirection, GET sans jeton).
+        password_reset_link:
+            policy: sliding_window
+            limit: 30
+            interval: '15 minutes'
+        # POST de la réinitialisation : 10 par 15 min et par IP (coût du hachage, API de mots de passe compromis).
+        password_reset_submit:
+            policy: sliding_window
+            limit: 10
+            interval: '15 minutes'

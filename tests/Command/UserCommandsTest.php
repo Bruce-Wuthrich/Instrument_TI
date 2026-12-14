@@ -11,6 +11,7 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use SymfonyCasts\Bundle\ResetPassword\ResetPasswordHelperInterface;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
@@ -85,6 +86,43 @@ final class UserCommandsTest extends KernelTestCase
             self::assertStringContainsString('au moins', $e->getMessage());
         }
         self::assertSame($ancien, $this->recharger('c@test.fr')->getPassword());
+    }
+
+    public function testPasswordSupprimeLesDemandesDeReinitialisationEnCoursDeCeCompteSeulement(): void
+    {
+        $tester = $this->commande('app:user:password');
+        $user = UserFactory::createOne(['email' => 'reset@test.fr']);
+        $autre = UserFactory::createOne(['email' => 'autre@test.fr']);
+        $helper = self::getContainer()->get(ResetPasswordHelperInterface::class);
+        $helper->generateResetToken($user);
+        $helper->generateResetToken($autre);
+        $connexion = self::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        self::assertSame(2, (int) $connexion->fetchOne('SELECT COUNT(*) FROM reset_password_request'));
+
+        $tester->execute(['email' => 'reset@test.fr', '--generate' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertSame(1, (int) $connexion->fetchOne('SELECT COUNT(*) FROM reset_password_request'), 'Le lien déjà envoyé ne doit plus fonctionner.');
+        self::assertSame(
+            'autre@test.fr',
+            self::getContainer()->get(EntityManagerInterface::class)->getRepository(\App\Entity\ResetPasswordRequest::class)->findOneBy([])->getUser()->getEmail(),
+            'La demande d\'un autre compte doit rester.',
+        );
+    }
+
+    public function testPasswordRefuseNeSupprimePasLesDemandes(): void
+    {
+        $tester = $this->commande('app:user:password');
+        $user = UserFactory::createOne(['email' => 'court@test.fr']);
+        self::getContainer()->get(ResetPasswordHelperInterface::class)->generateResetToken($user);
+
+        $tester->setInputs(['court', 'court', 'court']);
+        try {
+            $tester->execute(['email' => 'court@test.fr']);
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame(1, (int) self::getContainer()->get(EntityManagerInterface::class)->getConnection()->fetchOne('SELECT COUNT(*) FROM reset_password_request'), 'Un mot de passe refusé ne doit pas invalider le lien.');
     }
 
     public function testPasswordUtilisateurInconnu(): void

@@ -169,7 +169,23 @@ security:
         invalid_credentials: "Identifiants incorrects."
         submit: "Se connecter"
         no_account: "Pas encore de compte ? {link_start}Inscrivez-vous{link_end}."
+        forgot_password: "Mot de passe oublié ?"
     logout_refused: "La déconnexion a été refusée (jeton de sécurité invalide). Réessayez."
+    forgot_password:
+        title: "Mot de passe oublié"
+        help: "Saisissez l'adresse email de votre compte : si elle correspond à un compte, nous vous enverrons un lien pour choisir un nouveau mot de passe."
+        submit: "Envoyer le lien"
+        back_to_login: "Retour à la connexion"
+        check_email_title: "Vérifiez votre messagerie"
+        check_email_message: "Si un compte existe pour cette adresse, un email vient de lui être envoyé avec un lien de réinitialisation."
+        validity: "Ce lien est valable {unit, select, hours {{count, plural, one {# heure} other {# heures}}} other {{count, plural, one {# minute} other {# minutes}}}}."
+        check_spam: "Pensez à vérifier vos courriers indésirables."
+    reset_password:
+        title: "Nouveau mot de passe"
+        help: "Choisissez un nouveau mot de passe pour votre compte."
+        submit: "Enregistrer le mot de passe"
+        invalid_link: "Ce lien de réinitialisation est invalide ou a expiré. Faites une nouvelle demande."
+        success: "Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter."
 
 registration:
     title: "Inscription"
@@ -187,6 +203,7 @@ form:
     email: "Email"
     password: "Mot de passe"
     password_confirm: "Confirmer le mot de passe"
+    password_new: "Nouveau mot de passe"
     company: "Société (facultatif)"
     street: "Rue et numéro"
     street_complement: "Complément d'adresse (facultatif)"
@@ -213,6 +230,19 @@ email:
         no_charge: "Aucun montant n'a été débité."
         reorder: "Si vous souhaitez toujours ces articles, vous pouvez repasser commande depuis notre catalogue :"
         catalogue_link: "Voir le catalogue"
+    reset_password:
+        subject: "Réinitialisation de votre mot de passe"
+        heading: "Réinitialisation de votre mot de passe, {first_name}"
+        intro: "Nous avons reçu une demande de réinitialisation du mot de passe de votre compte."
+        link_label: "Choisir un nouveau mot de passe"
+        validity: "Ce lien est valable {unit, select, hours {{count, plural, one {# heure} other {# heures}}} other {{count, plural, one {# minute} other {# minutes}}}}."
+        ignore: "Si vous n'êtes pas à l'origine de cette demande, ignorez cet email : votre mot de passe ne change pas."
+    password_changed:
+        subject: "Votre mot de passe a été modifié"
+        heading: "Votre mot de passe a été modifié, {first_name}"
+        intro: "Le mot de passe de votre compte vient d'être modifié."
+        not_you: "Si ce n'est pas vous, faites immédiatement une nouvelle demande de réinitialisation :"
+        link_label: "Réinitialiser mon mot de passe"
 
 rate_limit:
     title: "Trop de requêtes"
