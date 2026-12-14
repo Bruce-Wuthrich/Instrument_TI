@@ -14,6 +14,10 @@ validation:
     password_weak: 'Ce mot de passe est trop faible : ajoutez des caractères variés ou allongez-le.'
     password_compromised: 'Ce mot de passe figure dans une fuite de données connue : choisissez-en un autre.'
     password_mismatch: "Les deux mots de passe ne sont pas identiques."
+    current_password_required: "Le mot de passe actuel est obligatoire pour changer l'adresse email."
+    current_password_blank: "Le mot de passe actuel est obligatoire."
+    current_password_invalid: "Le mot de passe actuel est incorrect."
+    password_same_as_current: "Le nouveau mot de passe doit être différent du mot de passe actuel."
     company_too_long: "La société ne peut pas dépasser {limit} caractères."
     street_required: "La rue est obligatoire."
     street_too_long: "La rue ne peut pas dépasser {limit} caractères."

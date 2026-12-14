@@ -8,6 +8,11 @@
     <section class="panel">
         <p><strong>{{ app.user.firstName }} {{ app.user.lastName }}</strong></p>
         <p>{{ app.user.userIdentifier }}</p>
+        <p>
+            <a href="{{ path('app_account_profile') }}">{{ 'account.edit_profile'|trans }}</a>
+            &middot;
+            <a href="{{ path('app_account_password') }}">{{ 'account.change_password'|trans }}</a>
+        </p>
     </section>
 
     <h2>{{ 'account.orders'|trans }}</h2>

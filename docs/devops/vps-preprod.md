@@ -297,7 +297,7 @@ Aucun de ces points n'a pu être exécuté sur un serveur (pas de VPS) :
 - **CSP** : seules des directives non bloquantes sont appliquées (`frame-ancestors`, `object-src`, `base-uri`, `form-action`) ; la politique stricte est en `Report-Only`. Les nonces demandent du code applicatif (importmap inline d'AssetMapper, scripts Twig) : non réalisés ici.
 - **HSTS** : `max-age=31536000` sans `includeSubDomains` ni `preload` (à ajouter seulement en production définitive).
 - **Paiement factice** : `APP_FAKE_PAYMENT_ENABLED=1` par défaut dans `compose.prod.yaml` (préproduction de démonstration) ; mettre `0` dès que le site n'est plus une démonstration.
-- **Limiteurs de débit** (inscription, POST `/commande`, `/paiement/*` : 10/min, clé = utilisateur connecté, IP en repli) : état dans `cache.rate_limiter`, cache sur fichiers du conteneur ; suffisant avec un seul conteneur `php`, un cache partagé (volume ou Redis) serait nécessaire avec plusieurs. L'IP de repli dépend de `trusted_proxies` (§12).
+- **Limiteurs de débit** (inscription, POST `/commande`, `/paiement/*` : 10/min, clé = utilisateur connecté, IP en repli ; modification du compte : `account_update`, 5 POST par 15 min et par page, `account_password_failures`, 20 échecs du mot de passe actuel par 24 h, clé = utilisateur connecté) : état dans `cache.rate_limiter`, cache sur fichiers du conteneur ; suffisant avec un seul conteneur `php`, un cache partagé (volume ou Redis) serait nécessaire avec plusieurs. L'IP de repli dépend de `trusted_proxies` (§12).
 - **Comptes de démo** : mot de passe obligatoire et choisi par l'opérateur (`DEMO_PASSWORD`), à changer avec `app:user:password` ; protection HTTP Basic facultative ; voir §9.
 - Pas de supervision ni d'alertes (hors périmètre de la préparation).
 

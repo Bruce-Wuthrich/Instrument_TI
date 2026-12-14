@@ -161,6 +161,22 @@ account:
     total: "Total"
     detail: "Détail"
     view: "Voir"
+    edit_profile: "Modifier mon profil"
+    change_password: "Changer mon mot de passe"
+
+profile:
+    title: "Modifier mon profil"
+    back: "Retour à mon compte"
+    submit: "Enregistrer les modifications"
+    current_password_help: "Votre mot de passe actuel n'est nécessaire que pour changer votre adresse email."
+    success: "Votre profil a été mis à jour."
+    no_change: "Aucune modification à enregistrer."
+
+password_change:
+    title: "Changer mon mot de passe"
+    help: "Au moins 10 caractères, avec des lettres, des chiffres ou des symboles variés. Il doit différer de votre mot de passe actuel."
+    submit: "Changer le mot de passe"
+    success: "Votre mot de passe a été modifié."
 
 security:
     login:
@@ -203,6 +219,7 @@ form:
     email: "Email"
     password: "Mot de passe"
     password_confirm: "Confirmer le mot de passe"
+    current_password: "Mot de passe actuel"
     password_new: "Nouveau mot de passe"
     company: "Société (facultatif)"
     street: "Rue et numéro"
@@ -243,6 +260,11 @@ email:
         intro: "Le mot de passe de votre compte vient d'être modifié."
         not_you: "Si ce n'est pas vous, faites immédiatement une nouvelle demande de réinitialisation :"
         link_label: "Réinitialiser mon mot de passe"
+    email_changed:
+        subject: "Votre adresse email a été modifiée"
+        heading: "Votre adresse email a été modifiée, {first_name}"
+        intro: "L'adresse email de votre compte vient d'être remplacée : vous ne recevrez donc plus nos messages à cette adresse."
+        not_you: "Si ce n'est pas vous, écrivez-nous immédiatement à {support_email} (vous pouvez aussi répondre à cet email)."
 
 rate_limit:
     title: "Trop de requêtes"

@@ -161,6 +161,22 @@ account:
     total: "Totaal"
     detail: "Details"
     view: "Bekijken"
+    edit_profile: "Mijn profiel wijzigen"
+    change_password: "Mijn wachtwoord wijzigen"
+
+profile:
+    title: "Mijn profiel wijzigen"
+    back: "Terug naar mijn account"
+    submit: "Wijzigingen opslaan"
+    current_password_help: "Uw huidige wachtwoord is alleen nodig om uw e-mailadres te wijzigen."
+    success: "Uw profiel is bijgewerkt."
+    no_change: "Er zijn geen wijzigingen om op te slaan."
+
+password_change:
+    title: "Mijn wachtwoord wijzigen"
+    help: "Minstens 10 tekens, met een mix van letters, cijfers of symbolen. Het moet verschillen van uw huidige wachtwoord."
+    submit: "Wachtwoord wijzigen"
+    success: "Uw wachtwoord is gewijzigd."
 
 security:
     login:
@@ -203,6 +219,7 @@ form:
     email: "E-mailadres"
     password: "Wachtwoord"
     password_confirm: "Wachtwoord bevestigen"
+    current_password: "Huidig wachtwoord"
     password_new: "Nieuw wachtwoord"
     company: "Bedrijf (optioneel)"
     street: "Straat en huisnummer"
@@ -243,6 +260,11 @@ email:
         intro: "Het wachtwoord van uw account is zojuist gewijzigd."
         not_you: "Was u dit niet, dien dan onmiddellijk een nieuw herstelverzoek in:"
         link_label: "Mijn wachtwoord herstellen"
+    email_changed:
+        subject: "Uw e-mailadres is gewijzigd"
+        heading: "Uw e-mailadres is gewijzigd, {first_name}"
+        intro: "Het e-mailadres van uw account is zojuist vervangen: u ontvangt onze berichten niet meer op dit adres."
+        not_you: "Was u dit niet, schrijf ons dan onmiddellijk op {support_email} (u kunt ook op deze e-mail antwoorden)."
 
 rate_limit:
     title: "Te veel verzoeken"

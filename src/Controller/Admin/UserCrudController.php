@@ -7,17 +7,22 @@ namespace App\Controller\Admin;
 use App\Entity\User;
 use App\Repository\ResetPasswordRequestRepository;
 use App\Repository\UserRepository;
+use App\Security\EmailNormalizer;
 use App\Service\Admin\AdminAuditLogger;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\EmailField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -39,6 +44,8 @@ class UserCrudController extends AbstractCrudController
         private readonly UserRepository $users,
         private readonly ResetPasswordRequestRepository $resetRequests,
         private readonly AdminAuditLogger $auditLogger,
+        private readonly EmailNormalizer $emails,
+        private readonly EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -94,6 +101,24 @@ class UserCrudController extends AbstractCrudController
             ->onlyOnDetail();
     }
 
+    /**
+     * Formulaire soumis mais refusé par la validation (ex. retrait de son propre ROLE_ADMIN) : EasyAdmin a déjà écrit
+     * les valeurs soumises sur l'entité gérée. On la recharge depuis la base avant le rendu, pour que rien de non
+     * enregistré ne reste en mémoire ; pour son propre compte, c'est l'utilisateur du jeton, sérialisé dans la session.
+     * Le formulaire réaffiché garde la saisie et les erreurs (il porte ses propres données).
+     */
+    public function edit(AdminContext $context): KeyValueStore|Response
+    {
+        $result = parent::edit($context);
+
+        $instance = $context->getEntity()->getInstance();
+        if ($result instanceof KeyValueStore && $context->getRequest()->isMethod(Request::METHOD_POST) && $instance instanceof User) {
+            $this->entityManager->refresh($instance);
+        }
+
+        return $result;
+    }
+
     public function updateEntity(EntityManagerInterface $entityManager, object $entityInstance): void
     {
         if (!$entityInstance instanceof User) {
@@ -104,10 +129,16 @@ class UserCrudController extends AbstractCrudController
 
         // Seconde barrière, au cas où la contrainte du formulaire serait contournée.
         if ($this->isCurrentUser($entityInstance) && !\in_array(self::ROLE_ADMIN, $entityInstance->getRoles(), true)) {
+            // Le formulaire a déjà écrit les valeurs soumises sur l'entité gérée, qui est aussi l'utilisateur du jeton :
+            // on les abandonne, sinon la session serait enregistrée avec un email jamais persisté (déconnexion au retour).
+            $entityManager->refresh($entityInstance);
             $this->addFlash('danger', 'Vous ne pouvez pas retirer votre propre rôle administrateur : modification refusée.');
 
             return;
         }
+
+        // Même forme canonique qu'à l'inscription (après la garde : une modification refusée ne touche pas l'entité).
+        $entityInstance->setEmail($this->emails->normalize($entityInstance->getEmail()));
 
         // Rôles enregistrés avant la modification (l'état d'origine suivi par l'unité de travail).
         /** @var list<string> $storedRoles */
@@ -116,7 +147,7 @@ class UserCrudController extends AbstractCrudController
         $after = self::normalizeRoles($entityInstance->getRoles());
         // Un changement d'email invalide les demandes de réinitialisation en cours (liens envoyés à l'ancienne adresse).
         $originalEmail = $entityManager->getUnitOfWork()->getOriginalEntityData($entityInstance)['email'] ?? null;
-        $emailChanged = \is_string($originalEmail) && 0 !== strcasecmp($originalEmail, $entityInstance->getEmail());
+        $emailChanged = \is_string($originalEmail) && $this->emails->normalize($originalEmail) !== $entityInstance->getEmail();
         $demotesAdmin = \in_array(self::ROLE_ADMIN, $before, true) && !\in_array(self::ROLE_ADMIN, $after, true);
 
         if ($demotesAdmin) {

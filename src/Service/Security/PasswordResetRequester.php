@@ -7,6 +7,7 @@ namespace App\Service\Security;
 use App\Dto\ForgotPasswordData;
 use App\I18n\Locales;
 use App\Message\PasswordResetRequested;
+use App\Security\EmailNormalizer;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -23,6 +24,7 @@ final class PasswordResetRequester
         private readonly MessageBusInterface $bus,
         #[Autowire('%kernel.secret%')]
         private readonly string $secret,
+        private readonly EmailNormalizer $emails,
     ) {
     }
 
@@ -31,7 +33,7 @@ final class PasswordResetRequester
      */
     public function request(ForgotPasswordData $data, string $locale): void
     {
-        $email = mb_strtolower(trim($data->email));
+        $email = $this->emails->normalize($data->email);
 
         // Clé hachée et salée par le secret de l'application : ni adresse en clair ni empreinte devinable dans le cache des limiteurs.
         $limit = $this->emailLimiter->create(hash_hmac('sha256', $email, $this->secret))->consume();

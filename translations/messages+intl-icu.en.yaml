@@ -161,6 +161,22 @@ account:
     total: "Total"
     detail: "Details"
     view: "View"
+    edit_profile: "Edit my profile"
+    change_password: "Change my password"
+
+profile:
+    title: "Edit my profile"
+    back: "Back to my account"
+    submit: "Save changes"
+    current_password_help: "Your current password is only required to change your email address."
+    success: "Your profile has been updated."
+    no_change: "There are no changes to save."
+
+password_change:
+    title: "Change my password"
+    help: "At least 10 characters, with a mix of letters, digits or symbols. It must differ from your current password."
+    submit: "Change password"
+    success: "Your password has been changed."
 
 security:
     login:
@@ -203,6 +219,7 @@ form:
     email: "Email"
     password: "Password"
     password_confirm: "Confirm password"
+    current_password: "Current password"
     password_new: "New password"
     company: "Company (optional)"
     street: "Street and number"
@@ -243,6 +260,11 @@ email:
         intro: "The password of your account has just been changed."
         not_you: "If this was not you, make a new reset request immediately:"
         link_label: "Reset my password"
+    email_changed:
+        subject: "Your email address has been changed"
+        heading: "Your email address has been changed, {first_name}"
+        intro: "The email address of your account has just been replaced: you will no longer receive our messages at this address."
+        not_you: "If this was not you, write to us immediately at {support_email} (you can also reply to this email)."
 
 rate_limit:
     title: "Too many requests"
