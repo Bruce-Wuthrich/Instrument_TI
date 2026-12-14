@@ -1,0 +1,20 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ 'profile.title'|trans }}{% endblock %}
+
+{% block body %}
+    <section class="auth-card panel">
+        <h1>{{ 'profile.title'|trans }}</h1>
+
+        {{ form_start(form) }}
+            {{ form_errors(form) }}
+            {% for name in ['firstName', 'lastName', 'email', 'currentPassword'] %}
+                {{ form_row(form[name], {attr: form[name].vars.valid ? {} : {'aria-invalid': 'true'}}) }}
+            {% endfor %}
+            {{ form_rest(form) }}
+            <button type="submit" class="button">{{ 'profile.submit'|trans }}</button>
+        {{ form_end(form) }}
+
+        <p><a href="{{ path('app_account') }}">{{ 'profile.back'|trans }}</a></p>
+    </section>
+{% endblock %}

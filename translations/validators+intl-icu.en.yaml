@@ -14,6 +14,10 @@ validation:
     password_weak: 'This password is too weak: add a variety of characters or make it longer.'
     password_compromised: 'This password appears in a known data breach: please choose another one.'
     password_mismatch: "The two passwords do not match."
+    current_password_required: "The current password is required to change the email address."
+    current_password_blank: "The current password is required."
+    current_password_invalid: "The current password is incorrect."
+    password_same_as_current: "The new password must be different from the current password."
     company_too_long: "The company name cannot exceed {limit} characters."
     street_required: "The street is required."
     street_too_long: "The street cannot exceed {limit} characters."

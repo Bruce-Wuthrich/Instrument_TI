@@ -36,3 +36,14 @@ framework:
             policy: sliding_window
             limit: 10
             interval: '15 minutes'
+        # Modification du compte (POST profil / mot de passe) : 5 par 15 min, par utilisateur et par page.
+        account_update:
+            policy: sliding_window
+            limit: 5
+            interval: '15 minutes'
+        # Mots de passe actuels erronés sur les pages de modification du compte (profil et mot de passe, compteur partagé) :
+        # 20 échecs par 24 h et par utilisateur ; au-delà, les POST des deux pages sont refusés (429) sans vérification.
+        account_password_failures:
+            policy: fixed_window
+            limit: 20
+            interval: '24 hours'

@@ -14,6 +14,10 @@ validation:
     password_weak: 'Dit wachtwoord is te zwak: voeg verschillende soorten tekens toe of maak het langer.'
     password_compromised: 'Dit wachtwoord komt voor in een bekend datalek: kies een ander wachtwoord.'
     password_mismatch: "De twee wachtwoorden komen niet overeen."
+    current_password_required: "Het huidige wachtwoord is verplicht om het e-mailadres te wijzigen."
+    current_password_blank: "Het huidige wachtwoord is verplicht."
+    current_password_invalid: "Het huidige wachtwoord is onjuist."
+    password_same_as_current: "Het nieuwe wachtwoord moet verschillen van het huidige wachtwoord."
     company_too_long: "De bedrijfsnaam mag niet langer zijn dan {limit} tekens."
     street_required: "De straat is verplicht."
     street_too_long: "De straat mag niet langer zijn dan {limit} tekens."

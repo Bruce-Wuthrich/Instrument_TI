@@ -312,3 +312,23 @@ alias upgp='docker compose exec php bash'
    - tout les tests passe 952 tests et 7262 assertions
    - je redemarre le worker
    - je commit et je push
+
+
+## etape 19
+
+**branch feature_19_modification_profil**
+
+##
+
+**claude**
+   - je lance l etape modification du profil client
+   - je choisi les choix recommander
+   - claude ajoute deux pages pour modifier le profil et le mot de passe
+   - le client peut modifier son prenom son nom son email et son mot de passe
+   - je demande les tests et un audit de securite
+   - le test trouve une erreur 500 avec un champ vide
+   - claude corrige l erreur 500 et les problemes de l audit
+   - l audit independant trouve un probleme avec l email de l admin dans la session
+   - claude corrige le probleme et ajoute des tests
+   - tout les tests passe 1118 tests et 8210 assertions
+   - je commit et je push

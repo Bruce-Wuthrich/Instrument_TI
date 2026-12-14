@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Dto\RegistrationData;
 use App\Entity\User;
+use App\Security\EmailNormalizer;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -18,6 +19,7 @@ final class UserRegistration
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly UserPasswordHasherInterface $passwordHasher,
+        private readonly EmailNormalizer $emails,
     ) {
     }
 
@@ -29,7 +31,7 @@ final class UserRegistration
         // Garanti par la validation (NotBlank) : `plainPassword` n'est jamais nul ici.
         \assert(null !== $data->plainPassword);
 
-        $user = new User(mb_strtolower(trim($data->email)), trim($data->firstName), trim($data->lastName));
+        $user = new User($this->emails->normalize($data->email), trim($data->firstName), trim($data->lastName));
         $user->setRoles(['ROLE_USER']);
         $user->setPassword($this->passwordHasher->hashPassword($user, $data->plainPassword));
 
